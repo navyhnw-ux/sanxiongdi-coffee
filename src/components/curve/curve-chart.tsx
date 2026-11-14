@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ReferenceLine,
@@ -72,31 +71,35 @@ export function CurveChart({
   compact?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
+  // 窄屏安全默认；挂载后按容器实测宽度绘制，避免过宽溢出裁切右侧 RoR 轴
+  const [width, setWidth] = useState(320);
   const data = buildChartPoints(samples, rorPoints);
   const narrow = width < 480;
-  // 窄屏略降图高，并把底部留给图例，避免 RoR 图例被容器裁切
-  const height = compact ? 240 : narrow ? 300 : 360;
+  // 图例在 SVG 外；图内为 X 轴与右侧 RoR 轴留白；窄屏略降图高
+  const height = compact ? 220 : narrow ? 280 : 340;
   const chartMargin = {
     top: 10,
-    // 右侧为 RoR 轴预留，避免贴边/裁切
-    right: showRor ? (narrow ? 28 : 20) : 12,
+    right: showRor ? (narrow ? 36 : 24) : 12,
     left: narrow ? 2 : 0,
-    bottom: narrow ? 36 : 28,
+    bottom: 8,
   };
-  const rorAxisWidth = narrow ? 44 : 52;
+  const rorAxisWidth = narrow ? 48 : 52;
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
-    const update = () => {
+    const apply = () => {
       const next = Math.floor(el.getBoundingClientRect().width);
-      if (next >= 280) setWidth(next);
+      if (next > 0) setWidth(next);
     };
-    update();
-    const ro = new ResizeObserver(update);
+    apply();
+    const ro = new ResizeObserver(apply);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("resize", apply);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", apply);
+    };
   }, []);
 
   const strokeBt = "#2f4a3d";
@@ -114,8 +117,9 @@ export function CurveChart({
     >
       <div
         ref={hostRef}
-        className="w-full min-w-0"
+        className="w-full min-w-0 overflow-hidden"
         style={{ height }}
+        data-chart-width={width}
       >
         <LineChart
           width={width}
@@ -162,11 +166,6 @@ export function CurveChart({
               return [String(value), String(name)];
             }}
             labelFormatter={(label) => `t = ${label}`}
-          />
-          <Legend
-            verticalAlign="bottom"
-            height={28}
-            wrapperStyle={{ paddingTop: 4 }}
           />
           {showBt ? (
             <Line
@@ -225,6 +224,41 @@ export function CurveChart({
           ))}
         </LineChart>
       </div>
+      <ul
+        className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-1 text-xs text-foreground"
+        aria-label="曲线图例"
+      >
+        {showBt ? (
+          <li className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block h-0.5 w-4 rounded-full"
+              style={{ background: strokeBt }}
+              aria-hidden
+            />
+            BT
+          </li>
+        ) : null}
+        {showEt ? (
+          <li className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block h-0.5 w-4 border-t-2 border-dashed"
+              style={{ borderColor: strokeEt }}
+              aria-hidden
+            />
+            ET
+          </li>
+        ) : null}
+        {showRor ? (
+          <li className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block h-0.5 w-4 rounded-full"
+              style={{ background: strokeRor }}
+              aria-hidden
+            />
+            RoR
+          </li>
+        ) : null}
+      </ul>
       <p className="mt-1 px-1 text-[11px] text-muted-foreground">
         原始 BT 未用平滑线掩盖；RoR 缺口处为空白（不填 0）。ET 用虚线区分色觉。
       </p>
