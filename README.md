@@ -37,7 +37,7 @@
 - 迁移：`supabase/migrations/20261115_sprint4_cupping.sql`
 - 交付说明：`docs/sprint4-delivery.md`
 
-### Sprint 5（本轮）
+### Sprint 5
 
 - 配方版本（草稿→发布；被生产引用后不可改）
 - 烘焙前/后拼配（重量基准与成本函数分开）
@@ -46,7 +46,16 @@
 - 迁移：`supabase/migrations/20261115_sprint5_recipes.sql`
 - 交付说明：`docs/sprint5-delivery.md`
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–5 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### Sprint 6（本轮）
+
+- 客户、订单（确认/取消）、成品预留、部分出库
+- 退货待检 → 放行/不合格；成品盘点调整流水；生豆单据冲销
+- 全链路追溯（订单→出库→成品→生产→烘焙→生豆）
+- 页面：`/commerce/orders`、`/commerce/shipments`、`/commerce/returns`、`/commerce/stocktakes`、`/commerce/trace`
+- 迁移：`supabase/migrations/20261115_sprint6_orders.sql`
+- 交付说明：`docs/sprint6-delivery.md`
+
+**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–6 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
 
 ## 本地运行
 

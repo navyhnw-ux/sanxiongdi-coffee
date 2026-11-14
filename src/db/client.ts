@@ -29,6 +29,17 @@ function ensureDefaultLocation(db: DatabaseSync, ownerId: string) {
   ).run(crypto.randomUUID(), ownerId, "MAIN", "主仓", now);
 }
 
+/** 既有库补列：finished_lots.reserved_bags（Sprint 6） */
+function ensureFinishedLotReservedColumn(db: DatabaseSync) {
+  const cols = db.prepare(`PRAGMA table_info(finished_lots)`).all() as Array<{
+    name: string;
+  }>;
+  if (cols.some((c) => c.name === "reserved_bags")) return;
+  db.exec(
+    `ALTER TABLE finished_lots ADD COLUMN reserved_bags INTEGER NOT NULL DEFAULT 0`,
+  );
+}
+
 export type DbHandle = DatabaseSync;
 
 /** 本地默认使用 SQLite；接入 Supabase 后由此工厂切换到 Postgres 客户端。 */
@@ -46,6 +57,7 @@ export function openDatabase(sqlitePath?: string): DatabaseSync {
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(schemaSql());
+  ensureFinishedLotReservedColumn(db);
   ensureDefaultLocation(db, LOCAL_OWNER_ID);
   return db;
 }
