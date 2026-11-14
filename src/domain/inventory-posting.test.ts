@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import {
+  INVENTORY_POSTING_ALGORITHM_VERSION,
+  applyBalanceMutation,
+  emptyBalanceProjection,
+} from "./inventory-posting";
+
+describe("applyBalanceMutation", () => {
+  it("receipt increases on_hand and quality layer in grams", () => {
+    const result = applyBalanceMutation(emptyBalanceProjection(), {
+      kind: "receipt",
+      quantityGrams: 10000,
+      qualityStatus: "pending",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.onHandGrams).toBe(10000);
+      expect(result.value.pendingQty).toBe(10000);
+      expect(result.value.releasedQty).toBe(0);
+      expect(result.value.algorithmVersion).toBe(
+        INVENTORY_POSTING_ALGORITHM_VERSION,
+      );
+    }
+  });
+
+  it("quality release moves pending to released without changing on_hand", () => {
+    const received = applyBalanceMutation(emptyBalanceProjection(), {
+      kind: "receipt",
+      quantityGrams: 5000,
+      qualityStatus: "pending",
+    });
+    expect(received.ok).toBe(true);
+    if (!received.ok) return;
+    const released = applyBalanceMutation(received.value, {
+      kind: "quality_release",
+      quantityGrams: 2000,
+    });
+    expect(released.ok).toBe(true);
+    if (released.ok) {
+      expect(released.value.onHandGrams).toBe(5000);
+      expect(released.value.pendingQty).toBe(3000);
+      expect(released.value.releasedQty).toBe(2000);
+    }
+  });
+
+  it("reserve reduces available but not on_hand", () => {
+    let state = emptyBalanceProjection();
+    state = {
+      ...state,
+      onHandGrams: 10000,
+      releasedQty: 10000,
+    };
+    const reserved = applyBalanceMutation(state, {
+      kind: "reserve",
+      quantityGrams: 1500,
+    });
+    expect(reserved.ok).toBe(true);
+    if (reserved.ok) {
+      expect(reserved.value.onHandGrams).toBe(10000);
+      expect(reserved.value.reservedQty).toBe(1500);
+    }
+  });
+
+  it("cannot reserve more than available released", () => {
+    const state = {
+      ...emptyBalanceProjection(),
+      onHandGrams: 1000,
+      releasedQty: 1000,
+      reservedQty: 800,
+    };
+    const result = applyBalanceMutation(state, {
+      kind: "reserve",
+      quantityGrams: 300,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("INSUFFICIENT_STOCK");
+  });
+});

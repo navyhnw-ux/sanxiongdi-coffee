@@ -46,6 +46,8 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-surface: var(--surface);
   --color-brand-ink: var(--brand-ink);
+  --color-brand-primary: var(--primary);
+  --color-brand-primary-foreground: var(--primary-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

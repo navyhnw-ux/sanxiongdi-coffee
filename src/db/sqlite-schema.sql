@@ -1,0 +1,124 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS suppliers (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  contact_note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (owner_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS locations (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE (owner_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS green_bean_profiles (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  origin_country TEXT NOT NULL,
+  region TEXT,
+  name TEXT NOT NULL,
+  process_method TEXT,
+  variety TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (owner_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS green_bean_lots (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES green_bean_profiles(id),
+  supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+  supplier_lot_code TEXT NOT NULL,
+  received_date TEXT,
+  moisture_percent REAL,
+  moisture_method TEXT,
+  density_value REAL,
+  density_unit TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (owner_id, supplier_id, supplier_lot_code)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_documents (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  document_type TEXT NOT NULL,
+  status TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  reference_document_id TEXT REFERENCES inventory_documents(id),
+  notes TEXT,
+  posted_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (owner_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_document_lines (
+  id TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL REFERENCES inventory_documents(id) ON DELETE CASCADE,
+  line_no INTEGER NOT NULL,
+  green_bean_lot_id TEXT NOT NULL REFERENCES green_bean_lots(id),
+  location_id TEXT NOT NULL REFERENCES locations(id),
+  quantity_grams INTEGER NOT NULL CHECK (quantity_grams > 0),
+  quality_status TEXT NOT NULL,
+  unit_cost_per_gram_minor INTEGER,
+  currency_code TEXT DEFAULT 'CNY',
+  UNIQUE (document_id, line_no)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_balances (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  green_bean_lot_id TEXT NOT NULL REFERENCES green_bean_lots(id),
+  location_id TEXT NOT NULL REFERENCES locations(id),
+  on_hand_grams INTEGER NOT NULL DEFAULT 0 CHECK (on_hand_grams >= 0),
+  released_qty INTEGER NOT NULL DEFAULT 0 CHECK (released_qty >= 0),
+  pending_qty INTEGER NOT NULL DEFAULT 0 CHECK (pending_qty >= 0),
+  quarantined_qty INTEGER NOT NULL DEFAULT 0 CHECK (quarantined_qty >= 0),
+  rejected_qty INTEGER NOT NULL DEFAULT 0 CHECK (rejected_qty >= 0),
+  reserved_qty INTEGER NOT NULL DEFAULT 0 CHECK (reserved_qty >= 0),
+  updated_at TEXT NOT NULL,
+  UNIQUE (owner_id, green_bean_lot_id, location_id),
+  CHECK (released_qty + pending_qty + quarantined_qty + rejected_qty <= on_hand_grams),
+  CHECK (reserved_qty <= released_qty)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_movements (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  document_id TEXT NOT NULL REFERENCES inventory_documents(id),
+  document_line_id TEXT REFERENCES inventory_document_lines(id),
+  green_bean_lot_id TEXT NOT NULL REFERENCES green_bean_lots(id),
+  location_id TEXT NOT NULL REFERENCES locations(id),
+  movement_type TEXT NOT NULL,
+  quantity_grams INTEGER NOT NULL CHECK (quantity_grams > 0),
+  quality_status TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+  balance_after_on_hand INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS inventory_movements_lot_idx
+  ON inventory_movements (owner_id, green_bean_lot_id, created_at);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  details_json TEXT,
+  created_at TEXT NOT NULL
+);

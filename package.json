@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:unit": "vitest run src/domain",
+    "test:integration": "vitest run src/services",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -32,6 +34,7 @@
     "@vitejs/plugin-react": "^4.5.2",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
+    "playwright-core": "^1.65.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^3.2.4"

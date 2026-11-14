@@ -48,8 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="border-t border-sidebar-border px-4 py-4 text-xs text-sidebar-foreground/60">
-          Sprint 0 · 页面骨架
+        <div className="border-t border-sidebar-border px-4 py-4 text-xs text-sidebar-foreground/70">
+          Sprint 1 · 生豆与库存
         </div>
       </aside>
 
@@ -87,6 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 px-4 py-5 md:px-6 md:py-6">{children}</main>
 
+        {/* fixed 仅用于壳层底栏，主内容仍为 flex 流式布局 */}
         <nav
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur-md md:hidden"
           aria-label="底部导航"

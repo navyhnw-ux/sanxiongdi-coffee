@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { MetricValue } from "@/components/ui/metric";
 import {
   DEMO_LABEL,
   demoActivities,
@@ -186,9 +187,13 @@ export function WorkbenchView() {
 
 function OverviewStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg bg-muted/60 px-3 py-3 text-center">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-display text-3xl text-brand-ink">{value}</dd>
+    <div className="rounded-lg border border-border bg-card px-3 py-3 text-center shadow-none">
+      <dt className="text-xs font-semibold text-foreground">{label}</dt>
+      <dd className="mt-1">
+        <MetricValue size="lg" className="text-brand-primary">
+          {value}
+        </MetricValue>
+      </dd>
     </div>
   );
 }

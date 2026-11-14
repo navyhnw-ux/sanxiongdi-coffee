@@ -30,6 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
+// themeColor 宿主 API 需字面色；与 --primary（深咖啡绿）对齐，勿另造色板。
 export const viewport: Viewport = {
   themeColor: "#2f4a3d",
   width: "device-width",

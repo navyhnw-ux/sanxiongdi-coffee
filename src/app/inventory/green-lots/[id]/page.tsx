@@ -2,16 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { DEMO_LABEL, demoGreenLots } from "@/data/demo";
-import { calculateAvailableQty } from "@/domain/inventory";
-import { formatWeightGrams } from "@/lib/format";
+import { MetricValue } from "@/components/ui/metric";
+import { ReleaseLotForm } from "@/components/inventory/release-lot-form";
+import { getDb } from "@/db/client";
+import { getGreenLotDetail, listLocations } from "@/services/catalog-service";
+import { listMovements } from "@/services/inventory-service";
+import { formatWeightGrams, formatTimeZh } from "@/lib/format";
+import { availableFromBalances, primaryQualityLabel } from "@/lib/lot-view";
 import { cn } from "@/lib/utils";
-
-const qualityLabel = {
-  pending: "待检",
-  released: "可用",
-  quarantined: "隔离",
-} as const;
 
 export default async function GreenLotDetailPage({
   params,
@@ -19,79 +17,119 @@ export default async function GreenLotDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const lot = demoGreenLots.find((item) => item.id === id);
-  if (!lot) notFound();
-
-  const available = calculateAvailableQty(
-    lot.releasedGrams,
-    lot.reservedGrams,
+  const detail = getGreenLotDetail(getDb(), id);
+  if (!detail.ok) notFound();
+  const lot = detail.value;
+  const { agg, available } = availableFromBalances(lot.balances);
+  const locations = listLocations(getDb());
+  const movements = listMovements(getDb(), undefined, 100).filter(
+    (m) => m.greenBeanLotId === lot.id,
   );
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <div className="animate-fade-up">
+      <div className="animate-fade-up space-y-2">
         <Link
           href="/inventory"
           className="text-sm text-muted-foreground hover:text-primary"
         >
           ‹ 生豆批次
         </Link>
-        <div className="mt-2 flex items-start justify-between gap-3">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
             <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-              {lot.name}
+              {lot.profileName}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              供应商批次：{lot.supplierLotCode}
+            <p className="text-sm text-muted-foreground">
+              供应商批次：{lot.supplierLotCode} · {lot.supplierName}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <Badge variant="secondary">{qualityLabel[lot.qualityStatus]}</Badge>
-            <Badge
-              variant="outline"
-              className="border-warning/40 bg-warning/15 text-warning-foreground"
-            >
-              {DEMO_LABEL}
-            </Badge>
-          </div>
+          <Badge variant="secondary">{primaryQualityLabel(lot)}</Badge>
         </div>
       </div>
 
-      <section className="animate-fade-up-delay-1 rounded-xl border border-border/80 bg-card/80 p-4">
+      <section className="animate-fade-up-delay-1 space-y-2 rounded-xl border border-border/80 bg-card/80 p-4">
         <h2 className="text-sm text-muted-foreground">可用库存</h2>
-        <p className="mt-1 font-display text-4xl text-brand-ink">
+        <MetricValue size="xl">
           {available.ok ? formatWeightGrams(available.value) : "—"}
-        </p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          在库 {formatWeightGrams(lot.onHandGrams)} · 预留{" "}
-          {formatWeightGrams(lot.reservedGrams)}
+        </MetricValue>
+        <p className="text-sm text-muted-foreground">
+          在库{" "}
+          <MetricValue size="sm" className="text-muted-foreground">
+            {formatWeightGrams(agg.onHandGrams)}
+          </MetricValue>{" "}
+          · 预留{" "}
+          <MetricValue size="sm" className="text-muted-foreground">
+            {formatWeightGrams(agg.reservedQty)}
+          </MetricValue>{" "}
+          · 待检{" "}
+          <MetricValue size="sm" className="text-muted-foreground">
+            {formatWeightGrams(agg.pendingQty)}
+          </MetricValue>{" "}
+          · 已放行{" "}
+          <MetricValue size="sm" className="text-muted-foreground">
+            {formatWeightGrams(agg.releasedQty)}
+          </MetricValue>
         </p>
       </section>
 
       <section className="animate-fade-up-delay-2 rounded-xl border border-border/80 bg-card/80 p-4">
         <h2 className="text-base font-medium">基本信息</h2>
         <dl className="mt-3 grid gap-2 text-sm">
-          <div className="flex justify-between gap-3 border-b border-border/60 py-2">
-            <dt className="text-muted-foreground">处理法</dt>
-            <dd>{lot.process}</dd>
-          </div>
-          <div className="flex justify-between gap-3 border-b border-border/60 py-2">
-            <dt className="text-muted-foreground">品种</dt>
-            <dd>{lot.variety}</dd>
-          </div>
-          <div className="flex justify-between gap-3 border-b border-border/60 py-2">
-            <dt className="text-muted-foreground">海拔</dt>
-            <dd>未知</dd>
-          </div>
-          <div className="flex justify-between gap-3 py-2">
-            <dt className="text-muted-foreground">水分</dt>
-            <dd>
-              {lot.moisturePercent !== null
-                ? `${lot.moisturePercent}%（实测）`
-                : "未知"}
-            </dd>
-          </div>
+          <InfoRow
+            label="产地"
+            value={`${lot.originCountry}${lot.region ? ` · ${lot.region}` : ""}`}
+          />
+          <InfoRow label="处理法" value={lot.processMethod ?? "未知"} />
+          <InfoRow label="品种" value={lot.variety ?? "未知"} />
+          <InfoRow
+            label="水分"
+            value={
+              lot.moisturePercent !== null
+                ? `${lot.moisturePercent}%${lot.moistureMethod ? `（${lot.moistureMethod}）` : ""}`
+                : "未知"
+            }
+          />
         </dl>
+      </section>
+
+      {agg.pendingQty > 0 && lot.balances[0] ? (
+        <ReleaseLotForm
+          lotId={lot.id}
+          locationId={lot.balances[0].locationId}
+          pendingGrams={agg.pendingQty}
+          locations={locations}
+        />
+      ) : null}
+
+      <section className="rounded-xl border border-border/80 bg-card/80 p-4">
+        <h2 className="text-base font-medium">最近活动</h2>
+        {movements.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">暂无库存流水</p>
+        ) : (
+          <ul className="mt-3 grid gap-2 text-sm">
+            {movements.slice(0, 10).map((m) => (
+              <li
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 py-2 last:border-0"
+              >
+                <span>
+                  {m.movementType} · {m.direction === "in" ? "+" : "−"}
+                  <MetricValue size="sm">
+                    {formatWeightGrams(m.quantityGrams)}
+                  </MetricValue>{" "}
+                  · {m.qualityStatus}
+                </span>
+                <time
+                  className="text-xs text-muted-foreground"
+                  dateTime={m.createdAt}
+                >
+                  {formatTimeZh(m.createdAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="flex flex-wrap gap-3">
@@ -102,7 +140,7 @@ export default async function GreenLotDetailPage({
           新建烘焙
         </Link>
         <Link
-          href="/inventory"
+          href="/inventory/movements"
           className={cn(
             buttonVariants({ variant: "outline", size: "lg" }),
             "min-h-11",
@@ -111,6 +149,15 @@ export default async function GreenLotDetailPage({
           库存流水
         </Link>
       </div>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3 border-b border-border/60 py-2 last:border-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right text-foreground">{value}</dd>
     </div>
   );
 }

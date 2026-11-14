@@ -1,0 +1,18 @@
+# 三兄弟咖啡 — Cursor 项目规则
+
+## 产品与 Sprint
+
+- 规格：`docs/prd-v2.2.md`（V2.2）。每次只做一个 Sprint 或可验收子任务。
+- 不删除已完成能力；不擅自改业务口径。
+- 演示数据必须标注；库存写入只经事务服务。
+
+## UI/UX（强制）
+
+详见 `.cursor/rules/ui-ux-engineering.mdc`，摘要：
+
+1. Tailwind + Design Tokens only；禁止内联 style 与未入主题的 hex/魔数间距。
+2. 优先 shadcn/ui 可复用组件；先类型与纯函数，再原子组件，再页面组装。
+3. 主布局只用 Flex/Grid；禁止 absolute 做主排版。
+4. 数据密集数字使用 `tabular-nums`。
+5. 烘焙曲线用 Recharts/ECharts（Sprint 3）；Sprint 1 不做曲线页。
+6. 关键页截图做视觉检查（溢出、对齐、间距、对比度）。
