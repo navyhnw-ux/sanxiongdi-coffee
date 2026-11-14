@@ -1,0 +1,32 @@
+export type DomainErrorCode =
+  | "INVALID_INPUT"
+  | "UNIT_MISMATCH"
+  | "INSUFFICIENT_DATA"
+  | "TIME_NOT_MONOTONIC"
+  | "DUPLICATE_TIMESTAMP"
+  | "LARGE_DATA_GAP"
+  | "INVALID_EVENT_ORDER"
+  | "NEGATIVE_QUANTITY"
+  | "INSUFFICIENT_STOCK"
+  | "QUALITY_BLOCKED"
+  | "CONFLICT"
+  | "NOT_FOUND";
+
+export type Result<T> =
+  | { ok: true; value: T; warnings: string[] }
+  | {
+      ok: false;
+      error: { code: DomainErrorCode; message: string; details?: unknown };
+    };
+
+export function ok<T>(value: T, warnings: string[] = []): Result<T> {
+  return { ok: true, value, warnings };
+}
+
+export function err<T>(
+  code: DomainErrorCode,
+  message: string,
+  details?: unknown,
+): Result<T> {
+  return { ok: false, error: { code, message, details } };
+}

@@ -1,56 +1,37 @@
-# Grokbot
+# 三兄弟咖啡烘焙一体化管理平台
 
-Personal chat assistant built with the [Agent SDK](https://cursor.com/docs/bdk) (`@grok/agent-sdk`).
+独立烘焙师 / 小型工作室用的生产—库存—经营管理 Web 应用（V2.2 规格 Sprint 0）。
 
-It answers in the user's language, can **remember** short facts across turns, and **recall** them later. Local playground and HTTP are available out of the box.
+## 当前能力（Sprint 0）
 
-## Project layout
+- 设计系统：深咖啡绿 + 暖砂底，手机底部导航 / 桌面侧栏
+- 四级入口：工作台、生产、库存、经营
+- 工作台：今日概览、快捷操作、待处理、最近活动（标注为**演示数据**）
+- 生豆库存列表与详情：在库 / 预留 / 可用分开展示
+- 领域纯函数：可用库存、烘焙损耗、阶段指标、RoR 局部回归（含单元测试）
 
-```
-grokbot/
-  bot/
-    agent.ts          # model config (grok-4.7)
-    instructions.md   # system prompt
-    tools/            # remember + recall
-    hooks/memory.ts   # turn journal
-  evals/              # smoke eval
-```
+尚未接入：Supabase、真实库存过账、曲线导入、杯测评分、订单出库。
 
-## Run locally
+## 本地运行
 
 ```bash
-cd grokbot
 npm install
-npx @grok/agent-sdk@0.6.0 login
-npx @grok/agent-sdk@0.6.0 dev
+npm run dev
 ```
 
-Open the playground URL printed by `dev` (usually `http://127.0.0.1:3000/playground`).
+默认开发端口：`3847`。
 
-One-shot turn without the playground:
+## 检查
 
 ```bash
-npx @grok/agent-sdk@0.6.0 run --dir . --message "记住：我的城市是上海"
+npm run test
+npm run lint
+npm run typecheck
+npm run build
 ```
 
-## Checks
+## 技术栈
 
-```bash
-cd grokbot
-npx @grok/agent-sdk@0.6.0 validate --dir .
-npx tsc --noEmit
-npx @grok/agent-sdk@0.6.0 eval --dir . --tag smoke
-```
+Next.js · TypeScript · Tailwind CSS · shadcn/ui · Vitest
 
-## Deploy
-
-From your own machine (keeps the one-time alias token out of shared logs):
-
-```bash
-cd grokbot
-npx @grok/agent-sdk@0.6.0 validate --dir .
-npx @grok/agent-sdk@0.6.0 deploy --dir . --dry-run
-npx @grok/agent-sdk@0.6.0 deploy --dir .
-```
-
-Manage deployed agents at https://cursor.com/dashboard/deployed-agents.
+后续 Sprint 按规格接入 Supabase（RLS、库存事务、曲线文件存储）。
