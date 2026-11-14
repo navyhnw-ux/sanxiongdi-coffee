@@ -71,6 +71,8 @@ export function CurveChart({
   compact?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  // 客户端挂载后再渲染 Recharts，避免 SSR clipPath/id 与坐标水合不一致（Next「1 Issue」）
+  const [mounted, setMounted] = useState(false);
   // 窄屏安全默认；挂载后按容器实测宽度绘制，避免过宽溢出裁切右侧 RoR 轴
   const [width, setWidth] = useState(320);
   const data = buildChartPoints(samples, rorPoints);
@@ -86,6 +88,11 @@ export function CurveChart({
   const rorAxisWidth = narrow ? 48 : 52;
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     const el = hostRef.current;
     if (!el) return;
     const apply = () => {
@@ -100,7 +107,7 @@ export function CurveChart({
       ro.disconnect();
       window.removeEventListener("resize", apply);
     };
-  }, []);
+  }, [mounted]);
 
   const strokeBt = "#2f4a3d";
   const strokeEt = "#a67c52";
@@ -121,108 +128,110 @@ export function CurveChart({
         style={{ height }}
         data-chart-width={width}
       >
-        <LineChart
-          width={width}
-          height={height}
-          data={data}
-          margin={chartMargin}
-        >
-          <CartesianGrid stroke={strokeGrid} strokeDasharray="3 3" />
-          <XAxis
-            dataKey="tLabel"
-            tick={{ fontSize: 11, fill: strokeMuted }}
-            minTickGap={narrow ? 36 : 28}
-          />
-          <YAxis
-            yAxisId="temp"
-            tick={{ fontSize: 11, fill: strokeMuted }}
-            unit="°C"
-            width={narrow ? 40 : 44}
-            domain={["auto", "auto"]}
-          />
-          {showRor ? (
-            <YAxis
-              yAxisId="ror"
-              orientation="right"
+        {mounted ? (
+          <LineChart
+            width={width}
+            height={height}
+            data={data}
+            margin={chartMargin}
+          >
+            <CartesianGrid stroke={strokeGrid} strokeDasharray="3 3" />
+            <XAxis
+              dataKey="tLabel"
               tick={{ fontSize: 11, fill: strokeMuted }}
-              unit="/min"
-              width={rorAxisWidth}
+              minTickGap={narrow ? 36 : 28}
+            />
+            <YAxis
+              yAxisId="temp"
+              tick={{ fontSize: 11, fill: strokeMuted }}
+              unit="°C"
+              width={narrow ? 40 : 44}
               domain={["auto", "auto"]}
             />
-          ) : null}
-          <Tooltip
-            contentStyle={{
-              background: "#f7f3ea",
-              border: `1px solid ${strokeGrid}`,
-              borderRadius: 8,
-              fontSize: 12,
-            }}
-            formatter={(value, name) => {
-              if (value == null || value === "") return ["—", String(name)];
-              const n = Number(value);
-              if (name === "ror") return [`${n.toFixed(1)} °C/min`, "RoR"];
-              if (name === "btC") return [`${n.toFixed(1)} °C`, "BT"];
-              if (name === "etC") return [`${n.toFixed(1)} °C`, "ET"];
-              return [String(value), String(name)];
-            }}
-            labelFormatter={(label) => `t = ${label}`}
-          />
-          {showBt ? (
-            <Line
-              yAxisId="temp"
-              type="monotone"
-              dataKey="btC"
-              name="BT"
-              stroke={strokeBt}
-              strokeWidth={2}
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          ) : null}
-          {showEt ? (
-            <Line
-              yAxisId="temp"
-              type="monotone"
-              dataKey="etC"
-              name="ET"
-              stroke={strokeEt}
-              strokeWidth={2}
-              strokeDasharray="5 4"
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          ) : null}
-          {showRor ? (
-            <Line
-              yAxisId="ror"
-              type="monotone"
-              dataKey="ror"
-              name="RoR"
-              stroke={strokeRor}
-              strokeWidth={1.75}
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          ) : null}
-          {(events ?? []).map((ev) => (
-            <ReferenceLine
-              key={`${ev.type}-${ev.tSeconds}`}
-              yAxisId="temp"
-              x={formatMmSs(ev.tSeconds)}
-              stroke={strokeMuted}
-              strokeDasharray="2 2"
-              label={{
-                value: EVENT_LABEL[ev.type] ?? ev.type,
-                position: "insideTop",
-                fill: strokeMuted,
-                fontSize: 10,
+            {showRor ? (
+              <YAxis
+                yAxisId="ror"
+                orientation="right"
+                tick={{ fontSize: 11, fill: strokeMuted }}
+                unit="/min"
+                width={rorAxisWidth}
+                domain={["auto", "auto"]}
+              />
+            ) : null}
+            <Tooltip
+              contentStyle={{
+                background: "#f7f3ea",
+                border: `1px solid ${strokeGrid}`,
+                borderRadius: 8,
+                fontSize: 12,
               }}
+              formatter={(value, name) => {
+                if (value == null || value === "") return ["—", String(name)];
+                const n = Number(value);
+                if (name === "ror") return [`${n.toFixed(1)} °C/min`, "RoR"];
+                if (name === "btC") return [`${n.toFixed(1)} °C`, "BT"];
+                if (name === "etC") return [`${n.toFixed(1)} °C`, "ET"];
+                return [String(value), String(name)];
+              }}
+              labelFormatter={(label) => `t = ${label}`}
             />
-          ))}
-        </LineChart>
+            {showBt ? (
+              <Line
+                yAxisId="temp"
+                type="monotone"
+                dataKey="btC"
+                name="BT"
+                stroke={strokeBt}
+                strokeWidth={2}
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ) : null}
+            {showEt ? (
+              <Line
+                yAxisId="temp"
+                type="monotone"
+                dataKey="etC"
+                name="ET"
+                stroke={strokeEt}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ) : null}
+            {showRor ? (
+              <Line
+                yAxisId="ror"
+                type="monotone"
+                dataKey="ror"
+                name="RoR"
+                stroke={strokeRor}
+                strokeWidth={1.75}
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ) : null}
+            {(events ?? []).map((ev) => (
+              <ReferenceLine
+                key={`${ev.type}-${ev.tSeconds}`}
+                yAxisId="temp"
+                x={formatMmSs(ev.tSeconds)}
+                stroke={strokeMuted}
+                strokeDasharray="2 2"
+                label={{
+                  value: EVENT_LABEL[ev.type] ?? ev.type,
+                  position: "insideTop",
+                  fill: strokeMuted,
+                  fontSize: 10,
+                }}
+              />
+            ))}
+          </LineChart>
+        ) : null}
       </div>
       <ul
         className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-1 text-xs text-foreground"
