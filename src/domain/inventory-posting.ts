@@ -27,6 +27,16 @@ export type BalanceMutation =
   | {
       kind: "release_reservation";
       quantityGrams: number;
+    }
+  | {
+      /** 生产领料：从可用（released−reserved）扣实物与已放行 */
+      kind: "issue_out";
+      quantityGrams: number;
+    }
+  | {
+      /** 生产退料：退回实物到已放行 */
+      kind: "return_in";
+      quantityGrams: number;
     };
 
 function qualityField(
@@ -111,6 +121,29 @@ export function applyBalanceMutation(
       return err("INSUFFICIENT_STOCK", "预留数量不足，无法释放");
     }
     next.reservedQty -= mutation.quantityGrams;
+  } else if (mutation.kind === "issue_out") {
+    if (!Number.isInteger(mutation.quantityGrams) || mutation.quantityGrams <= 0) {
+      return err("INVALID_INPUT", "领料数量必须为正整数克");
+    }
+    const available = calculateAvailableQty(next.releasedQty, next.reservedQty);
+    if (!available.ok) return available;
+    if (mutation.quantityGrams > available.value) {
+      return err("INSUFFICIENT_STOCK", "可用已放行库存不足，无法领料", {
+        available: available.value,
+        requested: mutation.quantityGrams,
+      });
+    }
+    if (next.onHandGrams < mutation.quantityGrams) {
+      return err("INSUFFICIENT_STOCK", "实物库存不足，无法领料");
+    }
+    next.onHandGrams -= mutation.quantityGrams;
+    next.releasedQty -= mutation.quantityGrams;
+  } else if (mutation.kind === "return_in") {
+    if (!Number.isInteger(mutation.quantityGrams) || mutation.quantityGrams <= 0) {
+      return err("INVALID_INPUT", "退料数量必须为正整数克");
+    }
+    next.onHandGrams += mutation.quantityGrams;
+    next.releasedQty += mutation.quantityGrams;
   }
 
   const layers = validateQualityLayers({

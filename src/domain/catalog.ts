@@ -1,4 +1,8 @@
 import type { QualityStatus } from "./types";
+import type {
+  RoastBatchEventType,
+  RoastBatchStatus,
+} from "./roast-batch";
 
 export type Supplier = {
   id: string;
@@ -52,7 +56,9 @@ export type DocumentType =
   | "reversal"
   | "quality_release"
   | "reservation"
-  | "reservation_release";
+  | "reservation_release"
+  | "roast_issue"
+  | "roast_return";
 
 export type DocumentStatus = "draft" | "posted" | "reversed";
 
@@ -118,4 +124,66 @@ export type GreenLotListItem = GreenBeanLot & {
   variety: string | null;
   supplierName: string;
   balances: InventoryBalance[];
+};
+
+export type RoasterMachine = {
+  id: string;
+  ownerId: string;
+  name: string;
+  capacityGrams: number | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RoastBatch = {
+  id: string;
+  ownerId: string;
+  batchCode: string;
+  status: RoastBatchStatus;
+  machineId: string | null;
+  operatorName: string | null;
+  plannedInputGrams: number | null;
+  actualInputGrams: number | null;
+  dropOutputGrams: number | null;
+  outputMeasurePoint: string | null;
+  targetNotes: string | null;
+  cancelReason: string | null;
+  roastedLotId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RoastBatchInput = {
+  id: string;
+  roastBatchId: string;
+  lineNo: number;
+  greenBeanLotId: string;
+  locationId: string;
+  plannedGrams: number;
+  issuedGrams: number;
+  returnedGrams: number;
+  issueDocumentId: string | null;
+};
+
+export type RoastBatchEvent = {
+  id: string;
+  roastBatchId: string;
+  eventType: RoastBatchEventType;
+  occurredAt: string;
+  source: string;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type RoastedLot = {
+  id: string;
+  ownerId: string;
+  roastBatchId: string;
+  lotCode: string;
+  qualityStatus: QualityStatus;
+  onHandGrams: number;
+  measurePoint: string | null;
+  createdAt: string;
+  updatedAt: string;
 };

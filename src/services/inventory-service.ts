@@ -840,7 +840,265 @@ export function rebuildBalanceFromMovements(
       });
       if (!r.ok) return r;
       projection = r.value;
+    } else if (m.movementType === "roast_issue") {
+      const r = applyBalanceMutation(projection, {
+        kind: "issue_out",
+        quantityGrams: m.quantityGrams,
+      });
+      if (!r.ok) return r;
+      projection = r.value;
+    } else if (m.movementType === "roast_return") {
+      const r = applyBalanceMutation(projection, {
+        kind: "return_in",
+        quantityGrams: m.quantityGrams,
+      });
+      if (!r.ok) return r;
+      projection = r.value;
     }
   }
   return ok(projection);
+}
+
+type IssueStockInput = {
+  greenBeanLotId: string;
+  locationId: string;
+  quantityGrams: number;
+  idempotencyKey: string;
+  notes?: string | null;
+};
+
+type ReturnStockInput = {
+  greenBeanLotId: string;
+  locationId: string;
+  quantityGrams: number;
+  idempotencyKey: string;
+  referenceDocumentId: string;
+  notes?: string | null;
+};
+
+/** 调用方须已持有事务（如烘焙确认领料） */
+export function issueReleasedStockInTx(
+  db: DatabaseSync,
+  input: IssueStockInput,
+  ownerId = LOCAL_OWNER_ID,
+): Result<{ document: InventoryDocument; balance: InventoryBalance }> {
+  const existing = db
+    .prepare(
+      `SELECT * FROM inventory_documents WHERE owner_id = ? AND idempotency_key = ?`,
+    )
+    .get(ownerId, input.idempotencyKey) as Record<string, unknown> | undefined;
+  if (existing) {
+    const document = mapDocument(existing);
+    const balance = getOrCreateBalanceForUpdate(
+      db,
+      ownerId,
+      input.greenBeanLotId,
+      input.locationId,
+    );
+    return ok({ document, balance }, ["幂等：领料已处理"]);
+  }
+
+  const balance = getOrCreateBalanceForUpdate(
+    db,
+    ownerId,
+    input.greenBeanLotId,
+    input.locationId,
+  );
+  const mutated = applyBalanceMutation(balance, {
+    kind: "issue_out",
+    quantityGrams: input.quantityGrams,
+  });
+  if (!mutated.ok) return mutated;
+
+  const documentId = crypto.randomUUID();
+  const now = nowIso();
+  db.prepare(
+    `INSERT INTO inventory_documents
+     (id, owner_id, document_type, status, idempotency_key, reference_document_id, notes, posted_at, created_at, updated_at)
+     VALUES (?, ?, 'roast_issue', 'posted', ?, NULL, ?, ?, ?, ?)`,
+  ).run(
+    documentId,
+    ownerId,
+    input.idempotencyKey,
+    input.notes ?? `烘焙领料 ${input.quantityGrams} g`,
+    now,
+    now,
+    now,
+  );
+  const lineId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO inventory_document_lines
+     (id, document_id, line_no, green_bean_lot_id, location_id, quantity_grams, quality_status, unit_cost_per_gram_minor, currency_code)
+     VALUES (?, ?, 1, ?, ?, ?, 'released', NULL, 'CNY')`,
+  ).run(
+    lineId,
+    documentId,
+    input.greenBeanLotId,
+    input.locationId,
+    input.quantityGrams,
+  );
+
+  persistBalance(db, balance, mutated.value);
+  db.prepare(
+    `INSERT INTO inventory_movements
+     (id, owner_id, document_id, document_line_id, green_bean_lot_id, location_id,
+      movement_type, quantity_grams, quality_status, direction, balance_after_on_hand, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'roast_issue', ?, 'released', 'out', ?, ?)`,
+  ).run(
+    crypto.randomUUID(),
+    ownerId,
+    documentId,
+    lineId,
+    input.greenBeanLotId,
+    input.locationId,
+    input.quantityGrams,
+    mutated.value.onHandGrams,
+    now,
+  );
+
+  writeAudit(db, ownerId, "roast_issue", "inventory_balance", balance.id, {
+    quantityGrams: input.quantityGrams,
+  });
+
+  const document = mapDocument(
+    db
+      .prepare(`SELECT * FROM inventory_documents WHERE id = ?`)
+      .get(documentId) as Record<string, unknown>,
+  );
+  const refreshed = mapBalance(
+    db
+      .prepare(`SELECT * FROM inventory_balances WHERE id = ?`)
+      .get(balance.id) as Record<string, unknown>,
+  );
+  return ok({ document, balance: refreshed });
+}
+
+/** 生产领料：从可用已放行扣减实物，写 roast_issue 单据与流水 */
+export function issueReleasedStock(
+  db: DatabaseSync,
+  input: IssueStockInput,
+  ownerId = LOCAL_OWNER_ID,
+): Result<{ document: InventoryDocument; balance: InventoryBalance }> {
+  return withTransaction(db, () => issueReleasedStockInTx(db, input, ownerId));
+}
+
+/** 调用方须已持有事务 */
+export function returnReleasedStockInTx(
+  db: DatabaseSync,
+  input: ReturnStockInput,
+  ownerId = LOCAL_OWNER_ID,
+): Result<{ document: InventoryDocument; balance: InventoryBalance }> {
+  const existing = db
+    .prepare(
+      `SELECT * FROM inventory_documents WHERE owner_id = ? AND idempotency_key = ?`,
+    )
+    .get(ownerId, input.idempotencyKey) as Record<string, unknown> | undefined;
+  if (existing) {
+    const document = mapDocument(existing);
+    const balance = getOrCreateBalanceForUpdate(
+      db,
+      ownerId,
+      input.greenBeanLotId,
+      input.locationId,
+    );
+    return ok({ document, balance }, ["幂等：退料已处理"]);
+  }
+
+  const ref = db
+    .prepare(`SELECT * FROM inventory_documents WHERE id = ? AND owner_id = ?`)
+    .get(input.referenceDocumentId, ownerId) as
+    | Record<string, unknown>
+    | undefined;
+  if (!ref) {
+    return err("NOT_FOUND", "找不到原领料单据");
+  }
+  const refDoc = mapDocument(ref);
+  if (refDoc.documentType !== "roast_issue" || refDoc.status !== "posted") {
+    return err("INVALID_INPUT", "退料必须关联已过账的烘焙领料单");
+  }
+
+  const balance = getOrCreateBalanceForUpdate(
+    db,
+    ownerId,
+    input.greenBeanLotId,
+    input.locationId,
+  );
+  const mutated = applyBalanceMutation(balance, {
+    kind: "return_in",
+    quantityGrams: input.quantityGrams,
+  });
+  if (!mutated.ok) return mutated;
+
+  const documentId = crypto.randomUUID();
+  const now = nowIso();
+  db.prepare(
+    `INSERT INTO inventory_documents
+     (id, owner_id, document_type, status, idempotency_key, reference_document_id, notes, posted_at, created_at, updated_at)
+     VALUES (?, ?, 'roast_return', 'posted', ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    documentId,
+    ownerId,
+    input.idempotencyKey,
+    input.referenceDocumentId,
+    input.notes ?? `烘焙退料 ${input.quantityGrams} g`,
+    now,
+    now,
+    now,
+  );
+  const lineId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO inventory_document_lines
+     (id, document_id, line_no, green_bean_lot_id, location_id, quantity_grams, quality_status, unit_cost_per_gram_minor, currency_code)
+     VALUES (?, ?, 1, ?, ?, ?, 'released', NULL, 'CNY')`,
+  ).run(
+    lineId,
+    documentId,
+    input.greenBeanLotId,
+    input.locationId,
+    input.quantityGrams,
+  );
+
+  persistBalance(db, balance, mutated.value);
+  db.prepare(
+    `INSERT INTO inventory_movements
+     (id, owner_id, document_id, document_line_id, green_bean_lot_id, location_id,
+      movement_type, quantity_grams, quality_status, direction, balance_after_on_hand, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'roast_return', ?, 'released', 'in', ?, ?)`,
+  ).run(
+    crypto.randomUUID(),
+    ownerId,
+    documentId,
+    lineId,
+    input.greenBeanLotId,
+    input.locationId,
+    input.quantityGrams,
+    mutated.value.onHandGrams,
+    now,
+  );
+
+  writeAudit(db, ownerId, "roast_return", "inventory_balance", balance.id, {
+    quantityGrams: input.quantityGrams,
+    referenceDocumentId: input.referenceDocumentId,
+  });
+
+  const document = mapDocument(
+    db
+      .prepare(`SELECT * FROM inventory_documents WHERE id = ?`)
+      .get(documentId) as Record<string, unknown>,
+  );
+  const refreshed = mapBalance(
+    db
+      .prepare(`SELECT * FROM inventory_balances WHERE id = ?`)
+      .get(balance.id) as Record<string, unknown>,
+  );
+  return ok({ document, balance: refreshed });
+}
+
+/** 生产退料：退回已放行实物，须关联原领料单据 */
+export function returnReleasedStock(
+  db: DatabaseSync,
+  input: ReturnStockInput,
+  ownerId = LOCAL_OWNER_ID,
+): Result<{ document: InventoryDocument; balance: InventoryBalance }> {
+  return withTransaction(db, () => returnReleasedStockInTx(db, input, ownerId));
 }

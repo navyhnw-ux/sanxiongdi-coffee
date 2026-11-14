@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <div className="border-t border-sidebar-border px-4 py-4 text-xs text-sidebar-foreground/70">
-          Sprint 1 · 生豆与库存
+          Sprint 2 · 烘焙与领料
         </div>
       </aside>
 

@@ -75,4 +75,54 @@ describe("applyBalanceMutation", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("INSUFFICIENT_STOCK");
   });
+
+  it("issue_out consumes available released without touching reserved", () => {
+    const state = {
+      ...emptyBalanceProjection(),
+      onHandGrams: 10000,
+      releasedQty: 10000,
+      reservedQty: 1500,
+    };
+    const issued = applyBalanceMutation(state, {
+      kind: "issue_out",
+      quantityGrams: 5000,
+    });
+    expect(issued.ok).toBe(true);
+    if (issued.ok) {
+      expect(issued.value.onHandGrams).toBe(5000);
+      expect(issued.value.releasedQty).toBe(5000);
+      expect(issued.value.reservedQty).toBe(1500);
+    }
+  });
+
+  it("issue_out cannot take reserved portion", () => {
+    const state = {
+      ...emptyBalanceProjection(),
+      onHandGrams: 1000,
+      releasedQty: 1000,
+      reservedQty: 800,
+    };
+    const result = applyBalanceMutation(state, {
+      kind: "issue_out",
+      quantityGrams: 300,
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("return_in restores on_hand and released", () => {
+    const state = {
+      ...emptyBalanceProjection(),
+      onHandGrams: 5000,
+      releasedQty: 5000,
+    };
+    const returned = applyBalanceMutation(state, {
+      kind: "return_in",
+      quantityGrams: 200,
+    });
+    expect(returned.ok).toBe(true);
+    if (returned.ok) {
+      expect(returned.value.onHandGrams).toBe(5200);
+      expect(returned.value.releasedQty).toBe(5200);
+    }
+  });
 });

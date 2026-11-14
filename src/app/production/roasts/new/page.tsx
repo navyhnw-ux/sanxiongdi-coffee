@@ -1,15 +1,16 @@
-import { ModulePlaceholder } from "@/components/shared/module-placeholder";
+import { getDb } from "@/db/client";
+import { NewRoastWizard } from "@/components/roast/new-roast-wizard";
+import { listGreenLotsWithBalances, listLocations } from "@/services/catalog-service";
+import { listMachines } from "@/services/roast-service";
+
+export const runtime = "nodejs";
 
 export default function NewRoastPage() {
+  const db = getDb();
+  const lots = listGreenLotsWithBalances(db);
+  const locations = listLocations(db);
+  const machines = listMachines(db);
   return (
-    <ModulePlaceholder
-      title="新建烘焙"
-      description="分步：选生豆 → 生产设置 → 确认领料 → 开始烘焙。系统不自动扣库存。"
-      links={[
-        { href: "/production/roasts", label: "返回批次列表" },
-        { href: "/inventory", label: "查看生豆可用库存" },
-      ]}
-      sprintNote="Sprint 2 实现分步表单与领料事务；当前为入口占位。"
-    />
+    <NewRoastWizard lots={lots} locations={locations} machines={machines} />
   );
 }

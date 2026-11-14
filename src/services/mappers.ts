@@ -6,6 +6,11 @@ import type {
   InventoryDocumentLine,
   InventoryMovement,
   Location,
+  RoastBatch,
+  RoastBatchEvent,
+  RoastBatchInput,
+  RoastedLot,
+  RoasterMachine,
   Supplier,
 } from "@/domain/catalog";
 
@@ -135,5 +140,89 @@ export function mapMovement(row: Row): InventoryMovement {
     direction: row.direction as "in" | "out",
     balanceAfterOnHand: Number(row.balance_after_on_hand),
     createdAt: String(row.created_at),
+  };
+}
+
+export function mapRoasterMachine(row: Row): RoasterMachine {
+  return {
+    id: String(row.id),
+    ownerId: String(row.owner_id),
+    name: String(row.name),
+    capacityGrams:
+      row.capacity_grams === null || row.capacity_grams === undefined
+        ? null
+        : Number(row.capacity_grams),
+    notes: (row.notes as string | null) ?? null,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function mapRoastBatch(row: Row): RoastBatch {
+  return {
+    id: String(row.id),
+    ownerId: String(row.owner_id),
+    batchCode: String(row.batch_code),
+    status: row.status as RoastBatch["status"],
+    machineId: (row.machine_id as string | null) ?? null,
+    operatorName: (row.operator_name as string | null) ?? null,
+    plannedInputGrams:
+      row.planned_input_grams === null || row.planned_input_grams === undefined
+        ? null
+        : Number(row.planned_input_grams),
+    actualInputGrams:
+      row.actual_input_grams === null || row.actual_input_grams === undefined
+        ? null
+        : Number(row.actual_input_grams),
+    dropOutputGrams:
+      row.drop_output_grams === null || row.drop_output_grams === undefined
+        ? null
+        : Number(row.drop_output_grams),
+    outputMeasurePoint: (row.output_measure_point as string | null) ?? null,
+    targetNotes: (row.target_notes as string | null) ?? null,
+    cancelReason: (row.cancel_reason as string | null) ?? null,
+    roastedLotId: (row.roasted_lot_id as string | null) ?? null,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function mapRoastBatchInput(row: Row): RoastBatchInput {
+  return {
+    id: String(row.id),
+    roastBatchId: String(row.roast_batch_id),
+    lineNo: Number(row.line_no),
+    greenBeanLotId: String(row.green_bean_lot_id),
+    locationId: String(row.location_id),
+    plannedGrams: Number(row.planned_grams),
+    issuedGrams: Number(row.issued_grams),
+    returnedGrams: Number(row.returned_grams),
+    issueDocumentId: (row.issue_document_id as string | null) ?? null,
+  };
+}
+
+export function mapRoastBatchEvent(row: Row): RoastBatchEvent {
+  return {
+    id: String(row.id),
+    roastBatchId: String(row.roast_batch_id),
+    eventType: row.event_type as RoastBatchEvent["eventType"],
+    occurredAt: String(row.occurred_at),
+    source: String(row.source),
+    notes: (row.notes as string | null) ?? null,
+    createdAt: String(row.created_at),
+  };
+}
+
+export function mapRoastedLot(row: Row): RoastedLot {
+  return {
+    id: String(row.id),
+    ownerId: String(row.owner_id),
+    roastBatchId: String(row.roast_batch_id),
+    lotCode: String(row.lot_code),
+    qualityStatus: row.quality_status as RoastedLot["qualityStatus"],
+    onHandGrams: Number(row.on_hand_grams),
+    measurePoint: (row.measure_point as string | null) ?? null,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
   };
 }
