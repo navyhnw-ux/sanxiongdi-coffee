@@ -196,3 +196,44 @@ CREATE INDEX IF NOT EXISTS roast_batches_owner_status_idx
 
 CREATE INDEX IF NOT EXISTS roast_batch_inputs_lot_idx
   ON roast_batch_inputs (green_bean_lot_id);
+
+-- Sprint 3: 曲线文件与分析运行
+CREATE TABLE IF NOT EXISTS roast_files (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
+  original_filename TEXT NOT NULL,
+  content_type TEXT,
+  encoding TEXT,
+  byte_size INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  raw_text TEXT NOT NULL,
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS curve_analysis_runs (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
+  roast_file_id TEXT NOT NULL REFERENCES roast_files(id) ON DELETE CASCADE,
+  parser_name TEXT NOT NULL,
+  parser_version TEXT NOT NULL,
+  column_mapping_json TEXT,
+  samples_json TEXT NOT NULL,
+  quality_report_json TEXT NOT NULL,
+  ror_config_json TEXT NOT NULL,
+  ror_points_json TEXT NOT NULL,
+  phase_metrics_json TEXT,
+  imported_events_json TEXT,
+  candidate_events_json TEXT,
+  status TEXT NOT NULL DEFAULT 'ready',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS roast_files_batch_idx
+  ON roast_files (roast_batch_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS curve_analysis_runs_batch_idx
+  ON curve_analysis_runs (roast_batch_id, created_at DESC);

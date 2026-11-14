@@ -11,7 +11,7 @@ export default function ProductionPage() {
         { href: "/production/roasts", label: "烘焙批次列表" },
         { href: "/production/recipes", label: "配方版本" },
       ]}
-      sprintNote="Sprint 2 已实现烘焙批次与领料；Sprint 3 曲线引擎；Sprint 4 杯测。"
+      sprintNote="Sprint 3 已实现曲线导入与 RoR 分析；Sprint 4 杯测与实验。"
     />
   );
 }

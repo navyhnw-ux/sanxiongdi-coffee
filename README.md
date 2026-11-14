@@ -17,14 +17,19 @@
 - 本地 SQLite 持久化；Postgres/Supabase 迁移 SQL 已提供
 - 幂等键 + 并发预留集成测试
 
-### Sprint 2（本轮）
+### Sprint 2
 
-- 烘焙批次状态机：`draft` → `ready` → `roasting` → `awaiting_review` / `completed` / `cancelled`
-- 新建烘焙分步、确认领料 / 退料（库存 `roast_issue` / `roast_return` 流水）
-- 现场事件快捷键、实际投豆 / 下豆重量、完整度判定与熟豆批次生成
-- 迁移：`supabase/migrations/20261115_sprint2_roast.sql`
+- 烘焙批次状态机、领料 / 退料、现场事件与熟豆批次
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1 + Sprint 2 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### Sprint 3（本轮）
+
+- Artisan CSV/TSV 解析与原始文件存储（`roast_files`）
+- 数据质量报告、BT/ET/RoR 图表（Recharts）、阶段指标
+- 页面：`/production/roasts/[id]/curve`
+- 迁移：`supabase/migrations/20261115_sprint3_curves.sql`
+- Fixture：`fixtures/curves/`（标注演示数据）
+
+**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–3 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
 
 ## 本地运行
 

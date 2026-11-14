@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { RoastBatchDetail } from "@/services/roast-service";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import {
   roastStatusTone,
 } from "@/lib/roast-labels";
 import type { RoastBatchEventType } from "@/domain/roast-batch";
+import { cn } from "@/lib/utils";
 
 const FLOOR_EVENTS: RoastBatchEventType[] = [
   "charge",
@@ -102,6 +104,12 @@ export function RoastBatchDetailView({
           {formatTimeZh(batch.createdAt)}
           {batch.targetNotes ? ` · ${batch.targetNotes}` : ""}
         </p>
+        <Link
+          href={`/production/roasts/${batch.id}/curve`}
+          className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-fit")}
+        >
+          曲线导入与分析
+        </Link>
       </header>
 
       {error ? (
