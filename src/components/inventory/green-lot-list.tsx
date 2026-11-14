@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { MetricValue } from "@/components/ui/metric";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { getDb } from "@/db/client";
 import { listGreenLotsWithBalances } from "@/services/catalog-service";
 import { formatWeightGrams } from "@/lib/format";
@@ -43,11 +43,11 @@ export function GreenLotList() {
       </div>
 
       {lots.length === 0 ? (
-        <section className="animate-fade-up-delay-1 flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card/60 p-6 text-center">
+        <section className="animate-fade-up-delay-1 flex flex-col items-center gap-4 border border-dashed border-border px-6 py-8 text-center">
           <div className="space-y-1">
             <p className="text-sm text-foreground">还没有生豆 Lot</p>
             <p className="text-sm text-muted-foreground">
-              先创建入库单：登记供应商、档案、批次并过账，才会出现真实库存。
+              先入库过账：登记供应商、档案、批次后才会出现真实库存。
             </p>
           </div>
           <Link
@@ -58,16 +58,17 @@ export function GreenLotList() {
           </Link>
         </section>
       ) : (
-        <ul className="animate-fade-up-delay-1 grid gap-3">
+        <ul className="animate-fade-up-delay-1 divide-y divide-border border-y border-border">
           {lots.map((lot) => {
             const { agg, available } = availableFromBalances(lot.balances);
+            const quality = primaryQualityLabel(lot);
             return (
               <li key={lot.id}>
                 <Link
                   href={`/inventory/green-lots/${lot.id}`}
-                  className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card/80 p-4 transition hover:border-primary/30"
+                  className="flex flex-col gap-3 py-4 transition hover:bg-muted/40"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3 px-1">
                     <div className="min-w-0 space-y-1">
                       <p className="truncate font-medium text-foreground">
                         {lot.profileName}
@@ -76,9 +77,9 @@ export function GreenLotList() {
                         供应商批次：{lot.supplierLotCode} · {lot.supplierName}
                       </p>
                     </div>
-                    <Badge variant="secondary">{primaryQualityLabel(lot)}</Badge>
+                    <StatusBadge label={quality} />
                   </div>
-                  <dl className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <dl className="grid grid-cols-3 gap-2 px-1 text-center text-xs">
                     <Stat
                       label="在库"
                       value={formatWeightGrams(agg.onHandGrams)}
@@ -97,7 +98,7 @@ export function GreenLotList() {
                       emphasize
                     />
                   </dl>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="px-1 text-xs text-muted-foreground">
                     {lot.processMethod ?? "处理法未知"}
                     {lot.variety ? ` · ${lot.variety}` : ""}
                     {lot.moisturePercent !== null
@@ -132,7 +133,7 @@ function Stat({
   emphasize?: boolean;
 }) {
   return (
-    <div className="rounded-md bg-muted/50 px-2 py-2">
+    <div className="border border-border px-2 py-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="mt-1">
         <MetricValue

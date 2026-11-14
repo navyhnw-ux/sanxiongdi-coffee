@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import type { Location } from "@/domain/catalog";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
+import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatWeightGrams } from "@/lib/format";
 
 export function ReleaseLotForm({
@@ -32,34 +35,54 @@ export function ReleaseLotForm({
     setSaving(true);
     setError(null);
     const quantityGrams = Number(grams);
-    const res = await fetch("/api/inventory/release", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        greenBeanLotId: lotId,
-        locationId: loc,
-        quantityGrams,
-        idempotencyKey: `release-${lotId}-${loc}-${quantityGrams}-${Date.now()}`,
-      }),
-    });
-    const json = await res.json();
-    setSaving(false);
-    if (!json.ok) {
-      setError(json.error?.message ?? "放行失败");
+    if (!Number.isInteger(quantityGrams) || quantityGrams <= 0) {
+      setSaving(false);
+      setError("放行数量须为正整数克。");
       return;
     }
-    router.refresh();
+
+    try {
+      const res = await fetch("/api/inventory/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          greenBeanLotId: lotId,
+          locationId: loc,
+          quantityGrams,
+          idempotencyKey: `release-${lotId}-${loc}-${quantityGrams}-${Date.now()}`,
+        }),
+      });
+      const json = await res.json();
+      setSaving(false);
+      if (!res.ok || !json.ok) {
+        setError(
+          res.status >= 500
+            ? explainHttpFailure(res.status, json.error?.message)
+            : explainDomainError(json.error?.code, json.error?.message),
+        );
+        return;
+      }
+      router.refresh();
+    } catch (err) {
+      setSaving(false);
+      setError(
+        err instanceof Error
+          ? `网络中断：${err.message}。质量放行需联网确认。`
+          : "网络中断：质量放行需联网确认。",
+      );
+    }
   }
 
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-4 rounded-xl border border-border/80 bg-card/80 p-4"
+      className="flex flex-col gap-4 border border-border px-4 py-4"
+      aria-busy={saving}
     >
       <div className="space-y-1">
         <h2 className="text-base font-medium text-foreground">质量放行</h2>
         <p className="text-sm text-muted-foreground">
-          将待检数量转为已放行；不改变实物在库。当前待检{" "}
+          将待检转为已放行，不改变实物在库。当前待检{" "}
           <MetricValue size="sm">{formatWeightGrams(pendingGrams)}</MetricValue>
           。
         </p>
@@ -73,15 +96,18 @@ export function ReleaseLotForm({
             step={1}
             value={grams}
             onChange={(e) => setGrams(e.target.value)}
-            className="tabular-nums"
+            className="min-h-11 tabular-nums"
             required
+            disabled={saving}
           />
         </Field>
         <Field label="仓位" htmlFor="release-location">
           <NativeSelect
             id="release-location"
+            className="min-h-11"
             value={loc}
             onChange={(e) => setLoc(e.target.value)}
+            disabled={saving}
           >
             {locations.map((l) => (
               <option key={l.id} value={l.id}>
@@ -91,10 +117,22 @@ export function ReleaseLotForm({
           </NativeSelect>
         </Field>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" className="min-h-11" disabled={saving}>
+      {error ? (
+        <FormAlert tone="danger" title="无法完成质量放行">
+          {error}
+        </FormAlert>
+      ) : null}
+      {saving ? (
+        <FormAlert tone="info" title="正在过账">
+          正在更新质量状态与库存流水，请勿重复提交。
+        </FormAlert>
+      ) : null}
+      <Button type="submit" className="min-h-11 gap-2" disabled={saving}>
         {saving ? (
-          "提交中…"
+          <>
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            放行中…
+          </>
         ) : (
           <>
             确认放行{" "}

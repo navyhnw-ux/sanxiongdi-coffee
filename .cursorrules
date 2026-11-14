@@ -1,18 +1,40 @@
 # 三兄弟咖啡 — Cursor 项目规则
 
+## 技术栈
+
+- Next.js App Router
+- TypeScript **strict mode**（`tsconfig.json` 已开 `strict`）
+- Tailwind CSS + Design Tokens（`src/app/globals.css`）
+- Lucide Icons
+- UI 基元：shadcn/ui（Base UI / Radix 风格）
+
 ## 产品与 Sprint
 
 - 规格：`docs/prd-v2.2.md`（V2.2）。每次只做一个 Sprint 或可验收子任务。
 - 不删除已完成能力；不擅自改业务口径。
 - 演示数据必须标注；库存写入只经事务服务。
 
-## UI/UX（强制）
+## 小步快跑（强制）
 
-详见 `.cursor/rules/ui-ux-engineering.mdc`，摘要：
+1. 先写**纯函数与类型**，配套单测通过。
+2. 再写**单一原子组件**。
+3. 最后**组装到页面 / API**。
+4. 禁止一次性写完复杂解析器或库存事务状态机的巨型文件；按用例拆分。
 
-1. Tailwind + Design Tokens only；禁止内联 style 与未入主题的 hex/魔数间距。
-2. 优先 shadcn/ui 可复用组件；先类型与纯函数，再原子组件，再页面组装。
-3. 主布局只用 Flex/Grid；禁止 absolute 做主排版。
-4. 数据密集数字使用 `tabular-nums`。
-5. 烘焙曲线用 Recharts/ECharts（Sprint 3）；Sprint 1 不做曲线页。
-6. 关键页截图做视觉检查（溢出、对齐、间距、对比度）。
+## 工程纪律
+
+- 不要擅自修改无关全局配置。
+- 不要引入未安装的包；需要新依赖须先安装再引用。
+- 不要破坏 TypeScript 类型约束（禁止随意 `any` / 绕过 strict）。
+- 未经确认不得改业务口径或咖啡专业规则。
+- 不要发布仓库，除非用户明确要求。
+
+## UI/UX
+
+详见 `.cursor/rules/ui-ux-engineering.mdc`。摘要：
+
+1. Tokens only：低饱和深咖啡绿主色、暖砂背景、柔和灰边框；状态色入主题（红=隔离/错误，黄=待复测/预警，绿=合格/放行）。
+2. 数据密集克制：`tabular-nums`；少 Card Overload，多用细边框与留白。
+3. 桌面重密度与快捷操作；移动端/现场触控 `min-h-11`（≥44px），少长文本、多点选与快捷按钮。
+4. 过账/导入/提交须有 Loading 或进度；错误说清业务原因，禁止只露 500。
+5. 曲线图表用 Recharts/ECharts（Sprint 3）；Sprint 1 不做曲线页。

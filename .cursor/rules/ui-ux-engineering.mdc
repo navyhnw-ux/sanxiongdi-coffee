@@ -1,53 +1,56 @@
 ---
-description: UI/UX engineering constraints for 三兄弟咖啡 (Tailwind tokens, shadcn, layout, charts, visual QA)
+description: UI/UX and frontend engineering for 三兄弟咖啡 (tokens, layout, loading, errors, charts)
 alwaysApply: true
 ---
 
-# UI/UX 工程约束
+# UI/UX 与前端工程约束
 
-适用于本仓库全部前端工作。业务范围仍按 Sprint 计划推进；本规则约束**怎么写 UI**，不授权提前实现未排期 Sprint 的业务。
+约束**怎么写 UI/前端**；不授权提前实现未排期 Sprint 业务。
 
-## 1. Tailwind + Design Tokens only
+## 0. 技术栈
 
-- 必须使用 Tailwind CSS 与 `src/app/globals.css` / `@theme` 中已定义的 Design Tokens。
-- **禁止** `style={{ ... }}` 内联样式。
-- **禁止** 组件中写未入主题的十六进制色（`#RRGGBB`）、随意 `px` 魔数、未约定的字号/间距。
-- 颜色只用 token 类：如 `bg-primary`、`bg-brand-primary`、`text-foreground`、`text-muted-foreground`、`bg-card`、`border-border`、`text-success`、`text-warning`、`bg-destructive`。
-- 间距/字号只用体系内工具类：`gap-2`/`gap-3`/`gap-4`、`space-y-4`、`p-4`、`text-sm`、`text-base`、`text-3xl` 等；触控目标用 `min-h-11`（约 44px）而非裸写 `h-[44px]`。
-- 例外：Next.js `viewport.themeColor` / PWA manifest 等宿主 API 若只接受字面色值，必须与 CSS token 同源注释对齐，不得另造色。
+- Next.js App Router、TypeScript strict、Tailwind CSS、Lucide Icons、shadcn/ui。
 
-## 2. 设计系统组件优先
+## 1. Design Tokens only
 
-- UI 基于 shadcn/ui（Radix / Base UI 无头 + 可组合）复用：`Button`、`Input`、`Label`、`Select`、`Badge`、`Card`、`Separator` 等。
-- **不要**从零手写复杂对话框或一次性巨型页面。
-- 顺序：**类型与纯计算** → **单一原子组件** → **组装到页面**。
-- 业务页只编排；表单控件、列表行、状态徽标抽到 `src/components/**`。
+- 只用 `src/app/globals.css` / `@theme` 中的 token 类。
+- **禁止** `style={{ ... }}`；**禁止**组件内未入主题的 `#hex`、随意 `px` 魔数。
+- 品牌：低饱和深咖啡绿 `primary` / `brand-primary`；暖砂背景 `background` / `surface`；柔和灰边框 `border`。
+- 状态色（仅表状态）：
+  - 红 `destructive` / `status-danger` = 隔离 / 错误 / 不合格
+  - 黄 `warning` / `status-warning` = 待复测 / 预警 / 待处理
+  - 绿 `success` / `status-ok` = 合格 / 放行 / 成功
+- 触控：`min-h-11`（≈44px），不要裸写 `h-[44px]`。
+- 例外：宿主 API（如 `viewport.themeColor`）若必须字面色，须注释对齐 token，不得另造色板。
 
-## 3. 布局：Flex / Grid only
+## 2. 小步快跑与组件
 
-- 主布局只用 Flexbox / CSS Grid。
-- **禁止**用 `position: absolute` 做主内容排版或卡片内主要信息叠放。
-- `fixed` / `sticky` 仅允许用于壳层（顶栏、底栏、侧栏），不得用于列表/表单主结构。
-- 数据密集界面（列表、表单、看板、报表）必须网格或弹性自适应，避免小屏挤压重叠。
+- 顺序：纯函数+类型+测试 → 原子组件 → 页面组装。
+- 复用 shadcn；不要一次性巨型页面或巨型状态机文件。
+- 不要引入未安装的包；不要改无关全局配置；保持 TS strict。
 
-## 4. 数字：`tabular-nums`
+## 3. 布局
 
-- 数据密集型表格、看板、库存数量、概览统计数字必须加 `tabular-nums`（或父级 `tabular-nums`），保证等宽、减少跳动。
+- 主布局只用 Flex / Grid；禁止 `absolute` 做主排版。
+- `fixed`/`sticky` 仅壳层（顶栏/底栏/侧栏）。
+- 避免 Card Overload：优先细边框分区 + 留白；同一视口不要层层套 Card。
 
-## 5. 烘焙曲线图表（约定；Sprint 3 才实现页）
+## 4. 数据密集与数字
 
-- BT/ET 曲线与 RoR **不要**用原生 SVG 盲目手绘。
-- 需要图表时引入 **Recharts 或 ECharts**，配置清晰坐标轴、Tooltip，并适配主题色 token。
-- Sprint 1 **不做**曲线页；仅遵守本约定，勿提前做 Sprint 3 范围。
+- 温度、时间、RoR、库存数量、看板统计必须 `tabular-nums`（可用 `MetricValue`）。
+- 桌面：提高信息密度与快捷操作；移动端/现场：大按钮、少长文本输入、多点选。
 
-## 6. 视觉验收
+## 5. 微交互与错误
 
-- 关键页面改动后截图检查：文字溢出、对齐、间距对称、对比度（含工作台「今日概览」数字）。
-- 发现崩坏先修 CSS/token，再交付。
-- 截图与检查结论写入交付报告。
+- 库存过账、导入、提交必须有 Loading（按钮 spinner / 骨架 / 进度文案）。
+- 错误提示必须是**业务可读原因**（映射 domain error code），例如「数据缺口过大，此区间无法可靠计算 RoR」；禁止只显示「500」或空白失败。
 
-## 7. 数据与口径
+## 6. 曲线图表（Sprint 3）
 
-- 演示数据必须标注（如「演示数据」Badge）；真实业务记录不得用 mock 冒充。
-- 未经确认不得更改业务口径或咖啡专业规则。
-- 库存写操作只走事务服务，前端不得直接改余额。
+- BT/ET、RoR 用 Recharts 或 ECharts；不要原生 SVG 盲目手绘。
+- Sprint 1 不做曲线页。
+
+## 7. 验收
+
+- 关键页截图检查溢出、对齐、间距、对比度。
+- 演示数据必须标注；真实业务不得用 mock 冒充。

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { MetricValue } from "@/components/ui/metric";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ReleaseLotForm } from "@/components/inventory/release-lot-form";
 import { getDb } from "@/db/client";
 import { getGreenLotDetail, listLocations } from "@/services/catalog-service";
@@ -25,9 +25,10 @@ export default async function GreenLotDetailPage({
   const movements = listMovements(getDb(), undefined, 100).filter(
     (m) => m.greenBeanLotId === lot.id,
   );
+  const quality = primaryQualityLabel(lot);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div className="animate-fade-up space-y-2">
         <Link
           href="/inventory"
@@ -44,13 +45,13 @@ export default async function GreenLotDetailPage({
               供应商批次：{lot.supplierLotCode} · {lot.supplierName}
             </p>
           </div>
-          <Badge variant="secondary">{primaryQualityLabel(lot)}</Badge>
+          <StatusBadge label={quality} />
         </div>
       </div>
 
-      <section className="animate-fade-up-delay-1 space-y-2 rounded-xl border border-border/80 bg-card/80 p-4">
+      <section className="animate-fade-up-delay-1 space-y-2 border-b border-border pb-5">
         <h2 className="text-sm text-muted-foreground">可用库存</h2>
-        <MetricValue size="xl">
+        <MetricValue size="xl" className="text-brand-primary">
           {available.ok ? formatWeightGrams(available.value) : "—"}
         </MetricValue>
         <p className="text-sm text-muted-foreground">
@@ -73,9 +74,9 @@ export default async function GreenLotDetailPage({
         </p>
       </section>
 
-      <section className="animate-fade-up-delay-2 rounded-xl border border-border/80 bg-card/80 p-4">
+      <section className="animate-fade-up-delay-2 border-b border-border pb-5">
         <h2 className="text-base font-medium">基本信息</h2>
-        <dl className="mt-3 grid gap-2 text-sm">
+        <dl className="mt-3 grid gap-0 text-sm">
           <InfoRow
             label="产地"
             value={`${lot.originCountry}${lot.region ? ` · ${lot.region}` : ""}`}
@@ -102,16 +103,16 @@ export default async function GreenLotDetailPage({
         />
       ) : null}
 
-      <section className="rounded-xl border border-border/80 bg-card/80 p-4">
+      <section className="border-b border-border pb-5">
         <h2 className="text-base font-medium">最近活动</h2>
         {movements.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">暂无库存流水</p>
         ) : (
-          <ul className="mt-3 grid gap-2 text-sm">
+          <ul className="mt-3 grid gap-0 text-sm">
             {movements.slice(0, 10).map((m) => (
               <li
                 key={m.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 py-2 last:border-0"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 py-2 last:border-0"
               >
                 <span>
                   {m.movementType} · {m.direction === "in" ? "+" : "−"}
@@ -155,7 +156,7 @@ export default async function GreenLotDetailPage({
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-3 border-b border-border/60 py-2 last:border-0">
+    <div className="flex justify-between gap-3 border-b border-border/70 py-2 last:border-0">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right text-foreground">{value}</dd>
     </div>

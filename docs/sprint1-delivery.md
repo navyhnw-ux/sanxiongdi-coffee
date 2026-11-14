@@ -70,6 +70,12 @@ npm run build
 - 同进程 `BEGIN IMMEDIATE` 串行化并发；多进程部署需数据库行锁（Postgres `FOR UPDATE`）
 - 本地单 owner 占位，无 Auth/RLS
 
+## 规则补充落地（本轮 follow-up）
+
+- 合并技术栈 / 小步快跑 / Loading 与业务错误提示等到 `.cursorrules` 与 `.cursor/rules/ui-ux-engineering.mdc`
+- Sprint 1 页：细边框分区（减 Card Overload）、`StatusBadge` 状态色 token、入库/放行 Loading + `explainDomainError`
+- 测试增至 **28 passed**（含 `domain-errors`）
+
 ## 下一步建议（Sprint 2）
 
 烘焙批次状态机、领料/退料、实际投入产出、熟豆批次生成——仍走库存事务服务，不前端改余额。

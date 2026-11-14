@@ -29,15 +29,15 @@ export default function MovementsPage() {
       </div>
 
       {movements.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-card/60 p-6 text-sm text-muted-foreground">
+        <p className="border border-dashed border-border px-6 py-8 text-sm text-muted-foreground">
           尚无流水。完成一笔入库过账后会出现在这里。
         </p>
       ) : (
-        <ul className="grid gap-0 rounded-xl border border-border/80 bg-card/80 p-4">
+        <ul className="divide-y divide-border border-y border-border">
           {movements.map((m) => (
             <li
               key={m.id}
-              className="flex flex-col gap-1 border-b border-border/60 py-3 text-sm last:border-0 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="space-y-1">
                 <p className="font-medium text-foreground">
@@ -57,7 +57,7 @@ export default function MovementsPage() {
                 </p>
               </div>
               <time
-                className="text-xs text-muted-foreground"
+                className="text-xs text-muted-foreground tabular-nums"
                 dateTime={m.createdAt}
               >
                 {formatTimeZh(m.createdAt)}
