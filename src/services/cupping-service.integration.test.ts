@@ -142,10 +142,33 @@ describe("cupping + quality + experiment integration", () => {
     const a = seedCompletedRoast();
     const b = seedCompletedRoast(a.db, "B");
 
+    ensureDefaultCuppingTemplate(a.db);
+    const session = createCuppingSession(a.db, {
+      roastedLotId: a.roastedLotId,
+      isDemo: true,
+    });
+    expect(session.ok).toBe(true);
+    if (!session.ok) return;
+    const scored = saveCuppingDraft(a.db, {
+      sessionId: session.value.id,
+      cupperName: "比较杯测员",
+      roastDays: 2,
+      scores: [
+        { attributeKey: "flavor", score: 8 },
+        { attributeKey: "acidity", score: 7.5 },
+        { attributeKey: "overall", score: 8 },
+      ],
+    });
+    expect(scored.ok).toBe(true);
+    if (!scored.ok) return;
+    expect(scored.value.session.status).toBe("scored");
+
     const compared = compareRoastBatches(a.db, [a.batchId, b.batchId]);
     expect(compared.ok).toBe(true);
     if (!compared.ok) return;
     expect(compared.value).toHaveLength(2);
+    const rowA = compared.value.find((r) => r.roastBatchId === a.batchId);
+    expect(rowA?.latestCuppingTotal).toBe(23.5);
 
     const exp = createExperiment(a.db, {
       code: `EXP-${Date.now()}`,

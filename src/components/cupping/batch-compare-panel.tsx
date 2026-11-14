@@ -11,9 +11,20 @@ import {
   QUALITY_DECISION_LABEL,
   QUALITY_STATUS_LABEL,
 } from "./cupping-labels";
+import {
+  ROAST_STATUS_LABEL,
+  roastStatusTone,
+} from "@/lib/roast-labels";
 import type { BatchCompareRow } from "@/services/cupping-service";
 import type { CuppingQualityDecision } from "@/domain/cupping";
+import type { RoastBatchStatus } from "@/domain/roast-batch";
 import type { QualityStatus } from "@/domain/types";
+
+function roastStatusLabel(status: string): string {
+  return (
+    ROAST_STATUS_LABEL[status as RoastBatchStatus] ?? status
+  );
+}
 
 type BatchOption = { id: string; batchCode: string; status: string };
 
@@ -92,7 +103,10 @@ export function BatchComparePanel({ batches }: { batches: BatchOption[] }) {
                   onClick={() => toggle(b.id)}
                 >
                   <span>{b.batchCode}</span>
-                  <StatusBadge label={b.status} />
+                  <StatusBadge
+                    label={roastStatusLabel(b.status)}
+                    tone={roastStatusTone(b.status as RoastBatchStatus)}
+                  />
                 </button>
               </li>
             );
@@ -132,7 +146,10 @@ export function BatchComparePanel({ batches }: { batches: BatchOption[] }) {
                 <tr key={r.roastBatchId} className="border-b border-border/70">
                   <td className="py-3 pr-3 font-medium">{r.batchCode}</td>
                   <td className="py-3 pr-3">
-                    <StatusBadge label={r.status} />
+                    <StatusBadge
+                      label={roastStatusLabel(r.status)}
+                      tone={roastStatusTone(r.status as RoastBatchStatus)}
+                    />
                   </td>
                   <td className="py-3 pr-3 tabular-nums">
                     {r.plannedInputGrams == null

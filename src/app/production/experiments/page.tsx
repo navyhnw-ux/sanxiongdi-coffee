@@ -4,6 +4,11 @@ import { listExperiments } from "@/services/experiment-service";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DEMO_LABEL } from "@/data/demo";
+import {
+  EXPERIMENT_STATUS_LABEL,
+  experimentStatusTone,
+} from "@/lib/experiment-labels";
+import type { ExperimentStatus } from "@/domain/experiment";
 
 export const runtime = "nodejs";
 
@@ -44,7 +49,16 @@ export default function ExperimentsPage() {
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{experiment.title}</span>
-                    <StatusBadge label={experiment.status} />
+                    <StatusBadge
+                      label={
+                        EXPERIMENT_STATUS_LABEL[
+                          experiment.status as ExperimentStatus
+                        ] ?? experiment.status
+                      }
+                      tone={experimentStatusTone(
+                        experiment.status as ExperimentStatus,
+                      )}
+                    />
                     {experiment.isDemo ? (
                       <Badge
                         variant="outline"

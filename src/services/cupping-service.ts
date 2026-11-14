@@ -588,11 +588,14 @@ export function compareRoastBatches(
           .get(String(batch.roasted_lot_id)) as Record<string, unknown> | undefined)
       : undefined;
 
+    // 已评分 / 已提交均计入「最近杯测」；草稿不计分
     const cupping = db
       .prepare(
         `SELECT total_score, quality_decision FROM cupping_sessions
-         WHERE roast_batch_id = ? AND owner_id = ? AND status = 'submitted'
-         ORDER BY submitted_at DESC LIMIT 1`,
+         WHERE roast_batch_id = ? AND owner_id = ?
+           AND status IN ('scored', 'submitted')
+         ORDER BY COALESCE(submitted_at, updated_at, created_at) DESC
+         LIMIT 1`,
       )
       .get(id, ownerId) as Record<string, unknown> | undefined;
 

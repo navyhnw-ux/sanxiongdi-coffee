@@ -12,6 +12,11 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DEMO_LABEL } from "@/data/demo";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import {
+  EXPERIMENT_STATUS_LABEL,
+  experimentStatusTone,
+} from "@/lib/experiment-labels";
+import type { ExperimentStatus } from "@/domain/experiment";
 
 export function ExperimentDetailView({
   initial,
@@ -84,7 +89,16 @@ export function ExperimentDetailView({
           <h1 className="font-display text-3xl tracking-tight text-brand-ink">
             {detail.experiment.title}
           </h1>
-          <StatusBadge label={detail.experiment.status} />
+          <StatusBadge
+            label={
+              EXPERIMENT_STATUS_LABEL[
+                detail.experiment.status as ExperimentStatus
+              ] ?? detail.experiment.status
+            }
+            tone={experimentStatusTone(
+              detail.experiment.status as ExperimentStatus,
+            )}
+          />
           {detail.experiment.isDemo ? (
             <Badge
               variant="outline"
