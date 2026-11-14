@@ -13,8 +13,10 @@ export default function ProductionPage() {
         { href: "/production/experiments", label: "受控实验" },
         { href: "/production/roasts", label: "烘焙批次列表" },
         { href: "/production/recipes", label: "配方版本" },
+        { href: "/production/blends", label: "拼配生产" },
+        { href: "/production/packaging", label: "包装" },
       ]}
-      sprintNote="Sprint 4：杯测模板版本、质量状态联动、批次比较与受控实验。"
+      sprintNote="Sprint 5：配方版本、烘焙前/后拼配、包装 BOM、生产投入产出与成本。"
     />
   );
 }

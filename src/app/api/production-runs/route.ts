@@ -1,0 +1,17 @@
+import { getDb } from "@/db/client";
+import { jsonOk } from "@/lib/api";
+import {
+  listProductionRuns,
+  type ProductionRunType,
+} from "@/services/production-service";
+
+export const runtime = "nodejs";
+
+export async function GET(req: Request) {
+  const type = new URL(req.url).searchParams.get("type") as
+    | ProductionRunType
+    | null;
+  return jsonOk(
+    listProductionRuns(getDb(), undefined, type ?? undefined),
+  );
+}

@@ -29,7 +29,7 @@
 - 迁移：`supabase/migrations/20261115_sprint3_curves.sql`
 - Fixture：`fixtures/curves/`（标注演示数据）
 
-### Sprint 4（本轮）
+### Sprint 4
 
 - 杯测模板/版本、会话草稿→提交；质量状态须确认后才改写熟豆 Lot
 - 批次比较（2–6）、受控实验（单主变量）
@@ -37,7 +37,16 @@
 - 迁移：`supabase/migrations/20261115_sprint4_cupping.sql`
 - 交付说明：`docs/sprint4-delivery.md`
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–4 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### Sprint 5（本轮）
+
+- 配方版本（草稿→发布；被生产引用后不可改）
+- 烘焙前/后拼配（重量基准与成本函数分开）
+- 包装 BOM、包装生产（扣减散豆+包材→成品 Lot）、成本分录
+- 页面：`/production/recipes`、`/production/blends`、`/production/packaging`
+- 迁移：`supabase/migrations/20261115_sprint5_recipes.sql`
+- 交付说明：`docs/sprint5-delivery.md`
+
+**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–5 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
 
 ## 本地运行
 
