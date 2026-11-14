@@ -5,7 +5,12 @@ import { NewExperimentForm } from "@/components/cupping/new-experiment-form";
 
 export const runtime = "nodejs";
 
-export default function NewExperimentPage() {
+type Props = {
+  searchParams: Promise<{ control?: string; treatment?: string }>;
+};
+
+export default async function NewExperimentPage({ searchParams }: Props) {
+  const q = await searchParams;
   const batches = listRoastBatches(getDb()).map((b) => ({
     id: b.id,
     batchCode: b.batchCode,
@@ -29,7 +34,11 @@ export default function NewExperimentPage() {
           声明一个主变量变化；其余条件尽量一致，结果用杯测验证。
         </p>
       </header>
-      <NewExperimentForm batches={batches} />
+      <NewExperimentForm
+        batches={batches}
+        initialControlId={q.control}
+        initialTreatmentId={q.treatment}
+      />
     </div>
   );
 }

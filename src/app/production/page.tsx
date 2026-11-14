@@ -11,12 +11,13 @@ export default function ProductionPage() {
         { href: "/production/cupping", label: "杯测列表" },
         { href: "/production/compare", label: "批次比较" },
         { href: "/production/experiments", label: "受控实验" },
+        { href: "/production/suggestions", label: "建议引擎（试验）" },
         { href: "/production/roasts", label: "烘焙批次列表" },
         { href: "/production/recipes", label: "配方版本" },
         { href: "/production/blends", label: "拼配生产" },
         { href: "/production/packaging", label: "包装" },
       ]}
-      sprintNote="Sprint 5：配方版本、烘焙前/后拼配、包装 BOM、生产投入产出与成本。"
+      sprintNote="Sprint 7：同机历史检索、数据质量诊断、候选假设与实验建议（非自动下发）。"
     />
   );
 }

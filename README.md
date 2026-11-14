@@ -46,7 +46,7 @@
 - 迁移：`supabase/migrations/20261115_sprint5_recipes.sql`
 - 交付说明：`docs/sprint5-delivery.md`
 
-### Sprint 6（本轮）
+### Sprint 6
 
 - 客户、订单（确认/取消）、成品预留、部分出库
 - 退货待检 → 放行/不合格；成品盘点调整流水；生豆单据冲销
@@ -55,7 +55,15 @@
 - 迁移：`supabase/migrations/20261115_sprint6_orders.sql`
 - 交付说明：`docs/sprint6-delivery.md`
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–6 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### Sprint 7（本轮）
+
+- 同机历史批次检索、数据质量诊断、候选假设、实验建议（L0–L3；本轮不开放 L4）
+- 结果标注「建议 / 试验」；禁止自动下发或改写生产参数
+- 页面：`/production/suggestions`、`/production/suggestions/[batchId]`
+- 迁移：`supabase/migrations/20261115_sprint7_suggestions.sql`
+- 交付说明：`docs/sprint7-delivery.md`
+
+**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–7 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
 
 ## 本地运行
 

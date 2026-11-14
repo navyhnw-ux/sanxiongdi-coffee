@@ -715,3 +715,17 @@ CREATE INDEX IF NOT EXISTS finished_lot_movements_lot_idx
 
 CREATE INDEX IF NOT EXISTS stocktakes_owner_idx
   ON stocktakes (owner_id, created_at DESC);
+
+-- Sprint 7: 建议引擎试验运行审计（不写生产参数）
+CREATE TABLE IF NOT EXISTS suggestion_runs (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
+  rule_version TEXT NOT NULL,
+  report_json TEXT NOT NULL,
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS suggestion_runs_batch_idx
+  ON suggestion_runs (roast_batch_id, created_at DESC);

@@ -104,12 +104,26 @@ export function RoastBatchDetailView({
           {formatTimeZh(batch.createdAt)}
           {batch.targetNotes ? ` · ${batch.targetNotes}` : ""}
         </p>
-        <Link
-          href={`/production/roasts/${batch.id}/curve`}
-          className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-fit")}
-        >
-          曲线导入与分析
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/production/roasts/${batch.id}/curve`}
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "min-h-11 w-fit",
+            )}
+          >
+            曲线导入与分析
+          </Link>
+          <Link
+            href={`/production/suggestions/${batch.id}`}
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "min-h-11 w-fit",
+            )}
+          >
+            建议引擎（试验）
+          </Link>
+        </div>
       </header>
 
       {error ? (

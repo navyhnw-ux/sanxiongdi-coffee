@@ -14,13 +14,29 @@ import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 
 type BatchOption = { id: string; batchCode: string };
 
-export function NewExperimentForm({ batches }: { batches: BatchOption[] }) {
+export function NewExperimentForm({
+  batches,
+  initialControlId,
+  initialTreatmentId,
+}: {
+  batches: BatchOption[];
+  initialControlId?: string;
+  initialTreatmentId?: string;
+}) {
   const router = useRouter();
   const [code, setCode] = useState(`EXP-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`);
   const [title, setTitle] = useState("");
   const [hypothesis, setHypothesis] = useState("");
-  const [controlId, setControlId] = useState(batches[0]?.id ?? "");
-  const [treatmentId, setTreatmentId] = useState(batches[1]?.id ?? batches[0]?.id ?? "");
+  const [controlId, setControlId] = useState(
+    initialControlId && batches.some((b) => b.id === initialControlId)
+      ? initialControlId
+      : (batches[0]?.id ?? ""),
+  );
+  const [treatmentId, setTreatmentId] = useState(
+    initialTreatmentId && batches.some((b) => b.id === initialTreatmentId)
+      ? initialTreatmentId
+      : (batches[1]?.id ?? batches[0]?.id ?? ""),
+  );
   const [varName, setVarName] = useState("charge_temp");
   const [controlValue, setControlValue] = useState("");
   const [treatmentValue, setTreatmentValue] = useState("");
