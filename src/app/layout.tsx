@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Source_Sans_3, Geist_Mono } from "next/font/google";
 import { AppShell } from "@/components/layout/app-shell";
+import { HideNextDevBadge } from "@/components/dev/hide-next-dev-badge";
 import "./globals.css";
 
 const display = Fraunces({
@@ -49,6 +50,7 @@ export default function RootLayout({
       <body
         className={`${display.variable} ${sans.variable} ${mono.variable} antialiased`}
       >
+        <HideNextDevBadge />
         <AppShell>{children}</AppShell>
       </body>
     </html>

@@ -1,6 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+function subscribeNoop() {
+  return () => {};
+}
+function clientTrue() {
+  return true;
+}
+function serverFalse() {
+  return false;
+}
 import {
   CartesianGrid,
   Line,
@@ -72,7 +82,7 @@ export function CurveChart({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   // 客户端挂载后再渲染 Recharts，避免 SSR clipPath/id 与坐标水合不一致（Next「1 Issue」）
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeNoop, clientTrue, serverFalse);
   // 窄屏安全默认；挂载后按容器实测宽度绘制，避免过宽溢出裁切右侧 RoR 轴
   const [width, setWidth] = useState(320);
   const data = buildChartPoints(samples, rorPoints);
@@ -86,10 +96,6 @@ export function CurveChart({
     bottom: 8,
   };
   const rorAxisWidth = narrow ? 48 : 52;
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (!mounted) return;

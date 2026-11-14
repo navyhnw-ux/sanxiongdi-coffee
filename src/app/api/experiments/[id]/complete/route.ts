@@ -1,0 +1,31 @@
+export const runtime = "nodejs";
+
+import { getDb } from "@/db/client";
+import { jsonError, jsonResult } from "@/lib/api";
+import { completeExperiment } from "@/services/experiment-service";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function POST(request: Request, ctx: Ctx) {
+  const { id } = await ctx.params;
+  const body = (await request.json().catch(() => null)) as {
+    summary?: string;
+    outcome?: string | null;
+    controlCuppingSessionId?: string | null;
+    treatmentCuppingSessionId?: string | null;
+  } | null;
+
+  if (!body?.summary) {
+    return jsonError("INVALID_INPUT", "summary 必填");
+  }
+
+  return jsonResult(
+    completeExperiment(getDb(), {
+      experimentId: id,
+      summary: body.summary,
+      outcome: body.outcome,
+      controlCuppingSessionId: body.controlCuppingSessionId,
+      treatmentCuppingSessionId: body.treatmentCuppingSessionId,
+    }),
+  );
+}
