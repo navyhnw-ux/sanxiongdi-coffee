@@ -74,7 +74,17 @@ export function CurveChart({
   const hostRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const data = buildChartPoints(samples, rorPoints);
-  const height = compact ? 220 : 360;
+  const narrow = width < 480;
+  // 窄屏略降图高，并把底部留给图例，避免 RoR 图例被容器裁切
+  const height = compact ? 240 : narrow ? 300 : 360;
+  const chartMargin = {
+    top: 10,
+    // 右侧为 RoR 轴预留，避免贴边/裁切
+    right: showRor ? (narrow ? 28 : 20) : 12,
+    left: narrow ? 2 : 0,
+    bottom: narrow ? 36 : 28,
+  };
+  const rorAxisWidth = narrow ? 44 : 52;
 
   useEffect(() => {
     const el = hostRef.current;
@@ -104,25 +114,26 @@ export function CurveChart({
     >
       <div
         ref={hostRef}
-        className={cn("w-full min-w-0 overflow-x-auto", compact ? "h-[220px]" : "h-[360px]")}
+        className="w-full min-w-0"
+        style={{ height }}
       >
         <LineChart
           width={width}
           height={height}
           data={data}
-          margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+          margin={chartMargin}
         >
           <CartesianGrid stroke={strokeGrid} strokeDasharray="3 3" />
           <XAxis
             dataKey="tLabel"
             tick={{ fontSize: 11, fill: strokeMuted }}
-            minTickGap={28}
+            minTickGap={narrow ? 36 : 28}
           />
           <YAxis
             yAxisId="temp"
             tick={{ fontSize: 11, fill: strokeMuted }}
             unit="°C"
-            width={44}
+            width={narrow ? 40 : 44}
             domain={["auto", "auto"]}
           />
           {showRor ? (
@@ -131,7 +142,7 @@ export function CurveChart({
               orientation="right"
               tick={{ fontSize: 11, fill: strokeMuted }}
               unit="/min"
-              width={48}
+              width={rorAxisWidth}
               domain={["auto", "auto"]}
             />
           ) : null}
@@ -152,7 +163,11 @@ export function CurveChart({
             }}
             labelFormatter={(label) => `t = ${label}`}
           />
-          <Legend />
+          <Legend
+            verticalAlign="bottom"
+            height={28}
+            wrapperStyle={{ paddingTop: 4 }}
+          />
           {showBt ? (
             <Line
               yAxisId="temp"
