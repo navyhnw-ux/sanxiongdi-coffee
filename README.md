@@ -21,7 +21,7 @@
 
 - 烘焙批次状态机、领料 / 退料、现场事件与熟豆批次
 
-### Sprint 3（本轮）
+### Sprint 3
 
 - Artisan CSV/TSV 解析与原始文件存储（`roast_files`）
 - 数据质量报告、BT/ET/RoR 图表（Recharts）、阶段指标
@@ -29,7 +29,15 @@
 - 迁移：`supabase/migrations/20261115_sprint3_curves.sql`
 - Fixture：`fixtures/curves/`（标注演示数据）
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–3 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### Sprint 4（本轮）
+
+- 杯测模板/版本、会话草稿→提交；质量状态须确认后才改写熟豆 Lot
+- 批次比较（2–6）、受控实验（单主变量）
+- 页面：`/production/cupping`、`/production/compare`、`/production/experiments`
+- 迁移：`supabase/migrations/20261115_sprint4_cupping.sql`
+- 交付说明：`docs/sprint4-delivery.md`
+
+**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–4 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
 
 ## 本地运行
 
