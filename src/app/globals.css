@@ -71,6 +71,10 @@
   状态：红=隔离/错误；黄=待复测/预警；绿=合格/放行
 */
 :root {
+  /* 移动端 fixed 底栏：min-h-14 + 余量 + 安全区；供 main padding / html scroll-padding 共用 */
+  --mobile-bottom-nav-clearance: calc(
+    4.5rem + 1.75rem + env(safe-area-inset-bottom, 0px)
+  );
   --background: oklch(0.968 0.014 92);
   --foreground: oklch(0.3 0.018 55);
   --card: oklch(0.982 0.008 92);
@@ -127,6 +131,13 @@
   }
   html {
     @apply font-sans;
+    /* 文档滚动时聚焦/锚点不被 fixed 底栏挡住（main 不是滚动容器） */
+    scroll-padding-bottom: var(--mobile-bottom-nav-clearance);
+  }
+  @media (min-width: 768px) {
+    html {
+      scroll-padding-bottom: 0;
+    }
   }
 }
 

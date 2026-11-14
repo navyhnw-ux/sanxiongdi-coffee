@@ -85,8 +85,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {/* 移动端为 fixed 底栏预留高度（min-h-14 + 余量 + 安全区）；scroll-padding 保证锚点/聚焦滚动不被挡住 */}
-        <main className="flex-1 px-4 py-5 pb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] [scroll-padding-bottom:calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:px-6 md:py-6 md:pb-6 md:[scroll-padding-bottom:0]">
+        {/*
+          移动端为 fixed 底栏预留高度。勿用 py-* 再叠 pb-[…]：Tailwind 同层冲突时
+          padding-y 可能盖掉 padding-bottom，导致长表单从底栏下方漏出。
+          scroll-padding 在 html（见 globals.css）；此处只负责内容流末尾空隙。
+        */}
+        <main className="flex-1 px-4 pt-5 pb-[var(--mobile-bottom-nav-clearance)] md:px-6 md:pt-6 md:pb-6">
           {children}
         </main>
 
