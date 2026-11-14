@@ -16,15 +16,13 @@ export default async function RoastDetailPage({ params }: Params) {
   if (!result.ok) notFound();
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="px-4 pt-4 md:px-6">
-        <Link
-          href="/production/roasts"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-        >
-          ← 批次列表
-        </Link>
-      </div>
+    <div className="flex flex-col gap-3">
+      <Link
+        href="/production/roasts"
+        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "w-fit")}
+      >
+        ← 批次列表
+      </Link>
       <RoastBatchDetailView initial={result.value} />
     </div>
   );

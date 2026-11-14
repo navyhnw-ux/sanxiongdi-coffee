@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-border/80 bg-surface/90 px-4 py-3 backdrop-blur-md md:px-6">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 md:hidden">
@@ -85,11 +85,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 md:px-6 md:py-6">{children}</main>
+        {/* 移动端为 fixed 底栏预留高度（min-h-14 + 余量 + 安全区）；scroll-padding 保证锚点/聚焦滚动不被挡住 */}
+        <main className="flex-1 px-4 py-5 pb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] [scroll-padding-bottom:calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:px-6 md:py-6 md:pb-6 md:[scroll-padding-bottom:0]">
+          {children}
+        </main>
 
         {/* fixed 仅用于壳层底栏，主内容仍为 flex 流式布局 */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md md:hidden"
           aria-label="底部导航"
         >
           <ul className="mx-auto grid max-w-lg grid-cols-4">
