@@ -25,7 +25,7 @@
 
 ## Migration 清单（父助手 MCP apply，本代理不 apply）
 
-按文件名顺序执行：
+按文件名顺序执行。已在 **Supabase Postgres 17.11** 镜像（含真实 `auth` schema）上空库按序验证通过。
 
 | 顺序 | 路径 | migration 名 |
 |------|------|----------------|
@@ -37,6 +37,8 @@
 | 6 | `supabase/migrations/20261115_sprint6_orders.sql` | `sprint6_orders` |
 | 7 | `supabase/migrations/20261115_sprint7_suggestions.sql` | `sprint7_suggestions` |
 | 8 | `supabase/migrations/20261115_supabase_auth_rls.sql` | `supabase_auth_rls` |
+
+完整 SQL 副本（供 apply）：`/opt/cursor/artifacts/migrations/` 下同名文件。
 
 规格对齐：业务表 `owner_id uuid`；`timestamptz`；全部业务表 RLS；`anon` 无业务权限；`inventory_movements` / `finished_lot_movements` 只追加（无 UPDATE/DELETE 策略 + 触发器）；视图 `v_inventory_balance_snapshot` 使用 `security_invoker = true`；`SECURITY DEFINER` 仅 `private.handle_new_user`（非暴露 schema）。
 

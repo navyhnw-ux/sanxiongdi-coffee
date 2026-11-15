@@ -3,10 +3,17 @@
 import { FormEvent, Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { cn } from "@/lib/utils";
 
 type Mode = "password" | "magic";
+
+/** 相对 #F7F3EC 背景的 AA 正文色（≥4.5:1） */
+const ink = "text-[#1A1612]";
+const body = "text-[#3D342C]";
+const brand = "text-[#5C3A1E]";
 
 function LoginForm() {
   const router = useRouter();
@@ -80,34 +87,74 @@ function LoginForm() {
   }
 
   return (
-    <main className="login-shell">
-      <div className="login-panel">
-        <p className="eyebrow">COFFEE LAB OS</p>
-        <h1>工作室登录</h1>
-        <p className="login-lead">
+    <main
+      className={cn(
+        "grid min-h-dvh place-items-center px-6 py-10",
+        "bg-[radial-gradient(ellipse_80%_50%_at_20%_0%,rgba(196,122,68,0.14),transparent),radial-gradient(ellipse_60%_40%_at_90%_100%,rgba(45,74,62,0.1),transparent),#F7F3EC]",
+      )}
+    >
+      <div className="flex w-full max-w-[420px] flex-col gap-3.5">
+        <p
+          className={cn(
+            "m-0 text-xs font-bold tracking-[0.14em] uppercase",
+            brand,
+          )}
+        >
+          COFFEE LAB OS
+        </p>
+        <h1
+          className={cn(
+            "m-0 font-display text-[clamp(1.75rem,4vw,2.25rem)] leading-tight",
+            ink,
+          )}
+        >
+          工作室登录
+        </h1>
+        <p className={cn("m-0 text-[0.95rem] leading-relaxed", body)}>
           {configured
             ? "使用工作室账号登录后，电脑与手机共享同一套库存、曲线与生产数据。"
             : "当前未配置云端凭据，业务数据走本地 SQLite；配置后即可跨设备同步。"}
         </p>
 
         {!configured ? (
-          <div className="login-notice" role="status">
-            <p>本地预览模式</p>
-            <p className="muted">
-              设置 <code>NEXT_PUBLIC_SUPABASE_URL</code> 与可发布密钥后刷新即可启用邮箱登录。
+          <div className="mt-2 flex flex-col gap-3.5" role="status">
+            <p className={cn("m-0 text-base font-semibold", ink)}>
+              本地预览模式
             </p>
-            <Link className="btn primary login-cta" href="/">
+            <p className={cn("m-0 text-[0.95rem] leading-relaxed", body)}>
+              设置{" "}
+              <code className="rounded bg-black/10 px-1.5 py-0.5 text-[0.85em] text-[#1A1612]">
+                NEXT_PUBLIC_SUPABASE_URL
+              </code>{" "}
+              与可发布密钥后刷新即可启用邮箱登录。
+            </p>
+            <Link
+              href="/"
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "min-h-11 w-full text-base font-semibold",
+              )}
+            >
               进入工作台
             </Link>
           </div>
         ) : (
-          <form className="login-form" onSubmit={onSubmit} noValidate>
-            <div className="mode-tabs" role="tablist" aria-label="登录方式">
+          <form className="mt-2 flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
+            <div
+              className="grid grid-cols-2 gap-1 rounded-[10px] bg-black/[0.08] p-1"
+              role="tablist"
+              aria-label="登录方式"
+            >
               <button
                 type="button"
                 role="tab"
                 aria-selected={mode === "password"}
-                className={mode === "password" ? "active" : ""}
+                className={cn(
+                  "min-h-11 cursor-pointer rounded-lg border-0 bg-transparent font-inherit",
+                  body,
+                  mode === "password" &&
+                    "bg-white font-semibold text-[#1A1612] shadow-sm",
+                )}
                 onClick={() => setMode("password")}
               >
                 密码登录
@@ -116,14 +163,19 @@ function LoginForm() {
                 type="button"
                 role="tab"
                 aria-selected={mode === "magic"}
-                className={mode === "magic" ? "active" : ""}
+                className={cn(
+                  "min-h-11 cursor-pointer rounded-lg border-0 bg-transparent font-inherit",
+                  body,
+                  mode === "magic" &&
+                    "bg-white font-semibold text-[#1A1612] shadow-sm",
+                )}
                 onClick={() => setMode("magic")}
               >
                 邮箱链接
               </button>
             </div>
 
-            <label>
+            <label className={cn("flex flex-col gap-1.5 text-sm font-semibold", ink)}>
               邮箱
               <input
                 type="email"
@@ -133,11 +185,12 @@ function LoginForm() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@studio.example"
                 required
+                className="min-h-11 rounded-[10px] border border-black/25 bg-white px-3 font-inherit text-[#1A1612] placeholder:text-[#5C5348] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#5C3A1E]"
               />
             </label>
 
             {mode === "password" ? (
-              <label>
+              <label className={cn("flex flex-col gap-1.5 text-sm font-semibold", ink)}>
                 密码
                 <input
                   type="password"
@@ -146,25 +199,35 @@ function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
+                  className="min-h-11 rounded-[10px] border border-black/25 bg-white px-3 font-inherit text-[#1A1612] placeholder:text-[#5C5348] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#5C3A1E]"
                 />
               </label>
             ) : null}
 
             {error ? (
-              <p className="login-error" role="alert">
+              <p
+                className="m-0 rounded-lg bg-red-900/10 px-3 py-2.5 text-[0.9rem] text-[#7A1A1A]"
+                role="alert"
+              >
                 {error}
               </p>
             ) : null}
             {message ? (
-              <p className="login-ok" role="status">
+              <p
+                className="m-0 rounded-lg bg-[#2D4A3E]/15 px-3 py-2.5 text-[0.9rem] text-[#1A3229]"
+                role="status"
+              >
                 {message}
               </p>
             ) : null}
 
             <button
               type="submit"
-              className="btn primary login-cta"
               disabled={loading}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "min-h-11 w-full text-base font-semibold",
+              )}
             >
               {loading
                 ? "处理中…"
@@ -175,146 +238,10 @@ function LoginForm() {
           </form>
         )}
 
-        <p className="login-foot muted">
+        <p className={cn("mt-3 mb-0 text-sm leading-relaxed", body)}>
           机边 USB/串口直连仅在插着烘豆机的电脑上进行；云端只同步已保存的曲线与业务记录。
         </p>
       </div>
-
-      <style jsx>{`
-        .login-shell {
-          min-height: 100dvh;
-          display: grid;
-          place-items: center;
-          padding: 1.5rem;
-          background:
-            radial-gradient(ellipse 80% 50% at 20% 0%, rgba(196, 122, 68, 0.18), transparent),
-            radial-gradient(ellipse 60% 40% at 90% 100%, rgba(45, 74, 62, 0.12), transparent),
-            var(--bg, #f7f3ec);
-        }
-        .login-panel {
-          width: min(100%, 420px);
-          display: flex;
-          flex-direction: column;
-          gap: 0.85rem;
-        }
-        .eyebrow {
-          margin: 0;
-          font-size: 0.75rem;
-          letter-spacing: 0.14em;
-          text-transform: uppercase;
-          color: var(--accent, #8b5a2b);
-          font-weight: 600;
-        }
-        h1 {
-          margin: 0;
-          font-size: clamp(1.75rem, 4vw, 2.25rem);
-          font-family: var(--font-display, Georgia, serif);
-          color: var(--ink, #1a1612);
-          line-height: 1.15;
-        }
-        .login-lead {
-          margin: 0;
-          color: var(--muted, #5c5348);
-          line-height: 1.5;
-          font-size: 0.95rem;
-        }
-        .login-form,
-        .login-notice {
-          display: flex;
-          flex-direction: column;
-          gap: 0.85rem;
-          margin-top: 0.5rem;
-        }
-        .mode-tabs {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 0.35rem;
-          padding: 0.25rem;
-          background: rgba(26, 22, 18, 0.06);
-          border-radius: 10px;
-        }
-        .mode-tabs button {
-          min-height: 44px;
-          border: none;
-          background: transparent;
-          border-radius: 8px;
-          font: inherit;
-          cursor: pointer;
-          color: var(--muted, #5c5348);
-        }
-        .mode-tabs button.active {
-          background: var(--surface, #fff);
-          color: var(--ink, #1a1612);
-          font-weight: 600;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-        }
-        label {
-          display: flex;
-          flex-direction: column;
-          gap: 0.35rem;
-          font-size: 0.875rem;
-          font-weight: 500;
-          color: var(--ink, #1a1612);
-        }
-        input {
-          min-height: 44px;
-          padding: 0.55rem 0.75rem;
-          border: 1px solid rgba(26, 22, 18, 0.15);
-          border-radius: 10px;
-          font: inherit;
-          background: var(--surface, #fff);
-          color: var(--ink, #1a1612);
-        }
-        input:focus {
-          outline: 2px solid var(--accent, #8b5a2b);
-          outline-offset: 1px;
-        }
-        .login-cta {
-          min-height: 48px;
-          width: 100%;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 10px;
-          font-weight: 600;
-          text-decoration: none;
-          border: none;
-          cursor: pointer;
-          font: inherit;
-        }
-        .login-cta:disabled {
-          opacity: 0.65;
-          cursor: wait;
-        }
-        .login-error {
-          margin: 0;
-          padding: 0.65rem 0.75rem;
-          border-radius: 8px;
-          background: rgba(160, 40, 40, 0.08);
-          color: #8a1f1f;
-          font-size: 0.9rem;
-        }
-        .login-ok {
-          margin: 0;
-          padding: 0.65rem 0.75rem;
-          border-radius: 8px;
-          background: rgba(45, 74, 62, 0.1);
-          color: #1e3d32;
-          font-size: 0.9rem;
-        }
-        .login-foot {
-          margin: 0.75rem 0 0;
-          font-size: 0.8rem;
-          line-height: 1.45;
-        }
-        .muted {
-          color: var(--muted, #5c5348);
-        }
-        code {
-          font-size: 0.8em;
-          word-break: break-all;
-        }
-      `}</style>
     </main>
   );
 }
@@ -340,14 +267,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main
-          style={{
-            minHeight: "100dvh",
-            display: "grid",
-            placeItems: "center",
-            padding: "1.5rem",
-          }}
-        >
+        <main className="grid min-h-dvh place-items-center bg-[#F7F3EC] px-6 py-10 text-[#1A1612]">
           <p>加载登录页…</p>
         </main>
       }
