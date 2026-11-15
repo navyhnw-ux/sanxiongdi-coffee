@@ -1,53 +1,44 @@
 "use client";
 
-import { useEffect } from "react";
-import { useReactFlow, type Edge, type Node } from "@xyflow/react";
+import { useEffect, useRef } from "react";
+import { useReactFlow } from "@xyflow/react";
 
-/** 初次与容器尺寸变化时 fitView，带 padding，避免裁切与过度缩小 */
-export function FitViewOnResize({
-  nodes,
-  edges,
-}: {
-  nodes: Node[];
-  edges: Edge[];
-}) {
+/** 仅首次进入与容器尺寸变化时 fitView；选中节点不触发 */
+export function FitViewOnResize() {
   const { fitView } = useReactFlow();
+  const primed = useRef(false);
 
   useEffect(() => {
-    const run = () => {
+    const run = () =>
       fitView({
-        padding: 0.1,
-        includeHiddenNodes: false,
-        minZoom: 0.85,
+        padding: 0.12,
+        minZoom: 0.75,
         maxZoom: 1.05,
-        duration: 0,
+        duration: primed.current ? 120 : 0,
       });
-    };
-    const id = requestAnimationFrame(run);
-    const id2 = requestAnimationFrame(() => requestAnimationFrame(run));
-    return () => {
-      cancelAnimationFrame(id);
-      cancelAnimationFrame(id2);
-    };
-  }, [fitView, nodes, edges]);
+    const id = requestAnimationFrame(() => {
+      run();
+      primed.current = true;
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fitView]);
 
   useEffect(() => {
     const el = document.querySelector(
       '[data-testid="flow-canvas"]',
     ) as HTMLElement | null;
     if (!el || typeof ResizeObserver === "undefined") return;
-
     let t: ReturnType<typeof setTimeout> | undefined;
     const ro = new ResizeObserver(() => {
       clearTimeout(t);
       t = setTimeout(() => {
         fitView({
-          padding: 0.1,
-          minZoom: 0.85,
+          padding: 0.12,
+          minZoom: 0.75,
           maxZoom: 1.05,
           duration: 120,
         });
-      }, 80);
+      }, 100);
     });
     ro.observe(el);
     return () => {
@@ -57,4 +48,20 @@ export function FitViewOnResize({
   }, [fitView]);
 
   return null;
+}
+
+export function FitViewButton() {
+  const { fitView } = useReactFlow();
+  return (
+    <button
+      type="button"
+      data-testid="fit-view-btn"
+      onClick={() =>
+        fitView({ padding: 0.12, minZoom: 0.75, maxZoom: 1.05, duration: 200 })
+      }
+      className="absolute bottom-3 left-3 z-10 min-h-11 rounded-lg border border-border bg-bg-elevated px-3 text-xs font-medium text-text-secondary shadow-sm hover:bg-bg-subtle"
+    >
+      适应画布
+    </button>
+  );
 }

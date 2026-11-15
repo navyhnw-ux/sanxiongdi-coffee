@@ -161,10 +161,11 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6 landscape:max-w-none landscape:px-4 landscape:py-3">
+    <div className="floor-dark -mx-4 min-h-[calc(100dvh-8rem)] bg-background px-4 py-5 text-foreground md:-mx-6 md:px-6 landscape:px-4 landscape:py-3">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 landscape:max-w-none">
       <Toolbar
         title="车间现场"
-        description="只记录现场事件与查看曲线；不下发任何烘豆机控制指令。"
+        description="只记录现场事件与查看曲线；不下发烘豆机控制指令。"
       >
         <Link
           href="/production/roasts/new"
@@ -334,6 +335,7 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
           </section>
         </div>
       )}
+      </div>
     </div>
   );
 }

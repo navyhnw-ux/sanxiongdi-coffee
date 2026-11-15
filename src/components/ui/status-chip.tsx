@@ -1,12 +1,13 @@
 import { cn } from "@/lib/utils";
 
-export type StatusTone = "hold" | "warn" | "pass" | "neutral";
+export type StatusTone = "hold" | "warn" | "pass" | "neutral" | "idle";
 
 const toneClass: Record<StatusTone, string> = {
   hold: "bg-status-hold-bg text-status-hold",
-  warn: "border border-status-warn/30 bg-status-warn-bg text-status-warn",
+  warn: "bg-accent-orange-bg text-accent-orange",
   pass: "bg-status-pass-bg text-status-pass",
   neutral: "bg-bg-subtle text-text-secondary",
+  idle: "bg-status-idle-bg text-status-idle",
 };
 
 export function StatusChip({
@@ -21,7 +22,7 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center rounded px-2 text-xs font-medium",
+        "inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium",
         toneClass[tone],
         className,
       )}

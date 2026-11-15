@@ -9,6 +9,12 @@
 - 设计系统、四级导航、工作台骨架
 - 领域纯函数：可用库存、损耗、阶段指标、RoR
 
+### UI 设计规范 V1.0（r8）
+
+- 令牌与组件约定见 [`docs/design-system.md`](docs/design-system.md)
+- 自托管 OFL 字体见 [`src/fonts/README.md`](src/fonts/README.md)（不依赖 Google Fonts CDN）
+- 车间现场 `/production/live` 保持深色（`.floor-dark`）
+
 ### Sprint 1
 
 - 供应商、生豆档案、Lot、默认仓位「主仓」

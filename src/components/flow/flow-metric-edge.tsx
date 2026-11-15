@@ -5,6 +5,7 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
+  getSmoothStepPath,
   type Edge,
   type EdgeProps,
 } from "@xyflow/react";
@@ -15,11 +16,48 @@ export type MetricEdgeData = {
   rateLabel: string;
   kind: "main" | "branch" | "return" | "hold";
   onHoldPath: boolean;
-  /** 标签垂直偏移，避免重叠 */
+  /** 0–1 along path, or 'start'/'end' via number */
+  labelPosition?: number;
   labelOffsetY?: number;
+  /** 自定义折线点（画布坐标）— 隔离绕行 */
+  bypassPoints?: { x: number; y: number }[];
 };
 
 export type MetricRfEdge = Edge<MetricEdgeData, "metric">;
+
+function pointsToPath(pts: { x: number; y: number }[]): string {
+  if (pts.length === 0) return "";
+  const [first, ...rest] = pts;
+  return `M ${first!.x} ${first!.y} ${rest.map((p) => `L ${p.x} ${p.y}`).join(" ")}`;
+}
+
+function labelAt(
+  pts: { x: number; y: number }[],
+  t: number,
+): { x: number; y: number } {
+  if (pts.length < 2) return pts[0] ?? { x: 0, y: 0 };
+  const lens: number[] = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    lens.push(d);
+    total += d;
+  }
+  let dist = total * Math.min(1, Math.max(0, t));
+  for (let i = 0; i < lens.length; i++) {
+    const d = lens[i]!;
+    if (dist <= d || i === lens.length - 1) {
+      const a = pts[i]!;
+      const b = pts[i + 1]!;
+      const r = d === 0 ? 0 : dist / d;
+      return { x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r };
+    }
+    dist -= d;
+  }
+  return pts[pts.length - 1]!;
+}
 
 function FlowMetricEdgeInner({
   id,
@@ -32,22 +70,72 @@ function FlowMetricEdgeInner({
   data,
   markerEnd,
 }: EdgeProps<MetricRfEdge>) {
-  const [path, labelX, labelY] = getBezierPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-    curvature: data?.kind === "return" ? 0.35 : 0.2,
-  });
+  const kind = data?.kind ?? "main";
+  const hold = Boolean(data?.onHoldPath) || kind === "hold";
+  const isReturn = kind === "return";
+  const bypass = data?.bypassPoints;
 
-  const hold = Boolean(data?.onHoldPath);
-  const isReturn = data?.kind === "return";
-  const isHoldBranch = data?.kind === "hold";
-  const offsetY =
-    data?.labelOffsetY ??
-    (isReturn ? 18 : isHoldBranch ? -16 : 0);
+  let path: string;
+  let labelX: number;
+  let labelY: number;
+
+  if (bypass && bypass.length >= 2) {
+    path = pointsToPath(bypass);
+    const mid = labelAt(bypass, data?.labelPosition ?? 0.45);
+    labelX = mid.x;
+    labelY = mid.y + (data?.labelOffsetY ?? 0);
+  } else if (hold) {
+    const [p, lx, ly] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      sourcePosition,
+      targetPosition,
+      borderRadius: 12,
+      offset: 28,
+    });
+    path = p;
+    labelX = lx;
+    labelY = ly + (data?.labelOffsetY ?? -12);
+  } else if (isReturn) {
+    // 回流虚线：在节点下方留出折线，避免贴底边穿过卡片
+    const dip = Math.max(sourceY, targetY) + 40;
+    const pts = [
+      { x: sourceX, y: sourceY },
+      { x: sourceX, y: dip },
+      { x: targetX, y: dip },
+      { x: targetX, y: targetY },
+    ];
+    path = pointsToPath(pts);
+    const mid = labelAt(pts, data?.labelPosition ?? 0.5);
+    labelX = mid.x;
+    labelY = mid.y + (data?.labelOffsetY ?? 0);
+  } else {
+    const [p, lx, ly] = getBezierPath({
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      sourcePosition,
+      targetPosition,
+      curvature: 0.15,
+    });
+    path = p;
+    const t = data?.labelPosition ?? 0.5;
+    labelX = sourceX + (targetX - sourceX) * t;
+    labelY = ly + (data?.labelOffsetY ?? 0);
+    if (Math.abs(t - 0.5) < 0.05) {
+      labelX = lx;
+      labelY = ly + (data?.labelOffsetY ?? 0);
+    }
+  }
+
+  const stroke = hold
+    ? "var(--edge-hold)"
+    : isReturn
+      ? "var(--edge-return)"
+      : "var(--edge-main)";
 
   return (
     <>
@@ -56,32 +144,27 @@ function FlowMetricEdgeInner({
         path={path}
         markerEnd={markerEnd}
         style={{
-          stroke: hold
-            ? "var(--status-hold)"
-            : isHoldBranch
-              ? "var(--status-hold)"
-              : isReturn
-                ? "var(--accent-orange)"
-                : "var(--border-strong)",
-          strokeWidth: hold || isHoldBranch ? 2.25 : 1.75,
+          stroke,
+          strokeWidth: hold ? 2.75 : isReturn ? 1.75 : 1.5,
           strokeDasharray: isReturn ? "6 4" : undefined,
         }}
       />
       <EdgeLabelRenderer>
         <div
           className={cn(
-            "nodrag nopan pointer-events-none absolute rounded border bg-bg-elevated px-2 py-1 text-xs leading-tight shadow-sm",
-            hold || isHoldBranch
+            "nodrag nopan absolute z-50 rounded-md border bg-bg-elevated px-2 py-1 text-xs leading-tight shadow-sm",
+            hold
               ? "border-status-hold/40 text-status-hold"
               : isReturn
                 ? "border-accent-orange/40 text-accent-orange"
                 : "border-border text-text-secondary",
           )}
           style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY + offsetY}px)`,
+            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
+            pointerEvents: "none",
           }}
         >
-          <span className="font-mono tabular-nums">
+          <span className="font-num tabular-nums">
             {data?.kg != null ? `${data.kg} kg` : "—"}
           </span>
           {data?.rateLabel ? (
