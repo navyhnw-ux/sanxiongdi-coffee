@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type LotOpt = { id: string; lotCode: string };
 type ReturnRow = { id: string; status: string };
@@ -25,8 +26,10 @@ export function ReturnWorkspace({
   const [bags, setBags] = useState("1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const receiveKey = useStableIdempotencyKey("ret-ui");
 
   async function receive() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -35,7 +38,7 @@ export function ReturnWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lines: [{ finishedLotId: lotId, quantityBags: Number(bags) }],
-          idempotencyKey: `ret-ui-${Date.now()}`,
+          idempotencyKey: receiveKey,
           isDemo: true,
           notes: "演示退货待检",
         }),
@@ -57,6 +60,7 @@ export function ReturnWorkspace({
   }
 
   async function resolve(id: string, decision: "released" | "rejected") {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {

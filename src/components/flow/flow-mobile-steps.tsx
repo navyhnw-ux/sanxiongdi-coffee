@@ -80,7 +80,7 @@ export function FlowMobileSteps({
                   </span>
                 </span>
                 {stage.exceptionLine ? (
-                  <span className="mt-1 block text-[11px] text-status-hold">
+                  <span className="mt-1 block text-xs text-status-hold">
                     {stage.exceptionLine}
                   </span>
                 ) : null}

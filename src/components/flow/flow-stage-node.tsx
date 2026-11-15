@@ -120,7 +120,7 @@ function FlowStageNodeInner({ data, selected }: NodeProps<StageRfNode>) {
           <p className="text-xs text-text-tertiary">待办 {data.pending}</p>
         ) : null}
         {data.exceptionLine ? (
-          <p className="text-[11px] leading-snug text-status-hold">
+          <p className="truncate text-xs leading-snug text-status-hold">
             {data.exceptionLine}
           </p>
         ) : null}

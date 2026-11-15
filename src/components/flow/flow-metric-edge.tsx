@@ -164,11 +164,22 @@ function FlowMetricEdgeInner({
             pointerEvents: "none",
           }}
         >
-          <span className="font-num tabular-nums">
-            {data?.kg != null ? `${data.kg} kg` : "—"}
-          </span>
+          {data?.kg != null && data.kg > 0 ? (
+            <span className="font-num tabular-nums">{data.kg} kg</span>
+          ) : null}
           {data?.rateLabel ? (
-            <span className="ml-1.5 opacity-90">{data.rateLabel}</span>
+            <span
+              className={cn(
+                "opacity-90",
+                data?.kg != null && data.kg > 0 ? "ml-1.5" : undefined,
+              )}
+            >
+              {data.kg === 0 && data.rateLabel === "隔离处置"
+                ? "待处置"
+                : data.rateLabel}
+            </span>
+          ) : data?.kg === 0 ? (
+            <span>待处置</span>
           ) : null}
         </div>
       </EdgeLabelRenderer>

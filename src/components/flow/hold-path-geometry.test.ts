@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHoldBypassPath,
+  buildReleaseHoldBypassPath,
   getNodeRects,
   layoutProductionFlow,
   pathCrossesNodes,
@@ -56,5 +57,21 @@ describe("hold path geometry", () => {
     const release = rects.find((r) => r.id === "release")!;
     expect(q.y).toBeGreaterThan(release.y);
     expect(q.x).toBeLessThan(ship.x);
+  });
+
+  it("release → quarantine bypass stays in row corridor and misses roasted", () => {
+    const release = rects.find((r) => r.id === "release")!;
+    const quarantine = rects.find((r) => r.id === "quarantine")!;
+    const roasted = rects.find((r) => r.id === "roasted")!;
+    const path = buildReleaseHoldBypassPath(release, quarantine, rects);
+    expect(path.length).toBeGreaterThanOrEqual(3);
+    expect(pathCrossesNodes(path, rects, ["release", "quarantine"])).toBe(
+      false,
+    );
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i]!;
+      const b = path[i + 1]!;
+      expect(segmentIntersectsRect(a.x, a.y, b.x, b.y, roasted, 4)).toBe(false);
+    }
   });
 });

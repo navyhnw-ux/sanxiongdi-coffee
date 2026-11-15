@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type Item = {
   id: string;
@@ -39,12 +40,15 @@ export function OrderActions({
   const [bags, setBags] = useState("1");
   const [reservationId, setReservationId] = useState<string | null>(null);
   const [shipBags, setShipBags] = useState("1");
+  const reserveKey = useStableIdempotencyKey(`res-ui-${orderId}`);
+  const shipKey = useStableIdempotencyKey(`ship-ui-${orderId}`);
 
   async function run(
     path: string,
     body?: unknown,
     method: "POST" = "POST",
   ) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -138,7 +142,7 @@ export function OrderActions({
                   orderItemId: itemId,
                   finishedLotId: lotId,
                   quantityBags: Number(bags),
-                  idempotencyKey: `res-ui-${Date.now()}`,
+                  idempotencyKey: reserveKey,
                 });
                 if (value?.reservationId) {
                   setReservationId(value.reservationId);
@@ -165,6 +169,7 @@ export function OrderActions({
                 min="1"
                 value={shipBags}
                 onChange={(e) => setShipBags(e.target.value)}
+                disabled={busy}
               />
             </Field>
             <Button
@@ -173,7 +178,7 @@ export function OrderActions({
               onClick={() =>
                 void run("/api/shipments", {
                   orderId,
-                  idempotencyKey: `ship-ui-${Date.now()}`,
+                  idempotencyKey: shipKey,
                   lines: [
                     {
                       orderItemId: itemId,

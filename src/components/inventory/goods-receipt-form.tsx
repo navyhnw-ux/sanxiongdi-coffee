@@ -12,6 +12,7 @@ import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type Mode = "existing" | "new_lot";
 
@@ -43,6 +44,7 @@ export function GoodsReceiptForm({
   const [phase, setPhase] = useState<"idle" | "creating_lot" | "posting">(
     "idle",
   );
+  const idempotencyKey = useStableIdempotencyKey("gr-ui");
 
   const saving = phase !== "idle";
 
@@ -105,7 +107,6 @@ export function GoodsReceiptForm({
       }
 
       setPhase("posting");
-      const idempotencyKey = `gr-${targetLotId}-${locationId}-${quantityGrams}-${qualityStatus}-${crypto.randomUUID()}`;
       const res = await fetch("/api/goods-receipts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

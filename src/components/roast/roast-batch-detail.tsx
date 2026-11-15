@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatTimeZh, formatWeightGrams } from "@/lib/format";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 import {
   EVENT_LABEL,
   ROAST_STATUS_LABEL,
@@ -38,6 +39,7 @@ export function RoastBatchDetailView({
   const [detail, setDetail] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const returnKey = useStableIdempotencyKey(`return-${initial.batch.id}`);
   const [actualKg, setActualKg] = useState(
     initial.batch.actualInputGrams != null
       ? String(initial.batch.actualInputGrams / 1000)
@@ -392,7 +394,7 @@ export function RoastBatchDetailView({
                       body: JSON.stringify({
                         inputLineId: inputs[0].id,
                         quantityGrams: g,
-                        idempotencyKey: `return-${batch.id}-${Date.now()}`,
+                        idempotencyKey: returnKey,
                       }),
                     },
                     "return",

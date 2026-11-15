@@ -12,6 +12,7 @@ import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatWeightGrams } from "@/lib/format";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 export function ReleaseLotForm({
   lotId,
@@ -29,9 +30,11 @@ export function ReleaseLotForm({
   const [loc, setLoc] = useState(locationId);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const idempotencyKey = useStableIdempotencyKey(`release-${lotId}`);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError(null);
     const quantityGrams = Number(grams);
@@ -49,12 +52,12 @@ export function ReleaseLotForm({
           greenBeanLotId: lotId,
           locationId: loc,
           quantityGrams,
-          idempotencyKey: `release-${lotId}-${loc}-${quantityGrams}-${Date.now()}`,
+          idempotencyKey,
         }),
       });
       const json = await res.json();
-      setSaving(false);
       if (!res.ok || !json.ok) {
+        setSaving(false);
         setError(
           res.status >= 500
             ? explainHttpFailure(res.status, json.error?.message)

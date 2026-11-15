@@ -99,10 +99,10 @@ Viewport **允许双指放大**（不设 `maximumScale: 1`）。
 | `PanelCard` | `src/components/ui/panel-card.tsx` |
 | `MetricBlock` | `src/components/ui/metric-block.tsx` |
 
-## 7. 交互顺序：已知违规（本轮仅登记）
+## 7. 交互顺序与门禁（r8.1 已修）
 
-以下现有代码与「选择 → 确认 → 校验 → 提交 → 更新库存 → 记日志 / 防重复扣库存」不完全一致，**本轮未全部修复**：
+一律：选择 → 确认 → 校验 → 提交 → 更新库存 → 记日志。防重复扣库存靠**稳定幂等键** + **提交中禁用**。
 
-1. **幂等键含 `Date.now()` / `randomUUID()`**：重试会生成新键，无法防重复提交。见 `release-lot-form.tsx`、`roast-batch-detail.tsx`（退料）、`goods-receipt-form.tsx`、`order-actions.tsx`、`return-actions.tsx`、`stocktake-form.tsx`、`blend-run-form.tsx`、`packaging-run-form.tsx`。
-2. **质量放行与杯测门禁**：`/api/inventory/release` 与 `ReleaseLotForm` 未强制校验「杯测已完成」；熟豆放行链路同样缺少杯测完成门禁的统一校验。
-3. **部分表单提交中态**：多数表单已有 `disabled={saving|busy}`，但并非所有库存变更入口都保证「提交中禁用 + 稳定幂等键」双保险。
+1. **幂等键**：表单打开时用 `useStableIdempotencyKey` 生成一次；禁止在提交时用 `Date.now()` / `randomUUID()`。已覆盖入库、生豆质量放行、退料、订单预留/出库、退货、盘点冲销、拼配、包装。
+2. **杯测门禁（熟豆放行）**：`canApplyRoastedQualityChange` 要求 `cuppingComplete`；`submitCuppingSession` 无评分时拒绝放行。生豆「质量放行」为入库质检态转换，不经过杯测。
+3. **提交中禁用**：上述库存入口均 `disabled={saving|busy}`，并在 handler 入口防重入。

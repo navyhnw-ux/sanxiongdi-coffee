@@ -490,6 +490,8 @@ export function submitCuppingSession(
       from: detail.roastedQualityStatus,
       to: nextStatus,
       confirmInventoryQualityChange: input.confirmInventoryQualityChange,
+      // 本次提交含评分即视为杯测完成；否则不允许放行
+      cuppingComplete: detail.scores.length > 0,
     });
     if (!gate.ok) return gate;
   } else if (

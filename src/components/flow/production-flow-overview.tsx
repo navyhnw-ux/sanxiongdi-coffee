@@ -25,6 +25,7 @@ import { FlowStageNode, type StageRfNode } from "@/components/flow/flow-stage-no
 import { FlowTimeline } from "@/components/flow/flow-timeline";
 import {
   buildHoldBypassPath,
+  buildReleaseHoldBypassPath,
   getNodeRects,
   layoutProductionFlow,
 } from "@/components/flow/layout-with-dagre";
@@ -82,9 +83,10 @@ const EDGE_HANDLES: Record<
     labelPosition: 0.45,
   },
   "e-release-quarantine": {
-    sourceHandle: "left-src",
-    targetHandle: "right-tgt",
-    labelOffsetY: 12,
+    sourceHandle: "bottom",
+    targetHandle: "top",
+    labelOffsetY: -8,
+    labelPosition: 0.4,
   },
 };
 
@@ -111,11 +113,17 @@ function buildGraph(selectedId: string | null) {
   const qc = rects.find((r) => r.id === "qc");
   const quarantine = rects.find((r) => r.id === "quarantine");
   const intake = rects.find((r) => r.id === "intake");
+  const release = rects.find((r) => r.id === "release");
 
   // 隔离红线始终走绕行路径，避免穿过烘焙等节点
   let holdBypass: { x: number; y: number }[] | undefined;
   if (qc && quarantine) {
     holdBypass = buildHoldBypassPath(qc, quarantine, rects);
+  }
+
+  let releaseHoldBypass: { x: number; y: number }[] | undefined;
+  if (release && quarantine) {
+    releaseHoldBypass = buildReleaseHoldBypassPath(release, quarantine, rects);
   }
 
   // 问题源头→质检 也可走 bypass 下缘，避免穿过排产卡
@@ -137,7 +145,7 @@ function buildGraph(selectedId: string | null) {
     const onHoldPath =
       showHold &&
       ((e.kind === "hold" &&
-        holdSet.has(e.source) &&
+        (holdSet.has(e.source) || e.source === "release") &&
         holdSet.has(e.target)) ||
         (e.id === "e-intake-qc" && showHold) ||
         (e.kind === "main" &&
@@ -146,6 +154,8 @@ function buildGraph(selectedId: string | null) {
     const handles = EDGE_HANDLES[e.id] ?? {};
     let bypassPoints: { x: number; y: number }[] | undefined;
     if (e.id === "e-qc-quarantine" && holdBypass) bypassPoints = holdBypass;
+    if (e.id === "e-release-quarantine" && releaseHoldBypass)
+      bypassPoints = releaseHoldBypass;
     if (e.id === "e-intake-qc" && intakeQcBypass && showHold)
       bypassPoints = intakeQcBypass;
 

@@ -164,6 +164,65 @@ export function buildHoldBypassPath(
   return candidates[0]!;
 }
 
+/**
+ * 放行 → 隔离：走泳道行间通道水平绕行，避免从熟豆库存卡片内穿出。
+ */
+export function buildReleaseHoldBypassPath(
+  source: NodeRect,
+  target: NodeRect,
+  obstacles: NodeRect[],
+): { x: number; y: number }[] {
+  const sx = source.x + source.w / 2;
+  const sy = source.y + source.h;
+  const tx = target.x + target.w / 2;
+  const ty = target.y;
+
+  const others = obstacles.filter(
+    (o) => o.id !== source.id && o.id !== target.id,
+  );
+
+  // 行间通道：源底边下方、目标顶边上方之间
+  const corridorY = Math.min(
+    sy + Math.max(36, Math.floor((ty - sy) * 0.35)),
+    ty - 36,
+  );
+
+  const candidates: { x: number; y: number }[][] = [
+    [
+      { x: sx, y: sy },
+      { x: sx, y: corridorY },
+      { x: tx, y: corridorY },
+      { x: tx, y: ty },
+    ],
+    // 备选：先左移再下探，避开右侧节点
+    [
+      { x: sx, y: sy },
+      { x: sx, y: sy + 24 },
+      { x: Math.min(sx, tx) - 40, y: sy + 24 },
+      { x: Math.min(sx, tx) - 40, y: corridorY },
+      { x: tx, y: corridorY },
+      { x: tx, y: ty },
+    ],
+  ];
+
+  for (const path of candidates) {
+    let ok = true;
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i]!;
+      const b = path[i + 1]!;
+      for (const o of others) {
+        if (segmentIntersectsRect(a.x, a.y, b.x, b.y, o, 4)) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) break;
+    }
+    if (ok) return path;
+  }
+  return candidates[0]!;
+}
+
 /** 检测折线路径是否穿过任何障碍矩形 */
 export function pathCrossesNodes(
   points: { x: number; y: number }[],

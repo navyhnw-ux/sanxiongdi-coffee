@@ -72,7 +72,7 @@ export const FLOW_STAGES: FlowStageNode[] = [
     pending: 0,
     isHoldPath: true,
     isProblemSource: true,
-    exceptionLine: "异常批次 GBL-261110-YRG · 水分偏高 · 待复检",
+    exceptionLine: "GBL-261110-YRG · 水分偏高",
     summary:
       "本周入库 3 批生豆。其中 GBL-261110-YRG 水分偏高，已进入隔离追溯链。",
     relatedLots: [
@@ -99,7 +99,7 @@ export const FLOW_STAGES: FlowStageNode[] = [
     pending: 1,
     isHoldPath: true,
     isProblemSource: false,
-    exceptionLine: "异常批次 GBL-261110-YRG · 复测不过 · 转入隔离",
+    exceptionLine: "GBL-261110-YRG · 复测不过",
     summary: "2 批放行，1 批复测不过转入隔离。合格率按重量计。",
     relatedLots: [
       { code: "GBL-261110-YRG", note: "复测不过 → 隔离", hold: true },
@@ -234,7 +234,7 @@ export const FLOW_STAGES: FlowStageNode[] = [
     pending: 1,
     isHoldPath: true,
     isProblemSource: false,
-    exceptionLine: "异常批次 GBL-261110-YRG · 水分偏高 · 待复检",
+    exceptionLine: "GBL-261110-YRG · 水分偏高",
     summary:
       "复测不过批次入隔离。原因：水分偏高。可沿红色路径追溯至问题源头生豆批。",
     relatedLots: [

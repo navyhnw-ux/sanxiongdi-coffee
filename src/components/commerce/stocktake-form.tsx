@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type LotOpt = { id: string; lotCode: string; onHandBags: number };
 type DocOpt = { id: string; label: string };
@@ -31,8 +32,10 @@ export function StocktakeWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const reverseKey = useStableIdempotencyKey("rev-ui");
 
   async function createAndPost() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -80,6 +83,7 @@ export function StocktakeWorkspace({
   }
 
   async function reverseDoc() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -89,7 +93,7 @@ export function StocktakeWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reason: revReason,
-          idempotencyKey: `rev-ui-${Date.now()}`,
+          idempotencyKey: reverseKey,
         }),
       });
       const json = await res.json();
