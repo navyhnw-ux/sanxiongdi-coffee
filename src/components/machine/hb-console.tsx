@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,16 +62,23 @@ function formatMmSs(seconds: number) {
   return `${m}:${String(r).padStart(2, "0")}`;
 }
 
+function subscribeWebSerial() {
+  return () => {};
+}
+
+/** 服务端 / 水合阶段假定「支持」，避免 Node 的 navigator 无 serial 与浏览器不一致 */
+function getWebSerialServerSnapshot() {
+  return true;
+}
+
 export function HbConsole({ batches }: { batches: BatchOption[] }) {
   const [variant, setVariant] = useState<HbVariant>("model_s");
-  const [webSerialOk] = useState(() =>
-    typeof navigator !== "undefined" ? isWebSerialSupported() : false,
+  const webSerialOk = useSyncExternalStore(
+    subscribeWebSerial,
+    isWebSerialSupported,
+    getWebSerialServerSnapshot,
   );
-  const [conn, setConn] = useState<ConnKind>(() =>
-    typeof navigator !== "undefined" && !isWebSerialSupported()
-      ? "unsupported"
-      : "disconnected",
-  );
+  const [conn, setConn] = useState<ConnKind>("disconnected");
   const [error, setError] = useState<string | null>(null);
   const [batchId, setBatchId] = useState(batches[0]?.id ?? "");
   const [recording, setRecording] = useState(false);
@@ -347,8 +361,12 @@ export function HbConsole({ batches }: { batches: BatchOption[] }) {
 
   useEffect(() => () => stopPolling(), [stopPolling]);
 
+  const displayConn: ConnKind =
+    conn === "disconnected" && !webSerialOk ? "unsupported" : conn;
+
   const connLabel =
-    CONNECTION_STATE_LABEL[conn] ?? CONNECTION_STATE_LABEL.disconnected;
+    CONNECTION_STATE_LABEL[displayConn] ??
+    CONNECTION_STATE_LABEL.disconnected;
 
   return (
     <div className="flex flex-col gap-6">
@@ -392,16 +410,17 @@ export function HbConsole({ batches }: { batches: BatchOption[] }) {
           <StatusBadge
             label={connLabel}
             tone={
-              conn === "connected" || conn === "simulator"
+              displayConn === "connected" || displayConn === "simulator"
                 ? "ok"
-                : conn === "protocol_unconfirmed" || conn === "connecting"
+                : displayConn === "protocol_unconfirmed" ||
+                    displayConn === "connecting"
                   ? "warning"
-                  : conn === "error" || conn === "unsupported"
+                  : displayConn === "error" || displayConn === "unsupported"
                     ? "danger"
                     : "neutral"
             }
           />
-          {conn === "simulator" ? (
+          {displayConn === "simulator" ? (
             <Badge
               variant="outline"
               className="border-warning/40 bg-warning/15 text-warning-foreground"
