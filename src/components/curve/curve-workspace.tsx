@@ -67,7 +67,14 @@ export function CurveWorkspace({
 
   const events = useMemo(() => run?.importedEvents ?? [], [run]);
   const lastSample = run?.samples[run.samples.length - 1];
-  const lastRor = run?.rorPoints[run.rorPoints.length - 1];
+  const lastRor = useMemo(() => {
+    if (!run?.rorPoints?.length) return null;
+    for (let i = run.rorPoints.length - 1; i >= 0; i -= 1) {
+      const p = run.rorPoints[i]!;
+      if (p.valueCPerMin != null && Number.isFinite(p.valueCPerMin)) return p;
+    }
+    return run.rorPoints[run.rorPoints.length - 1] ?? null;
+  }, [run]);
 
   async function onFileSelected(file: File | null) {
     if (!file) return;
