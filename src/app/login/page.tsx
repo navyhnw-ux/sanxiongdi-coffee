@@ -8,12 +8,13 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 
-type Mode = "password" | "magic";
+type Mode = "password" | "magic" | "forgot";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
+  const invite = searchParams.get("invite");
   const urlError = searchParams.get("error");
 
   const configured = useMemo(() => isSupabaseConfigured(), []);
@@ -21,7 +22,9 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(
+    invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null,
+  );
   const [error, setError] = useState<string | null>(urlError);
 
   async function onSubmit(e: FormEvent) {
@@ -44,11 +47,28 @@ function LoginForm() {
     try {
       const supabase = createBrowserSupabaseClient();
 
+      if (mode === "forgot") {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+          trimmed,
+          {
+            redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/settings/studio")}`,
+          },
+        );
+        if (resetError) {
+          setError(mapAuthError(resetError.message));
+          return;
+        }
+        setMessage("已发送重置密码邮件，请查收后按链接继续。");
+        return;
+      }
+
       if (mode === "magic") {
         const { error: magicError } = await supabase.auth.signInWithOtp({
           email: trimmed,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+              invite ? `/invite/accept?token=${encodeURIComponent(invite)}` : next,
+            )}`,
           },
         });
         if (magicError) {
@@ -72,7 +92,10 @@ function LoginForm() {
         setError(mapAuthError(signError.message));
         return;
       }
-      router.replace(next);
+      const dest = invite
+        ? `/invite/accept?token=${encodeURIComponent(invite)}`
+        : next;
+      router.replace(dest);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "登录失败");
@@ -85,14 +108,18 @@ function LoginForm() {
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 md:px-6">
       <div className="w-full max-w-[400px] border border-border bg-bg-elevated p-6 md:p-7">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-text-secondary">
-          三兄弟咖啡
+          <Link href="/welcome" className="hover:text-foreground">
+            三兄弟咖啡
+          </Link>
         </p>
         <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-foreground">
-          工作室登录
+          {mode === "forgot" ? "重置密码" : "工作室登录"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {configured
-            ? "登录后电脑与手机共享同一套库存、曲线与生产台账。"
+            ? invite
+              ? "登录后将加入受邀工作室。"
+              : "登录后电脑与手机共享同一套台账。"
             : "当前未配置云端凭据，业务数据走本地 SQLite。"}
         </p>
 
@@ -118,38 +145,40 @@ function LoginForm() {
           </div>
         ) : (
           <form className="mt-5 flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
-            <div
-              className="grid grid-cols-2 gap-1 rounded-md bg-bg-subtle p-1"
-              role="tablist"
-              aria-label="登录方式"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "password"}
-                className={cn(
-                  "min-h-11 rounded-sm border-0 bg-transparent text-sm text-text-secondary",
-                  mode === "password" &&
-                    "bg-bg-elevated font-semibold text-foreground shadow-sm",
-                )}
-                onClick={() => setMode("password")}
+            {mode !== "forgot" ? (
+              <div
+                className="grid grid-cols-2 gap-1 rounded-md bg-bg-subtle p-1"
+                role="tablist"
+                aria-label="登录方式"
               >
-                密码登录
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "magic"}
-                className={cn(
-                  "min-h-11 rounded-sm border-0 bg-transparent text-sm text-text-secondary",
-                  mode === "magic" &&
-                    "bg-bg-elevated font-semibold text-foreground shadow-sm",
-                )}
-                onClick={() => setMode("magic")}
-              >
-                邮箱链接
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "password"}
+                  className={cn(
+                    "min-h-11 rounded-sm border-0 bg-transparent text-sm text-text-secondary",
+                    mode === "password" &&
+                      "bg-bg-elevated font-semibold text-foreground shadow-sm",
+                  )}
+                  onClick={() => setMode("password")}
+                >
+                  密码登录
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "magic"}
+                  className={cn(
+                    "min-h-11 rounded-sm border-0 bg-transparent text-sm text-text-secondary",
+                    mode === "magic" &&
+                      "bg-bg-elevated font-semibold text-foreground shadow-sm",
+                  )}
+                  onClick={() => setMode("magic")}
+                >
+                  邮箱链接
+                </button>
+              </div>
+            ) : null}
 
             <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
               邮箱
@@ -207,16 +236,41 @@ function LoginForm() {
             >
               {loading
                 ? "处理中…"
-                : mode === "magic"
-                  ? "发送登录链接"
-                  : "登录"}
+                : mode === "forgot"
+                  ? "发送重置邮件"
+                  : mode === "magic"
+                    ? "发送登录链接"
+                    : "登录"}
             </button>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              {mode === "forgot" ? (
+                <button
+                  type="button"
+                  className="text-text-secondary hover:text-foreground"
+                  onClick={() => setMode("password")}
+                >
+                  返回登录
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="text-text-secondary hover:text-foreground"
+                  onClick={() => {
+                    setMode("forgot");
+                    setError(null);
+                    setMessage(null);
+                  }}
+                >
+                  忘记密码？
+                </button>
+              )}
+              <Link href="/welcome" className="text-text-secondary hover:text-foreground">
+                欢迎页
+              </Link>
+            </div>
           </form>
         )}
-
-        <p className="mt-5 text-xs leading-relaxed text-text-tertiary">
-          机边 USB/串口直连仅在插着烘豆机的电脑上进行；云端只同步已保存的曲线与业务记录。不下发控制指令。
-        </p>
       </div>
     </main>
   );
@@ -235,6 +289,9 @@ function mapAuthError(raw: string): string {
   }
   if (lower.includes("user not found")) {
     return "账号不存在，请联系工作室管理员开通";
+  }
+  if (lower.includes("network") || lower.includes("fetch")) {
+    return "网络不可用，请检查连接后重试";
   }
   return raw || "登录失败";
 }

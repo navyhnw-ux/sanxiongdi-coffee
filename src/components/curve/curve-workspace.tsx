@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2, Upload } from "lucide-react";
+import { Loader2, MoreHorizontal, Upload } from "lucide-react";
 import type { CurveAnalysisRun } from "@/services/curve-service";
 import type { RoastBatch } from "@/domain/catalog";
 import { Button } from "@/components/ui/button";
@@ -62,9 +62,10 @@ export function CurveWorkspace({
   );
   const [previewNote, setPreviewNote] = useState<string | null>(null);
   const [markedEvent, setMarkedEvent] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
 
   const events = useMemo(() => run?.importedEvents ?? [], [run]);
-
   const lastSample = run?.samples[run.samples.length - 1];
   const lastRor = run?.rorPoints[run.rorPoints.length - 1];
 
@@ -73,6 +74,7 @@ export function CurveWorkspace({
     setError(null);
     setPreviewNote(null);
     setBusy(true);
+    setMenuOpen(false);
     try {
       const isExcel = /\.xls[x]?$/i.test(file.name);
       const rorConfig = {
@@ -85,9 +87,7 @@ export function CurveWorkspace({
         file.name.includes("cropster-demo");
 
       if (isExcel) {
-        setPreviewNote(
-          "识别为 Excel：按 Cropster 风格表名解析（Bean/Exhaust temperature）。非真实账号导出请标演示。",
-        );
+        setPreviewNote("已按 Cropster Excel 表名解析温度列。");
         const buf = await file.arrayBuffer();
         const bytes = new Uint8Array(buf);
         let binary = "";
@@ -145,16 +145,8 @@ export function CurveWorkspace({
         return;
       }
 
-      setPreviewNote(
-        previewJson.value.artisanDetected
-          ? "已识别 Artisan CSV；将按 Time2/BT/ET 导入并保留原文件。"
-          : "未识别为 Artisan。也可上传 Cropster .xls/.xlsx。",
-      );
-
       if (!previewJson.value.artisanDetected) {
-        setError(
-          "文本导入仅自动支持 Artisan CSV；Excel 请使用 Cropster .xls/.xlsx。",
-        );
+        setError("无法识别为 Artisan CSV；Excel 请上传 Cropster .xls/.xlsx。");
         return;
       }
 
@@ -195,6 +187,7 @@ export function CurveWorkspace({
   async function loadDemoFixture() {
     setBusy(true);
     setError(null);
+    setMenuOpen(false);
     try {
       const res = await fetch("/api/curve-fixtures/artisan-demo");
       const json = await res.json();
@@ -229,7 +222,7 @@ export function CurveWorkspace({
         return;
       }
       setRun(importJson.value.run as CurveAnalysisRun);
-      setPreviewNote(`已加载标注为「${DEMO_LABEL}」的 Artisan fixture。`);
+      setPreviewNote(`已加载「${DEMO_LABEL}」样本。`);
     } catch {
       setError(explainHttpFailure(500));
     } finally {
@@ -238,7 +231,7 @@ export function CurveWorkspace({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
       <nav aria-label="面包屑" className="text-xs text-text-tertiary">
         <ol className="flex flex-wrap items-center gap-1">
           <li>
@@ -260,8 +253,8 @@ export function CurveWorkspace({
         </ol>
       </nav>
 
-      <header className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
+      <header className="flex items-start justify-between gap-3 border-b border-border pb-3">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-[22px]">
               曲线 ·{" "}
@@ -281,11 +274,10 @@ export function CurveWorkspace({
             ) : null}
             <DemoBadge />
           </div>
-          <p className="text-sm text-text-secondary">
-            图表优先；读数条固定显示 BT / ET / RoR / 时长 / DTR。事件按钮仅记录台账，不下发控制。
-          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        {/* Desktop actions */}
+        <div className="hidden flex-wrap gap-2 md:flex">
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-bg-elevated px-3 text-sm">
             <Upload className="size-4" aria-hidden />
             <span>{busy ? "处理中…" : "上传曲线"}</span>
@@ -308,6 +300,48 @@ export function CurveWorkspace({
             加载演示
           </Button>
         </div>
+
+        {/* Mobile overflow menu */}
+        <div className="relative md:hidden">
+          <button
+            type="button"
+            className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-bg-elevated"
+            aria-label="更多操作"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <MoreHorizontal className="size-5" />
+          </button>
+          {menuOpen ? (
+            <div
+              role="menu"
+              className="absolute right-0 z-20 mt-1 min-w-[10rem] rounded-md border border-border bg-bg-elevated py-1 shadow-lg"
+            >
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-bg-subtle">
+                <Upload className="size-4" aria-hidden />
+                上传曲线
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt,.xls,.xlsx"
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={(e) =>
+                    void onFileSelected(e.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-bg-subtle"
+                disabled={busy}
+                onClick={() => void loadDemoFixture()}
+              >
+                加载演示
+              </button>
+            </div>
+          ) : null}
+        </div>
       </header>
 
       {error ? (
@@ -316,7 +350,7 @@ export function CurveWorkspace({
         </FormAlert>
       ) : null}
       {previewNote ? (
-        <FormAlert tone="info" title="导入提示">
+        <FormAlert tone="info" title="提示">
           {previewNote}
         </FormAlert>
       ) : null}
@@ -324,7 +358,7 @@ export function CurveWorkspace({
       {!run ? (
         <EmptyState
           title="尚未导入曲线"
-          description={`可上传 Artisan CSV / Cropster Excel，或加载标注为「${DEMO_LABEL}」的样本。`}
+          description={`上传 Artisan CSV / Cropster Excel，或加载「${DEMO_LABEL}」样本。`}
           action={
             <Button
               type="button"
@@ -332,15 +366,15 @@ export function CurveWorkspace({
               disabled={busy}
               onClick={() => void loadDemoFixture()}
             >
-              加载演示 Fixture
+              加载演示
             </Button>
           }
         />
       ) : (
         <>
-          {/* Sticky readout strip — Cropster RI bottom-right measurements */}
-          <div className="sticky top-14 z-10 border border-border bg-bg-elevated px-3 py-2.5 md:top-[3.25rem]">
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {/* Compact sticky readout — single row on mobile */}
+          <div className="sticky top-14 z-10 border border-border bg-bg-elevated md:top-[3.25rem]">
+            <dl className="flex gap-4 overflow-x-auto px-3 py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-5 md:gap-3 md:overflow-visible md:py-2.5">
               <Readout
                 label="BT"
                 value={
@@ -379,13 +413,12 @@ export function CurveWorkspace({
                     ? `${run.phaseMetrics.dtrPercent.toFixed(1)}%`
                     : "—"
                 }
-                className="col-span-2 sm:col-span-1"
               />
             </dl>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="inline-flex min-h-11 items-center gap-2">
+            <label className="inline-flex min-h-10 items-center gap-2">
               <input
                 type="checkbox"
                 checked={showBt}
@@ -393,7 +426,7 @@ export function CurveWorkspace({
               />
               <span className="text-curve-bt">BT</span>
             </label>
-            <label className="inline-flex min-h-11 items-center gap-2">
+            <label className="inline-flex min-h-10 items-center gap-2">
               <input
                 type="checkbox"
                 checked={showEt}
@@ -401,7 +434,7 @@ export function CurveWorkspace({
               />
               <span className="text-curve-et">ET</span>
             </label>
-            <label className="inline-flex min-h-11 items-center gap-2">
+            <label className="inline-flex min-h-10 items-center gap-2">
               <input
                 type="checkbox"
                 checked={showRor}
@@ -409,21 +442,17 @@ export function CurveWorkspace({
               />
               <span className="text-curve-ror">RoR</span>
             </label>
-            <Field label="RoR 窗口（秒）" className="w-36">
+            <Field label="RoR 窗口" className="w-28">
               <NativeSelect
                 value={windowSeconds}
-                className="min-h-11 rounded-md"
+                className="min-h-10 rounded-md"
                 onChange={(e) => setWindowSeconds(e.target.value)}
               >
-                <option value="20">20</option>
-                <option value="30">30</option>
-                <option value="45">45</option>
+                <option value="20">20s</option>
+                <option value="30">30s</option>
+                <option value="45">45s</option>
               </NativeSelect>
             </Field>
-            <span className="text-xs text-text-tertiary">
-              parser {run.parserName}@{run.parserVersion} · 样本{" "}
-              <Num size="sm">{run.samples.length}</Num>
-            </span>
           </div>
 
           <CurveChart
@@ -442,11 +471,33 @@ export function CurveWorkspace({
             }))}
             onSelect={(id) => setMarkedEvent(id)}
           />
-          <p className="text-xs text-text-tertiary">
-            事件按钮用于台账标记（≥44px）；不会向烘豆机发送控制指令。
-          </p>
 
-          <div className="grid gap-4 border-t border-border pt-4 md:grid-cols-3">
+          <details
+            className="border border-border bg-bg-subtle px-3 py-2 text-sm"
+            open={sourceOpen}
+            onToggle={(e) => setSourceOpen((e.target as HTMLDetailsElement).open)}
+          >
+            <summary className="cursor-pointer select-none font-medium text-foreground">
+              数据来源
+            </summary>
+            <div className="mt-2 space-y-1 text-xs text-text-secondary">
+              <p>
+                解析器 {run.parserName}@{run.parserVersion} · 样本{" "}
+                <Num size="sm">{run.samples.length}</Num>
+              </p>
+              <p>
+                RoR 算法 {run.rorConfig.algorithmVersion} · 窗口{" "}
+                {run.rorConfig.windowSeconds}s
+              </p>
+              <p>
+                质量：{QUALITY_LABEL[run.qualityReport.qualityLabel] ?? "—"} ·
+                标记 {run.qualityReport.flaggedSampleCount}/
+                {run.qualityReport.validSampleCount}
+              </p>
+            </div>
+          </details>
+
+          <div className="grid gap-4 border-t border-border pt-4 md:grid-cols-2">
             <section className="space-y-2 text-sm">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
                 批次摘要
@@ -498,21 +549,6 @@ export function CurveWorkspace({
                 </ul>
               )}
             </section>
-            <section className="space-y-2 text-sm">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
-                数据质量
-              </h2>
-              <p>
-                {QUALITY_LABEL[run.qualityReport.qualityLabel] ?? "—"} · 标记{" "}
-                <Num size="sm">{run.qualityReport.flaggedSampleCount}</Num> /{" "}
-                <Num size="sm">{run.qualityReport.validSampleCount}</Num>
-              </p>
-              {run.qualityReport.notes.map((n) => (
-                <p key={n} className="text-xs text-text-tertiary">
-                  {n}
-                </p>
-              ))}
-            </section>
           </div>
         </>
       )}
@@ -524,18 +560,16 @@ function Readout({
   label,
   value,
   accent,
-  className,
 }: {
   label: string;
   value: string;
   accent?: "bt" | "et" | "ror";
-  className?: string;
 }) {
   return (
-    <div className={cn("min-w-0", className)}>
+    <div className="min-w-[4.5rem] shrink-0 md:min-w-0">
       <dt
         className={cn(
-          "text-[11px] font-semibold uppercase tracking-wide text-text-tertiary",
+          "text-[10px] font-semibold uppercase tracking-wide text-text-tertiary md:text-[11px]",
           accent === "bt" && "text-curve-bt",
           accent === "et" && "text-curve-et",
           accent === "ror" && "text-curve-ror",
@@ -544,7 +578,10 @@ function Readout({
         {label}
       </dt>
       <dd className="mt-0.5">
-        <Num size="metric" className="text-foreground">
+        <Num
+          size="lg"
+          className="text-[22px] font-medium leading-none text-foreground md:text-[28px] lg:text-[32px]"
+        >
           {value}
         </Num>
       </dd>

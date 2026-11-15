@@ -200,3 +200,46 @@ export const DEFAULT_ROR_CONFIG: RoRConfig = {
   mode: "offline_centered",
   algorithmVersion: "ror-llr-v1",
 };
+
+/**
+ * 建议 RoR 纵轴域：用分位截断入豆→TP 的极端负值，避免曲线贴顶成「平台」。
+ * 返回 [min, max] °C/min，始终包含 0 附近可读带。
+ */
+export function suggestRoRDomain(
+  points: Array<{ valueCPerMin: number | null; tSeconds?: number }>,
+  opts?: { loPct?: number; hiPct?: number; pad?: number },
+): [number, number] {
+  const loPct = opts?.loPct ?? 0.05;
+  const hiPct = opts?.hiPct ?? 0.98;
+  const pad = opts?.pad ?? 2;
+  const all = points
+    .map((p) => p.valueCPerMin)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+
+  if (all.length === 0) return [0, 25];
+
+  // 入豆→TP 的极端负值会吃掉纵轴；轴域优先用「可读主段」（>-5 或 t≥90s）
+  const main = points
+    .filter(
+      (p) =>
+        p.valueCPerMin != null &&
+        Number.isFinite(p.valueCPerMin) &&
+        (p.valueCPerMin > -5 ||
+          (p.tSeconds != null && p.tSeconds >= 90)),
+    )
+    .map((p) => p.valueCPerMin as number);
+
+  const vals = (main.length >= 20 ? main : all).sort((a, b) => a - b);
+  const lo = vals[Math.floor((vals.length - 1) * loPct)]!;
+  const hi = vals[Math.floor((vals.length - 1) * hiPct)]!;
+
+  // 主段多为正 RoR：纵轴从略低于 0 起，避免半屏空白负区
+  let min = Math.min(lo, 0) - pad;
+  let max = Math.max(hi, 8) + pad;
+  min = Math.max(min, -5);
+  max = Math.min(Math.max(max, 15), 40);
+  if (max - min < 15) {
+    max = min + 15;
+  }
+  return [Number(min.toFixed(1)), Number(max.toFixed(1))];
+}

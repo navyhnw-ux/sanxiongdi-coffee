@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ROR_CONFIG, calculateRoR } from "./ror";
+import { parseArtisanCsv } from "./artisan-csv-parser";
+import {
+  DEFAULT_ROR_CONFIG,
+  calculateRoR,
+  suggestRoRDomain,
+} from "./ror";
 import type { RoastSample } from "./types";
 
 function makeSamples(
@@ -88,5 +95,38 @@ describe("calculateRoR", () => {
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("TIME_NOT_MONOTONIC");
+  });
+
+  it("fixture RoR stays in a sane declining band after TP; axis domain clips extremes", () => {
+    const text = readFileSync(
+      resolve(__dirname, "../../fixtures/curves/artisan-ethiopia-sidama-demo.tsv"),
+      "utf8",
+    );
+    const parsed = parseArtisanCsv(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const ror = calculateRoR(parsed.value.samples, DEFAULT_ROR_CONFIG);
+    expect(ror.ok).toBe(true);
+    if (!ror.ok) return;
+
+    const afterTp = ror.value.filter(
+      (p) => p.tSeconds >= 90 && p.valueCPerMin != null,
+    );
+    expect(afterTp.length).toBeGreaterThan(50);
+    const vals = afterTp.map((p) => p.valueCPerMin!);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    // 入豆冷却后的主段应呈可读下降带，而非贴顶平台
+    expect(max).toBeLessThan(35);
+    expect(min).toBeGreaterThan(-20);
+    expect(max).toBeGreaterThan(min + 3);
+
+    const [dMin, dMax] = suggestRoRDomain(ror.value);
+    expect(dMin).toBeGreaterThanOrEqual(-5);
+    expect(dMax).toBeLessThanOrEqual(40);
+    expect(dMax - dMin).toBeGreaterThanOrEqual(15);
+    // 轴域不得被入豆极端负值拉开；主段应落在轴内可辨下降
+    expect(dMin).toBeGreaterThan(-20);
+    expect(dMax).toBeGreaterThan(max - 2);
   });
 });

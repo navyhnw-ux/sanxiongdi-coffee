@@ -15,6 +15,7 @@ import {
 import { demoStudio } from "@/data/demo";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
+import { OfflineIndicator } from "./offline-indicator";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -124,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <OfflineIndicator />
               <AuthStatus />
               <button
                 type="button"

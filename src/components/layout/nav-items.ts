@@ -104,8 +104,11 @@ export const navGroups: NavGroup[] = [
     id: "settings",
     label: "设置",
     icon: Settings,
-    href: "/production/machines",
+    href: "/settings/studio",
     items: [
+      { href: "/settings/studio", label: "工作室", icon: Settings },
+      { href: "/settings/studio/members", label: "成员", icon: Settings },
+      { href: "/settings/sync", label: "数据同步", icon: Settings },
       { href: "/production/machines", label: "机器", icon: Wrench },
       { href: "/login", label: "账号", icon: Settings },
     ],

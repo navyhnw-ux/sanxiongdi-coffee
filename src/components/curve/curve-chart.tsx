@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import type { RoRPoint, RoastEvent, RoastSample } from "@/domain/types";
+import { suggestRoRDomain } from "@/domain/ror";
 import { PhaseBar, type PhaseSegment } from "@/components/ui/phase-bar";
 import { readCssVar } from "@/lib/css-var";
 import { cn } from "@/lib/utils";
@@ -152,6 +153,10 @@ export function CurveChart({
   const phases = useMemo(() => buildPhases(eventList), [eventList]);
   const fcs = eventList.find((e) => e.type === "fcs");
   const drop = eventList.find((e) => e.type === "drop");
+  const rorDomain = useMemo(
+    () => suggestRoRDomain(rorPoints),
+    [rorPoints],
+  );
 
   useEffect(() => {
     if (!mounted) return;
@@ -211,7 +216,8 @@ export function CurveChart({
                 tick={{ fontSize: 11, fill: colors.muted }}
                 unit="/min"
                 width={rorAxisWidth}
-                domain={["auto", "auto"]}
+                domain={rorDomain}
+                allowDataOverflow
               />
             ) : null}
             <Tooltip
@@ -328,9 +334,6 @@ export function CurveChart({
           </li>
         ) : null}
       </ul>
-      <p className="mt-1 px-1 text-xs text-text-tertiary">
-        双轴：温度 / RoR。事件竖线 + 阶段条；发展窗浅底标示。原始 BT 不平滑掩盖。
-      </p>
     </div>
   );
 }

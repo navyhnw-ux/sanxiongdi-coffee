@@ -38,19 +38,33 @@
 | 7 | `supabase/migrations/20261115_sprint7_suggestions.sql` | `sprint7_suggestions` |
 | 8 | `supabase/migrations/20261115_supabase_auth_rls.sql` | `supabase_auth_rls` |
 | 9 | `supabase/migrations/20261115_rls_initplan_and_fk_indexes.sql` | `rls_initplan_and_fk_indexes` |
+| 10 | `supabase/migrations/20261115_studios_members.sql` | `studios_members` |
 
 第 9 个 migration：将全部 RLS 策略中的 `auth.uid()` 改为 `(select auth.uid())`（initplan），并为 55 个未索引外键 + 缺失的 `owner_id` 前缀索引补齐。已在空库验证「1–9 连跑」与「先 1–8 再 9」两条路径。
 
+第 10 个 migration：工作室共享模型（`studios` / `studio_members` / `studio_invites`），业务表加 `studio_id` 并回填，RLS 改为 `private.is_studio_member` / `private.has_studio_role`（SECURITY DEFINER，`search_path = ''`，`(select auth.uid())`）。配方明细对 `viewer` 不可读。已验证空库 1→10 与「先 1–9 再 10」。
+
+### 远程 migration 9 拆分对齐（重要）
+
+远程历史里 migration 9 曾被拆成三份应用：
+
+- `rls_initplan_and_fk_indexes_part1`
+- `rls_initplan_and_fk_indexes_part2`
+- `rls_initplan_and_fk_indexes_part3`
+
+仓库里仍是单文件 `20261115_rls_initplan_and_fk_indexes.sql`。在任何人运行 `supabase db push` 之前，请先在远程 `supabase_migrations.schema_migrations`（或 Dashboard Migrations）把这三份标记为已与仓库单文件等价，或手工插入一条 `rls_initplan_and_fk_indexes` 记录并确认内容一致，避免 push 重复执行或版本漂移。然后再 apply `studios_members`。
+
 完整 SQL 副本（供 apply）：`/opt/cursor/artifacts/migrations/` 下同名文件。
 
-规格对齐：业务表 `owner_id uuid`；`timestamptz`；全部业务表 RLS；`anon` 无业务权限；`inventory_movements` / `finished_lot_movements` 只追加（无 UPDATE/DELETE 策略 + 触发器）；视图 `v_inventory_balance_snapshot` 使用 `security_invoker = true`；`SECURITY DEFINER` 仅 `private.handle_new_user`（非暴露 schema）。
+规格对齐：业务表保留 `owner_id`（写入兼容）并新增 `studio_id`；`timestamptz`；全部业务表 RLS；`anon` 无业务权限；`inventory_movements` / `finished_lot_movements` 只追加；视图 `v_inventory_balance_snapshot` 使用 `security_invoker = true`；`SECURITY DEFINER` 仅 `private.*` 助手（非暴露 schema）。
 
 ## 认证与 RLS 模型
 
-- **认证**：邮箱 + 密码，或邮箱 Magic Link（`signInWithOtp`）。工作室内部少数用户；未登录不能读写业务数据（页面重定向 `/login`，API 返回 401）。
-- **授权**：不使用可编辑的 `user_metadata`。RLS：`authenticated` 且 `owner_id = auth.uid()`（`profiles` 用 `id = auth.uid()`）。子表经父表 `owner_id` 判定。
-- **写路径**：库存过账等走 Route Handler；服务端用 `@supabase/ssr` 带用户 cookie/JWT；禁止前端直接改余额；禁止客户端 `service_role`。
-- **数据桥**：云端模式下每次请求将当前用户数据拉到内存 SQLite → 复用既有领域服务 → 成功后 upsert 回 Postgres（流水表 append-only upsert）。
+- **认证**：邮箱 + 密码，或邮箱 Magic Link（`signInWithOtp`）。工作室内部少数用户；未登录不能读写业务数据（页面重定向 `/login`，API 返回 401）。欢迎页 `/welcome` 公开。
+- **授权**：工作室成员角色 `owner` / `manager` / `roaster` / `viewer`。RLS：`private.is_studio_member(studio_id)`；写入用 `private.has_studio_role(...)`。`viewer` 可读业务台账，不可读写配方明细（`recipe_versions` / `recipe_ingredients`）。
+- **邀请**：Route Handler 用用户 JWT 生成邀请；`token` 仅存 SHA-256 哈希；邮件发送未接入，UI 提供可复制链接。禁止客户端 `service_role`。
+- **写路径**：库存过账等走 Route Handler；服务端用 `@supabase/ssr` 带用户 cookie/JWT；禁止前端直接改余额。
+- **数据桥**：云端模式下每次请求将当前工作室数据拉到内存 SQLite → 复用既有领域服务 → 成功后 upsert 回 Postgres（流水表 append-only upsert）。设置 → 数据同步 页展示连接状态与手动同步。
 
 ## 本地开发
 

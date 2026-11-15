@@ -69,7 +69,7 @@ export function WorkbenchView() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <Toolbar
         title="工作台"
-        description="今日生产、异常与最近活动。操作集中在工具栏，不堆 KPI 卡片。"
+        description="今日生产与待办"
         className="animate-fade-up"
       >
         <DemoBadge />

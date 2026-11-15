@@ -51,7 +51,10 @@ export default async function RootLayout({
 }>) {
   const pathname = (await headers()).get("x-pathname") ?? "";
   const bareShell =
-    pathname === "/login" || pathname.startsWith("/auth");
+    pathname === "/login" ||
+    pathname === "/welcome" ||
+    pathname.startsWith("/invite") ||
+    pathname.startsWith("/auth");
 
   return (
     <html lang="zh-CN">

@@ -7,7 +7,9 @@ import {
 } from "@/lib/supabase/env";
 
 const PUBLIC_PATHS = [
+  "/welcome",
   "/login",
+  "/invite",
   "/auth/callback",
   "/auth/confirm",
   "/auth/logout",
