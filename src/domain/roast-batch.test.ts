@@ -6,6 +6,7 @@ import {
   nextBatchCode,
   validateActualInputGrams,
   validateReturnGrams,
+  validateReturnPreservesActualInput,
 } from "./roast-batch";
 
 describe("roast batch state machine", () => {
@@ -37,6 +38,23 @@ describe("issue / return conservation", () => {
   it("blocks return above remaining", () => {
     const result = validateReturnGrams(300, 500, 250);
     expect(result.ok).toBe(false);
+  });
+
+  it("blocks return when actual input + return would exceed issued", () => {
+    // 已领 5000，已退 2800，实际投豆 4500 → 最多还能退 0
+    const blocked = validateReturnPreservesActualInput(600, 5000, 2800, 4500);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.error.message).toMatch(/实际投豆/);
+    }
+
+    // 已领 5000，已退 0，实际投豆 4500 → 最多退 500
+    const ok500 = validateReturnPreservesActualInput(500, 5000, 0, 4500);
+    expect(ok500.ok).toBe(true);
+    if (ok500.ok) expect(ok500.value.maxReturnGrams).toBe(500);
+
+    const over = validateReturnPreservesActualInput(501, 5000, 0, 4500);
+    expect(over.ok).toBe(false);
   });
 });
 

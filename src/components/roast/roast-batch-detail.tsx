@@ -55,6 +55,19 @@ export function RoastBatchDetailView({
   const { batch, inputs, events, roastedLot, netIssuedGrams, completeness } =
     detail;
 
+  const issuedTotalGrams = inputs.reduce((s, i) => s + i.issuedGrams, 0);
+  const returnedTotalGrams = inputs.reduce((s, i) => s + i.returnedGrams, 0);
+  const actualGrams = batch.actualInputGrams ?? 0;
+  /** 可退上限：须留给实际投豆，保证 实际投豆 + 退料 ≤ 已领 */
+  const maxReturnGrams = Math.max(
+    0,
+    issuedTotalGrams - returnedTotalGrams - actualGrams,
+  );
+  const actualExceedsNet =
+    batch.actualInputGrams != null &&
+    batch.actualInputGrams > 0 &&
+    batch.actualInputGrams > netIssuedGrams;
+
   async function callApi(
     path: string,
     init?: RequestInit,
@@ -176,6 +189,12 @@ export function RoastBatchDetailView({
           待补全：{completeness.missing.join("、")}
         </p>
       )}
+
+      {actualExceedsNet ? (
+        <FormAlert tone="danger" title="重量不一致">
+          实际投豆已超过净领料。请先下调实际投豆，或确认历史退料是否有误；在修正前不可再退料。
+        </FormAlert>
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-text-secondary">投入行</h2>
@@ -366,15 +385,19 @@ export function RoastBatchDetailView({
             </Button>
           </section>
 
-          {inputs[0] && inputs[0].issuedGrams > inputs[0].returnedGrams && (
+          {inputs[0] && maxReturnGrams > 0 && !actualExceedsNet ? (
             <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
               <h2 className="text-sm font-medium">退料</h2>
-              <Field label="退料量（kg）" hint="须关联原领料单；不可超过可退余额。">
+              <Field
+                label="退料量（kg）"
+                hint={`须关联原领料单；最多可退 ${formatWeightGrams(maxReturnGrams)}（已留出实际投豆）。实际投豆 + 退料不可超过已领料。`}
+              >
                 <Input
                   inputMode="decimal"
                   value={returnKg}
                   onChange={(e) => setReturnKg(e.target.value)}
                   className="min-h-11 tabular-nums"
+                  disabled={!!busy}
                 />
               </Field>
               <Button
@@ -387,12 +410,18 @@ export function RoastBatchDetailView({
                     setError("请输入有效退料量。");
                     return;
                   }
+                  if (g > maxReturnGrams) {
+                    setError(
+                      `退料过多：最多可退 ${formatWeightGrams(maxReturnGrams)}（实际投豆 + 退料不能超过已领料）。`,
+                    );
+                    return;
+                  }
                   void callApi(
                     `/api/roast-batches/${batch.id}/return`,
                     {
                       method: "POST",
                       body: JSON.stringify({
-                        inputLineId: inputs[0].id,
+                        inputLineId: inputs[0]!.id,
                         quantityGrams: g,
                         idempotencyKey: returnKey,
                       }),
@@ -410,7 +439,7 @@ export function RoastBatchDetailView({
                 )}
               </Button>
             </section>
-          )}
+          ) : null}
 
           <Button
             className="min-h-11"

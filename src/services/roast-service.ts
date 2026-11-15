@@ -13,6 +13,7 @@ import {
   nextBatchCode,
   validateActualInputGrams,
   validateReturnGrams,
+  validateReturnPreservesActualInput,
   type RoastBatchEventType,
   type RoastBatchStatus,
 } from "@/domain/roast-batch";
@@ -434,6 +435,17 @@ export function returnRoastMaterial(
       line.returnedGrams,
     );
     if (!valid.ok) return valid;
+
+    const allInputs = listInputs(db, batch.id);
+    const issuedTotal = allInputs.reduce((s, i) => s + i.issuedGrams, 0);
+    const returnedTotal = allInputs.reduce((s, i) => s + i.returnedGrams, 0);
+    const againstActual = validateReturnPreservesActualInput(
+      input.quantityGrams,
+      issuedTotal,
+      returnedTotal,
+      batch.actualInputGrams,
+    );
+    if (!againstActual.ok) return againstActual;
 
     const returned = returnReleasedStockInTx(
       db,

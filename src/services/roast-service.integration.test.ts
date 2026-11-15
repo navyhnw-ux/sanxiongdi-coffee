@@ -205,6 +205,25 @@ describe("roast batch + issue/return integration", () => {
     if (!returned.ok) return;
     expect(returned.value.netIssuedGrams).toBe(4800);
 
+    // 先记下实际投豆后，再退料不可使 实际+退料 > 已领
+    const weightsEarly = updateRoastWeights(db, {
+      batchId: draft.value.batch.id,
+      actualInputGrams: 4500,
+      dropOutputGrams: 0,
+      outputMeasurePoint: "drop_hot",
+    });
+    expect(weightsEarly.ok).toBe(true);
+    const overReturn = returnRoastMaterial(db, {
+      batchId: draft.value.batch.id,
+      inputLineId: issued.value.inputs[0]!.id,
+      quantityGrams: 400, // 净领 4800，实际 4500，最多还能退 300
+      idempotencyKey: "return-over-actual",
+    });
+    expect(overReturn.ok).toBe(false);
+    if (!overReturn.ok) {
+      expect(overReturn.error.message).toMatch(/实际投豆/);
+    }
+
     const bal = rebuildBalanceFromMovements(
       db,
       lot.ownerId,
