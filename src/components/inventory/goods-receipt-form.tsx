@@ -185,6 +185,7 @@ export function GoodsReceiptForm({
           <Field label="生豆批次" htmlFor="lot-id">
             <NativeSelect
               id="lot-id"
+              className="min-h-11"
               value={lotId}
               onChange={(e) => setLotId(e.target.value)}
               required
