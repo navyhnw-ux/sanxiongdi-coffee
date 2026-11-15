@@ -16,6 +16,10 @@ export type MetricEdgeData = {
   rateLabel: string;
   kind: "main" | "branch" | "return" | "hold";
   onHoldPath: boolean;
+  brief?: string;
+  /** 当前是否展开简述 */
+  briefOpen?: boolean;
+  onToggleBrief?: (edgeId: string) => void;
   /** 0–1 along path, or 'start'/'end' via number */
   labelPosition?: number;
   labelOffsetY?: number;
@@ -74,6 +78,8 @@ function FlowMetricEdgeInner({
   const hold = Boolean(data?.onHoldPath) || kind === "hold";
   const isReturn = kind === "return";
   const bypass = data?.bypassPoints;
+  const brief = data?.brief?.trim() || "";
+  const briefOpen = Boolean(data?.briefOpen);
 
   let path: string;
   let labelX: number;
@@ -137,8 +143,44 @@ function FlowMetricEdgeInner({
       ? "var(--edge-return)"
       : "var(--edge-main)";
 
+  const labelText = (
+    <>
+      {data?.kg != null && data.kg > 0 ? (
+        <span className="font-num tabular-nums">{data.kg} kg</span>
+      ) : null}
+      {data?.rateLabel ? (
+        <span
+          className={cn(
+            "opacity-90",
+            data?.kg != null && data.kg > 0 ? "ml-1.5" : undefined,
+          )}
+        >
+          {data.kg === 0 && data.rateLabel === "隔离处置"
+            ? "待处置"
+            : data.rateLabel}
+        </span>
+      ) : data?.kg === 0 ? (
+        <span>待处置</span>
+      ) : null}
+    </>
+  );
+
   return (
     <>
+      {/* 隔离红线底衬：用背景色加宽描边遮蔽下方交叉的主流程线 */}
+      {hold ? (
+        <path
+          d={path}
+          fill="none"
+          stroke="var(--background)"
+          strokeWidth={9}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="react-flow__edge-interaction"
+          style={{ pointerEvents: "none" }}
+          aria-hidden
+        />
+      ) : null}
       <BaseEdge
         id={id}
         path={path}
@@ -151,35 +193,52 @@ function FlowMetricEdgeInner({
       />
       <EdgeLabelRenderer>
         <div
-          className={cn(
-            "nodrag nopan absolute z-50 rounded-md border bg-bg-elevated px-2 py-1 text-xs leading-tight shadow-sm",
-            hold
-              ? "border-status-hold/40 text-status-hold"
-              : isReturn
-                ? "border-accent-orange/40 text-accent-orange"
-                : "border-border text-text-secondary",
-          )}
+          className="nodrag nopan absolute z-[60]"
           style={{
             transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            pointerEvents: "none",
+            pointerEvents: "all",
           }}
         >
-          {data?.kg != null && data.kg > 0 ? (
-            <span className="font-num tabular-nums">{data.kg} kg</span>
-          ) : null}
-          {data?.rateLabel ? (
-            <span
+          <button
+            type="button"
+            data-testid={`flow-edge-label-${id}`}
+            aria-expanded={briefOpen}
+            aria-controls={brief ? `flow-edge-brief-${id}` : undefined}
+            title={brief ? "点击查看简述" : undefined}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!brief) return;
+              data?.onToggleBrief?.(id);
+            }}
+            className={cn(
+              "rounded-md border bg-bg-elevated px-2 py-1 text-left text-xs leading-tight shadow-sm transition-colors",
+              brief && "cursor-pointer hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              !brief && "cursor-default",
+              hold
+                ? "border-status-hold/40 text-status-hold"
+                : isReturn
+                  ? "border-accent-orange/40 text-accent-orange"
+                  : "border-border text-text-secondary",
+              briefOpen && "ring-2 ring-ring/40",
+            )}
+          >
+            {labelText}
+          </button>
+          {brief && briefOpen ? (
+            <div
+              id={`flow-edge-brief-${id}`}
+              role="tooltip"
+              data-testid={`flow-edge-brief-${id}`}
               className={cn(
-                "opacity-90",
-                data?.kg != null && data.kg > 0 ? "ml-1.5" : undefined,
+                "absolute left-1/2 top-[calc(100%+6px)] z-[70] w-max max-w-[220px] -translate-x-1/2 rounded-lg border border-border bg-bg-elevated px-2.5 py-2 text-left text-[11px] leading-snug text-foreground shadow-md",
+                "animate-[fade-up_160ms_ease-out]",
               )}
             >
-              {data.kg === 0 && data.rateLabel === "隔离处置"
-                ? "待处置"
-                : data.rateLabel}
-            </span>
-          ) : data?.kg === 0 ? (
-            <span>待处置</span>
+              <p className="text-[10px] font-medium tracking-wide text-text-tertiary">
+                简述
+              </p>
+              <p className="mt-0.5">{brief}</p>
+            </div>
           ) : null}
         </div>
       </EdgeLabelRenderer>

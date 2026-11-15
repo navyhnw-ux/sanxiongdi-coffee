@@ -139,7 +139,7 @@ function buildGraph(selectedId: string | null) {
     ];
   }
 
-  const rawEdges: MetricRfEdge[] = FLOW_EDGES.filter(
+  const mapped: MetricRfEdge[] = FLOW_EDGES.filter(
     (e) => e.id !== "e-release-quarantine" || showHold,
   ).map((e) => {
     const onHoldPath =
@@ -158,6 +158,7 @@ function buildGraph(selectedId: string | null) {
       bypassPoints = releaseHoldBypass;
     if (e.id === "e-intake-qc" && intakeQcBypass && showHold)
       bypassPoints = intakeQcBypass;
+    const isHoldEdge = e.kind === "hold" || onHoldPath;
 
     return {
       id: e.id,
@@ -166,12 +167,15 @@ function buildGraph(selectedId: string | null) {
       type: "metric",
       sourceHandle: handles.sourceHandle,
       targetHandle: handles.targetHandle,
-      zIndex: onHoldPath || e.kind === "hold" ? 5 : 1,
+      // 隔离红线置顶，配合底衬描边遮蔽交叉的主流程线
+      zIndex: isHoldEdge ? 12 : e.kind === "return" ? 4 : 1,
+      className: isHoldEdge ? "flow-edge-hold" : undefined,
       data: {
         kg: e.kg,
         rateLabel: e.rateLabel,
         kind: e.kind,
         onHoldPath,
+        brief: e.brief,
         labelPosition: handles.labelPosition,
         labelOffsetY: handles.labelOffsetY,
         bypassPoints,
@@ -181,13 +185,24 @@ function buildGraph(selectedId: string | null) {
         width: 16,
         height: 16,
         color:
-          onHoldPath || e.kind === "hold"
+          isHoldEdge
             ? "var(--edge-hold)"
             : e.kind === "return"
               ? "var(--edge-return)"
               : "var(--edge-main)",
       },
     };
+  });
+
+  // SVG 绘制顺序：主链 → 回流 → 隔离（红线最后画，遮蔽交叉段）
+  const rawEdges = [...mapped].sort((a, b) => {
+    const rank = (e: MetricRfEdge) =>
+      e.data?.kind === "hold" || e.data?.onHoldPath
+        ? 2
+        : e.data?.kind === "return"
+          ? 1
+          : 0;
+    return rank(a) - rank(b);
   });
 
   return { nodes: laidOut, edges: rawEdges };
@@ -200,13 +215,29 @@ function FlowCanvas({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
-  const { nodes, edges } = useMemo(
-    () => buildGraph(selectedId),
-    [selectedId],
+  const [briefEdgeId, setBriefEdgeId] = useState<string | null>(null);
+  const graph = useMemo(() => buildGraph(selectedId), [selectedId]);
+
+  const onToggleBrief = useCallback((edgeId: string) => {
+    setBriefEdgeId((prev) => (prev === edgeId ? null : edgeId));
+  }, []);
+
+  const edges = useMemo(
+    () =>
+      graph.edges.map((e) => ({
+        ...e,
+        data: {
+          ...e.data!,
+          briefOpen: briefEdgeId === e.id,
+          onToggleBrief,
+        },
+      })),
+    [graph.edges, briefEdgeId, onToggleBrief],
   );
 
   const onNodeClick = useCallback(
     (_e: React.MouseEvent, node: Node) => {
+      setBriefEdgeId(null);
       onSelect(node.id);
     },
     [onSelect],
@@ -218,12 +249,15 @@ function FlowCanvas({
       data-testid="flow-canvas"
     >
       <ReactFlow
-        nodes={nodes}
+        nodes={graph.nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodeClick={onNodeClick}
-        onPaneClick={() => onSelect(null)}
+        onPaneClick={() => {
+          setBriefEdgeId(null);
+          onSelect(null);
+        }}
         minZoom={0.65}
         maxZoom={1.2}
         proOptions={{ hideAttribution: true }}
@@ -269,7 +303,7 @@ export function ProductionFlowOverview({
               生产流程
             </h1>
             <p className="mt-2 max-w-xl text-sm text-text-secondary">
-              主链从左到右阅读；隔离为下方异常分支。连线标注重量与合格率。
+              主链从左到右阅读；隔离红线遮蔽交叉的主流程。点击连线标注可查看简述。
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <DemoBadge />

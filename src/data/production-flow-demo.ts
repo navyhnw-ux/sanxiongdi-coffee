@@ -43,6 +43,8 @@ export type FlowEdgeDemo = {
   kg: number;
   rateLabel: string;
   kind: "main" | "branch" | "return" | "hold";
+  /** 点击连线标注时展示的简述 */
+  brief: string;
 };
 
 export type FlowTimelinePoint = {
@@ -255,6 +257,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 186,
     rateLabel: "检 100%",
     kind: "main",
+    brief: "本周入库生豆全部送检；演示数据中含水分偏高批次。",
   },
   {
     id: "e-qc-plan",
@@ -263,6 +266,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 162,
     rateLabel: "合格 87%",
     kind: "main",
+    brief: "质检/复测合格的生豆进入排产，可按炉次领料。",
   },
   {
     id: "e-qc-quarantine",
@@ -271,6 +275,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 24,
     rateLabel: "复测不过",
     kind: "hold",
+    brief: "复测水分超标，该批转入隔离仓，不进入排产主链。",
   },
   {
     id: "e-plan-roast",
@@ -279,6 +284,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 120,
     rateLabel: "领料",
     kind: "main",
+    brief: "按今日计划炉次从合格生豆中领料，开始烘焙批次。",
   },
   {
     id: "e-roast-cupping",
@@ -287,6 +293,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 108,
     rateLabel: "出豆 96%",
     kind: "main",
+    brief: "下豆后按出豆率核算熟豆，送杯测评分。",
   },
   {
     id: "e-cupping-release",
@@ -295,6 +302,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 96,
     rateLabel: "通过 89%",
     kind: "main",
+    brief: "杯测通过的批次进入放行确认；未通过可退回重焙或隔离。",
   },
   {
     id: "e-cupping-roast",
@@ -303,6 +311,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 12,
     rateLabel: "退回重焙",
     kind: "return",
+    brief: "杯测未达目标的熟豆退回重焙，不计入放行重量。",
   },
   {
     id: "e-release-roasted",
@@ -311,6 +320,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 96,
     rateLabel: "放行",
     kind: "main",
+    brief: "质量放行后写入熟豆库存，可供出库与发货。",
   },
   {
     id: "e-release-quarantine",
@@ -319,6 +329,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 0,
     rateLabel: "隔离处置",
     kind: "hold",
+    brief: "放行环节判定异常时转入隔离处置；当前演示无待处置重量。",
   },
   {
     id: "e-roasted-ship",
@@ -327,6 +338,7 @@ export const FLOW_EDGES: FlowEdgeDemo[] = [
     kg: 0,
     rateLabel: "待发",
     kind: "main",
+    brief: "可发熟豆进入出库；有待发订单时在此衔接发货。",
   },
 ];
 

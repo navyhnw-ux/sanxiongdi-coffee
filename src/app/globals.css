@@ -304,6 +304,13 @@
   border-bottom-color: var(--border);
   fill: var(--text-secondary);
 }
+/* 隔离红线置于主流程线之上，配合底衬描边遮蔽交叉段 */
+.flow-overview .react-flow__edge.flow-edge-hold {
+  z-index: 12 !important;
+}
+.flow-overview .react-flow__edge:not(.flow-edge-hold) {
+  z-index: 1;
+}
 
 @keyframes fade-up {
   from {
