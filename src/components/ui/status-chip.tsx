@@ -4,7 +4,7 @@ export type StatusTone = "hold" | "warn" | "pass" | "neutral";
 
 const toneClass: Record<StatusTone, string> = {
   hold: "bg-status-hold-bg text-status-hold",
-  warn: "bg-status-warn-bg text-status-warn",
+  warn: "border border-status-warn/30 bg-status-warn-bg text-status-warn",
   pass: "bg-status-pass-bg text-status-pass",
   neutral: "bg-bg-subtle text-text-secondary",
 };

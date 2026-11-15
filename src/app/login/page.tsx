@@ -51,7 +51,6 @@ function LoginForm() {
 
   useEffect(() => {
     if (process.env.NODE_ENV === "development" && !configured) {
-      // eslint-disable-next-line no-console -- 开发提示，勿泄漏到用户 UI
       console.info(
         "[login] 未连接云端：设置 NEXT_PUBLIC_SUPABASE_URL 与可发布密钥后即可启用邮箱登录。详见 README / docs/supabase-sync.md",
       );

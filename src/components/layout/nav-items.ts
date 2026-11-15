@@ -44,7 +44,8 @@ export const navGroups: NavGroup[] = [
     items: [
       { href: "/", label: "工作台", icon: LayoutDashboard },
       { href: "/production/roasts", label: "烘焙批次", icon: Flame },
-      { href: "/production/roasts/new", label: "现场模式", icon: Radio },
+      { href: "/production/live", label: "现场模式", icon: Radio },
+      { href: "/production/roasts/new", label: "新建烘焙", icon: Flame },
     ],
   },
   {
@@ -54,7 +55,7 @@ export const navGroups: NavGroup[] = [
     href: "/production/roasts",
     items: [
       { href: "/production/roasts", label: "曲线库", icon: LineChart },
-      { href: "/production/compare", label: "对比", icon: GitCompare },
+      { href: "/production/compare", label: "曲线对比", icon: GitCompare },
     ],
   },
   {

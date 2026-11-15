@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatWeightGrams } from "@/lib/format";
 import { calculateAvailableQty } from "@/domain/inventory";
@@ -151,18 +152,13 @@ export function NewRoastWizard({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 md:px-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-2xl tracking-tight text-brand-ink md:text-3xl">
-          新建烘焙
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          分步：选生豆 → 生产设置 → 确认领料 → 开始。确认前不扣库存。
-        </p>
-        <p className="text-xs text-muted-foreground">
-          步骤 {step} / 4
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5 md:px-6">
+      <Toolbar
+        title="新建烘焙"
+        description="分步：选生豆 → 生产设置 → 确认领料 → 开始。确认前不扣库存。"
+      >
+        <StatusBadge label={`步骤 ${step} / 4`} tone="neutral" />
+      </Toolbar>
 
       {error ? (
         <FormAlert tone="danger" title="无法继续">
