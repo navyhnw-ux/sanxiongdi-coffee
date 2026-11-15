@@ -1,4 +1,4 @@
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonError, jsonResult } from "@/lib/api";
 import { reserveFinishedGoods } from "@/services/commerce-service";
 
@@ -8,28 +8,31 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { id } = await ctx.params;
-  const body = (await req.json()) as {
-    orderItemId?: string;
-    finishedLotId?: string;
-    quantityBags?: number;
-    idempotencyKey?: string;
-  };
-  if (
-    !body.orderItemId ||
-    !body.finishedLotId ||
-    body.quantityBags == null ||
-    !body.idempotencyKey
-  ) {
-    return jsonError("INVALID_INPUT", "预留参数不完整");
-  }
-  return jsonResult(
-    reserveFinishedGoods(getDb(), {
-      orderId: id,
-      orderItemId: body.orderItemId,
-      finishedLotId: body.finishedLotId,
-      quantityBags: body.quantityBags,
-      idempotencyKey: body.idempotencyKey,
-    }),
-  );
+  return studioApi(async (db, ownerId) => {
+    const { id } = await ctx.params;
+    const body = (await req.json()) as {
+      orderItemId?: string;
+      finishedLotId?: string;
+      quantityBags?: number;
+      idempotencyKey?: string;
+    };
+    if (
+      !body.orderItemId ||
+      !body.finishedLotId ||
+      body.quantityBags == null ||
+      !body.idempotencyKey
+    ) {
+      return jsonError("INVALID_INPUT", "预留参数不完整");
+    }
+    return jsonResult(
+      reserveFinishedGoods(db, {
+        orderId: id,
+        orderItemId: body.orderItemId,
+        finishedLotId: body.finishedLotId,
+        quantityBags: body.quantityBags,
+        idempotencyKey: body.idempotencyKey,
+      }, ownerId),
+    );
+
+  });
 }

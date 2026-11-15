@@ -5,7 +5,7 @@ ALTER TABLE finished_lots
 
 CREATE TABLE IF NOT EXISTS customers (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   name TEXT NOT NULL,
   contact_note TEXT,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS customers (
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   customer_id TEXT NOT NULL REFERENCES customers(id),
   status TEXT NOT NULL DEFAULT 'draft',
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS order_items (
 
 CREATE TABLE IF NOT EXISTS finished_lot_reservations (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   order_id TEXT NOT NULL REFERENCES orders(id),
   order_item_id TEXT NOT NULL REFERENCES order_items(id) ON DELETE CASCADE,
   finished_lot_id TEXT NOT NULL REFERENCES finished_lots(id),
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS finished_lot_reservations (
 
 CREATE TABLE IF NOT EXISTS shipments (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   order_id TEXT NOT NULL REFERENCES orders(id),
   status TEXT NOT NULL DEFAULT 'draft',
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS shipment_lines (
 
 CREATE TABLE IF NOT EXISTS sales_returns (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   order_id TEXT REFERENCES orders(id),
   shipment_id TEXT REFERENCES shipments(id),
@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS sales_return_lines (
 
 CREATE TABLE IF NOT EXISTS stocktakes (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft',
   notes TEXT,
@@ -146,7 +146,7 @@ CREATE TABLE IF NOT EXISTS stocktake_lines (
 
 CREATE TABLE IF NOT EXISTS finished_lot_movements (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   finished_lot_id TEXT NOT NULL REFERENCES finished_lots(id),
   movement_type TEXT NOT NULL,
   direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getDb } from "@/db/client";
+import { withStudioDb } from "@/db/runtime";
 import { getExperimentDetail } from "@/services/experiment-service";
 import { ExperimentDetailView } from "@/components/cupping/experiment-detail";
 
@@ -8,8 +8,11 @@ export const runtime = "nodejs";
 type Props = { params: Promise<{ id: string }> };
 
 export default async function ExperimentDetailPage({ params }: Props) {
-  const { id } = await params;
-  const detail = getExperimentDetail(getDb(), id);
-  if (!detail) notFound();
-  return <ExperimentDetailView initial={detail} />;
+  return withStudioDb(async (db, ownerId) => {
+    const { id } = await params;
+    const detail = getExperimentDetail(db, id, ownerId);
+    if (!detail) notFound();
+    return <ExperimentDetailView initial={detail} />;
+
+  });
 }

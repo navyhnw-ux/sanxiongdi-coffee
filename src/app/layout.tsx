@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Source_Sans_3, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { HideNextDevBadge } from "@/components/dev/hide-next-dev-badge";
 import "./globals.css";
@@ -40,18 +41,22 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const bareShell =
+    pathname === "/login" || pathname.startsWith("/auth");
+
   return (
     <html lang="zh-CN">
       <body
         className={`${display.variable} ${sans.variable} ${mono.variable} antialiased`}
       >
         <HideNextDevBadge />
-        <AppShell>{children}</AppShell>
+        {bareShell ? children : <AppShell>{children}</AppShell>}
       </body>
     </html>
   );

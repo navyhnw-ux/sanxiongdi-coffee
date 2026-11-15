@@ -14,7 +14,7 @@ function schemaSql(): string {
   );
 }
 
-function ensureDefaultLocation(db: DatabaseSync, ownerId: string) {
+export function ensureDefaultLocation(db: DatabaseSync, ownerId: string) {
   const existing = db
     .prepare(
       `SELECT id FROM locations WHERE owner_id = ? AND is_default = 1 LIMIT 1`,
@@ -42,8 +42,17 @@ function ensureFinishedLotReservedColumn(db: DatabaseSync) {
 
 export type DbHandle = DatabaseSync;
 
-/** 本地默认使用 SQLite；接入 Supabase 后由此工厂切换到 Postgres 客户端。 */
-export function openDatabase(sqlitePath?: string): DatabaseSync {
+export type OpenDatabaseOptions = {
+  ownerId?: string;
+  /** 默认 true；云端 pull 前应关闭，避免与远端主仓 id 冲突 */
+  seedDefaultLocation?: boolean;
+};
+
+/** 本地默认使用 SQLite；云端模式用内存库承接 pull/push 快照。 */
+export function openDatabase(
+  sqlitePath?: string,
+  options: OpenDatabaseOptions = {},
+): DatabaseSync {
   const filePath =
     sqlitePath ??
     process.env.SQLITE_PATH ??
@@ -58,7 +67,9 @@ export function openDatabase(sqlitePath?: string): DatabaseSync {
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(schemaSql());
   ensureFinishedLotReservedColumn(db);
-  ensureDefaultLocation(db, LOCAL_OWNER_ID);
+  if (options.seedDefaultLocation !== false) {
+    ensureDefaultLocation(db, options.ownerId ?? LOCAL_OWNER_ID);
+  }
   return db;
 }
 
@@ -69,9 +80,20 @@ export function getDb(): DatabaseSync {
   return globalThis.__sanxiongdiDb;
 }
 
-/** 测试用：每次新开内存库，避免串库。 */
-export function openMemoryDatabase(): DatabaseSync {
-  return openDatabase(":memory:");
+/** 测试用内存库（默认写入主仓）。云端 pull 请用 `openCloudScratchDatabase`。 */
+export function openMemoryDatabase(ownerId = LOCAL_OWNER_ID): DatabaseSync {
+  return openDatabase(":memory:", {
+    ownerId,
+    seedDefaultLocation: true,
+  });
+}
+
+/** 云端快照暂存：不预置主仓，避免与远端 MAIN 行冲突；pull 后再 ensure。 */
+export function openCloudScratchDatabase(ownerId: string): DatabaseSync {
+  return openDatabase(":memory:", {
+    ownerId,
+    seedDefaultLocation: false,
+  });
 }
 
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {

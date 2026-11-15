@@ -1,9 +1,12 @@
 export const runtime = "nodejs";
 
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import { listLocations } from "@/services/catalog-service";
 
 export async function GET() {
-  return jsonOk(listLocations(getDb()));
+  return studioApi(async (db, ownerId) => {
+    return jsonOk(listLocations(db, ownerId));
+
+  });
 }

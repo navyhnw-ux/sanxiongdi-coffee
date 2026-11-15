@@ -1,4 +1,4 @@
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonResult } from "@/lib/api";
 import { cancelOrder } from "@/services/commerce-service";
 
@@ -8,6 +8,9 @@ export async function POST(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { id } = await ctx.params;
-  return jsonResult(cancelOrder(getDb(), id));
+  return studioApi(async (db, ownerId) => {
+    const { id } = await ctx.params;
+    return jsonResult(cancelOrder(db, id, ownerId));
+
+  });
 }

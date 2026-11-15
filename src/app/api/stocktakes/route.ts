@@ -1,4 +1,4 @@
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import {
   createFinishedGoodsStocktakeDraft,
@@ -8,28 +8,34 @@ import {
 export const runtime = "nodejs";
 
 export async function GET() {
-  return jsonOk(listStocktakes(getDb()));
+  return studioApi(async (db, ownerId) => {
+    return jsonOk(listStocktakes(db, ownerId));
+
+  });
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as {
-    lines?: Array<{
-      finishedLotId: string;
-      countedQty: number;
-      reason?: string | null;
-    }>;
-    notes?: string | null;
-    isDemo?: boolean;
-  };
-  if (!body.lines?.length) {
-    return jsonError("INVALID_INPUT", "盘点行必填");
-  }
-  return jsonResult(
-    createFinishedGoodsStocktakeDraft(getDb(), {
-      lines: body.lines,
-      notes: body.notes,
-      isDemo: body.isDemo,
-    }),
-    201,
-  );
+  return studioApi(async (db, ownerId) => {
+    const body = (await req.json()) as {
+      lines?: Array<{
+        finishedLotId: string;
+        countedQty: number;
+        reason?: string | null;
+      }>;
+      notes?: string | null;
+      isDemo?: boolean;
+    };
+    if (!body.lines?.length) {
+      return jsonError("INVALID_INPUT", "盘点行必填");
+    }
+    return jsonResult(
+      createFinishedGoodsStocktakeDraft(db, {
+        lines: body.lines,
+        notes: body.notes,
+        isDemo: body.isDemo,
+      }, ownerId),
+      201,
+    );
+
+  });
 }

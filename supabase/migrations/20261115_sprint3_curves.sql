@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS roast_files (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
   original_filename TEXT NOT NULL,
   content_type TEXT,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS roast_files (
 
 CREATE TABLE IF NOT EXISTS curve_analysis_runs (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
   roast_file_id TEXT NOT NULL REFERENCES roast_files(id) ON DELETE CASCADE,
   parser_name TEXT NOT NULL,

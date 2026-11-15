@@ -3,12 +3,12 @@
 
 CREATE TABLE IF NOT EXISTS suggestion_runs (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
   rule_version TEXT NOT NULL,
   report_json TEXT NOT NULL,
-  is_demo INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at timestamptz not null default now()
 );
 
 CREATE INDEX IF NOT EXISTS suggestion_runs_batch_idx

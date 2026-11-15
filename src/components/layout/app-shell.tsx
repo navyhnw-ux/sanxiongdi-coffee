@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { primaryNav } from "./nav-items";
 import { demoStudio } from "@/data/demo";
 import { formatDateZh } from "@/lib/format";
+import { AuthStatus } from "./auth-status";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -68,6 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <AuthStatus />
               <button
                 type="button"
                 className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:bg-muted"

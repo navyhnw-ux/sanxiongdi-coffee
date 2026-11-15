@@ -1,9 +1,12 @@
 export const runtime = "nodejs";
 
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import { listMachines } from "@/services/roast-service";
 
 export async function GET() {
-  return jsonOk(listMachines(getDb()));
+  return studioApi(async (db, ownerId) => {
+    return jsonOk(listMachines(db, ownerId));
+
+  });
 }

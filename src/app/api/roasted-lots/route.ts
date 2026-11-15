@@ -1,9 +1,12 @@
 export const runtime = "nodejs";
 
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import { listRoastedLotsForCupping } from "@/services/cupping-service";
 
 export async function GET() {
-  return jsonOk(listRoastedLotsForCupping(getDb()));
+  return studioApi(async (db, ownerId) => {
+    return jsonOk(listRoastedLotsForCupping(db, ownerId));
+
+  });
 }

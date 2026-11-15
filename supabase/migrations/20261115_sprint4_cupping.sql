@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS cupping_templates (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   name TEXT NOT NULL,
   description TEXT,
   is_demo BOOLEAN NOT NULL DEFAULT FALSE,
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS cupping_template_versions (
 
 CREATE TABLE IF NOT EXISTS cupping_sessions (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   roasted_lot_id TEXT NOT NULL REFERENCES roasted_lots(id),
   roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id),
   template_version_id TEXT NOT NULL REFERENCES cupping_template_versions(id),
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS cupping_observations (
 
 CREATE TABLE IF NOT EXISTS roast_experiments (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   title TEXT NOT NULL,
   hypothesis TEXT,

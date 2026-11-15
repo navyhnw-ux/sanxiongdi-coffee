@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS roaster_machines (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   name TEXT NOT NULL,
   capacity_grams INTEGER,
   notes TEXT,
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS roaster_machines (
 
 CREATE TABLE IF NOT EXISTS roast_batches (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   batch_code TEXT NOT NULL,
   status TEXT NOT NULL,
   machine_id TEXT REFERENCES roaster_machines(id),
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS roast_batch_events (
 
 CREATE TABLE IF NOT EXISTS roasted_lots (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id),
   lot_code TEXT NOT NULL,
   quality_status TEXT NOT NULL DEFAULT 'pending',

@@ -1,9 +1,12 @@
 export const runtime = "nodejs";
 
-import { getDb } from "@/db/client";
+import { studioApi } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import { listActiveTemplateVersions } from "@/services/cupping-service";
 
 export async function GET() {
-  return jsonOk(listActiveTemplateVersions(getDb()));
+  return studioApi(async (db, ownerId) => {
+    return jsonOk(listActiveTemplateVersions(db, ownerId));
+
+  });
 }

@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   name TEXT NOT NULL,
   flavor_direction TEXT,
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE TABLE IF NOT EXISTS skus (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   product_id TEXT NOT NULL REFERENCES products(id),
   code TEXT NOT NULL,
   name TEXT NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS skus (
 
 CREATE TABLE IF NOT EXISTS recipes (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   product_id TEXT NOT NULL REFERENCES products(id),
   code TEXT NOT NULL,
   name TEXT NOT NULL,
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS recipe_ingredients (
 
 CREATE TABLE IF NOT EXISTS packaging_boms (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   recipe_version_id TEXT NOT NULL REFERENCES recipe_versions(id),
   sku_id TEXT NOT NULL REFERENCES skus(id),
   net_weight_grams INTEGER NOT NULL CHECK (net_weight_grams > 0),
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS packaging_bom_lines (
 
 CREATE TABLE IF NOT EXISTS packaging_materials (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   code TEXT NOT NULL,
   name TEXT NOT NULL,
   unit TEXT NOT NULL DEFAULT 'pcs',
@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS packaging_materials (
 
 CREATE TABLE IF NOT EXISTS finished_lots (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   sku_id TEXT NOT NULL REFERENCES skus(id),
   lot_code TEXT NOT NULL,
   quality_status TEXT NOT NULL DEFAULT 'pending',
@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS finished_lots (
 
 CREATE TABLE IF NOT EXISTS production_runs (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   run_type TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft',
   recipe_version_id TEXT REFERENCES recipe_versions(id),
@@ -182,7 +182,7 @@ CREATE TABLE IF NOT EXISTS production_outputs (
 
 CREATE TABLE IF NOT EXISTS cost_entries (
   id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  owner_id uuid not null,
   production_run_id TEXT NOT NULL REFERENCES production_runs(id) ON DELETE CASCADE,
   kind TEXT NOT NULL,
   amount_minor INTEGER NOT NULL,

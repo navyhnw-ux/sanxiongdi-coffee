@@ -70,7 +70,11 @@
 - 页面：`/production/machines`；文档：`docs/machine-adapter-hb.md`
 - **禁止**发送控制指令；云端无真机时只用模拟器
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行已有迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### Supabase 云同步
+
+- 无凭据 → 本地 SQLite；有 `NEXT_PUBLIC_SUPABASE_URL` + 可发布密钥 → Auth + RLS + 跨设备同步
+- 迁移由父助手 MCP apply；说明见 `docs/supabase-sync.md`
+- **切勿**把 service_role / 数据库密码写入仓库
 
 ## 本地运行
 
@@ -79,7 +83,7 @@ npm install
 npm run dev
 ```
 
-端口：`3847`。数据文件：`.data/sprint1.sqlite`（已 gitignore）。
+端口：`3847`。数据文件：`.data/sprint1.sqlite`（已 gitignore）。云端模式见 `.env.example`。
 
 ## 检查
 
