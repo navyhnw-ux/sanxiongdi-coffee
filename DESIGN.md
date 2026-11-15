@@ -1,6 +1,8 @@
-# 三兄弟咖啡 · Design system (r3 → r4)
+# 三兄弟咖啡 · Design system (r3 → r5)
 
 Operate-mode studio ledger. Cropster-inspired **structure** (multi-level nav, dense tables, chart workspace) with an original palette — never mint green, Cropster logo, or their curve colors.
+
+r5：全站 Toolbar / 分割线列表 / StatusChip / DemoBadge；曲线对比 BT 默认 + ET/RoR 开关；现场「开始烘焙」仅改台账状态。
 
 ## Tokens (CSS variables in `src/app/globals.css`)
 

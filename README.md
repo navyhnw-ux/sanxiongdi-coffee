@@ -117,6 +117,26 @@ npm run typecheck
 npm run build
 ```
 
+## Vercel 部署（构建设置）
+
+| 项 | 值 |
+|----|-----|
+| 框架 | Next.js |
+| Build Command | `npm run build` |
+| Output Directory | （默认，Next.js） |
+| Install Command | `npm install` |
+| Node.js Version | `22.x` |
+| Dev / Preview 端口（本地） | `3847` |
+
+### 需要的环境变量名（只填名称，勿提交值）
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`（可选兼容名）
+- `SQLITE_PATH`（可选；Vercel 无持久磁盘时通常不设，走云端或内存）
+
+不要设置：`SUPABASE_SERVICE_ROLE_KEY`、`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`、数据库密码。
+
 ## UI 规则
 
-见 `.cursorrules` 与 `.cursor/rules/ui-ux-engineering.mdc`。
+见 `.cursorrules`、`DESIGN.md` 与 `.cursor/rules/ui-ux-engineering.mdc`。
