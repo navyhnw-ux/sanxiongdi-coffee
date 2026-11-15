@@ -13,11 +13,11 @@ export function MetricValue({
   return (
     <span
       className={cn(
-        "tabular-nums text-foreground",
+        "font-num tabular-nums text-foreground",
         size === "sm" && "text-sm font-medium",
         size === "md" && "text-base font-medium",
-        size === "lg" && "font-display text-3xl font-bold tracking-tight",
-        size === "xl" && "font-display text-4xl font-bold tracking-tight",
+        size === "lg" && "text-[28px] font-medium tracking-tight",
+        size === "xl" && "text-[32px] font-medium tracking-tight",
         className,
       )}
     >

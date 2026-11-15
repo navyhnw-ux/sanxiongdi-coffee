@@ -1,29 +1,33 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Source_Sans_3, Geist_Mono } from "next/font/google";
+import type { CSSProperties } from "react";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Sans_SC } from "next/font/google";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { HideNextDevBadge } from "@/components/dev/hide-next-dev-badge";
 import "./globals.css";
 
-const display = Fraunces({
-  variable: "--font-display",
+const plexSans = IBM_Plex_Sans({
+  variable: "--font-num-face",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
-const sans = Source_Sans_3({
-  variable: "--font-sans",
+const notoSc = Noto_Sans_SC({
+  variable: "--font-sc-face",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const mono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-mono-face",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
-  title: "三兄弟咖啡 · 烘焙一体化管理",
+  title: "三兄弟咖啡 · 烘焙台账",
   description:
-    "从生豆采购到熟豆出库的烘焙工作室管理平台：库存守恒、曲线可复现、建议可追溯。",
+    "工作室烘焙台账与曲线台：库存守恒、曲线可复现、建议可追溯。",
   applicationName: "三兄弟咖啡",
   appleWebApp: {
     capable: true,
@@ -32,9 +36,8 @@ export const metadata: Metadata = {
   },
 };
 
-// themeColor 宿主 API 需字面色；与 --primary（深咖啡绿）对齐，勿另造色板。
 export const viewport: Viewport = {
-  themeColor: "#2f4a3d",
+  themeColor: "#314235",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -53,7 +56,17 @@ export default async function RootLayout({
   return (
     <html lang="zh-CN">
       <body
-        className={`${display.variable} ${sans.variable} ${mono.variable} antialiased`}
+        className={`${plexSans.variable} ${notoSc.variable} ${plexMono.variable} antialiased`}
+        style={
+          {
+            ["--font-sans"]:
+              '"IBM Plex Sans SC", var(--font-sc-face), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+            ["--font-num"]:
+              'var(--font-num-face), "IBM Plex Sans", var(--font-sc-face), system-ui, sans-serif',
+            ["--font-mono"]:
+              'var(--font-mono-face), "IBM Plex Mono", ui-monospace, monospace',
+          } as CSSProperties
+        }
       >
         <HideNextDevBadge />
         {bareShell ? children : <AppShell>{children}</AppShell>}

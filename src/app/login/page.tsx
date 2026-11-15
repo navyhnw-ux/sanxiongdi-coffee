@@ -10,11 +10,6 @@ import { cn } from "@/lib/utils";
 
 type Mode = "password" | "magic";
 
-/** 相对 #F7F3EC 背景的 AA 正文色（≥4.5:1） */
-const ink = "text-[#1A1612]";
-const body = "text-[#3D342C]";
-const brand = "text-[#5C3A1E]";
-
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -87,43 +82,26 @@ function LoginForm() {
   }
 
   return (
-    <main
-      className={cn(
-        "grid min-h-dvh place-items-center px-6 py-10",
-        "bg-[radial-gradient(ellipse_80%_50%_at_20%_0%,rgba(196,122,68,0.14),transparent),radial-gradient(ellipse_60%_40%_at_90%_100%,rgba(45,74,62,0.1),transparent),#F7F3EC]",
-      )}
-    >
-      <div className="flex w-full max-w-[420px] flex-col gap-3.5">
-        <p
-          className={cn(
-            "m-0 text-xs font-bold tracking-[0.14em] uppercase",
-            brand,
-          )}
-        >
-          COFFEE LAB OS
+    <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 md:px-6">
+      <div className="w-full max-w-[400px] border border-border bg-bg-elevated p-6 md:p-7">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-text-secondary">
+          三兄弟咖啡
         </p>
-        <h1
-          className={cn(
-            "m-0 font-display text-[clamp(1.75rem,4vw,2.25rem)] leading-tight",
-            ink,
-          )}
-        >
+        <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-foreground">
           工作室登录
         </h1>
-        <p className={cn("m-0 text-[0.95rem] leading-relaxed", body)}>
+        <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {configured
-            ? "使用工作室账号登录后，电脑与手机共享同一套库存、曲线与生产数据。"
-            : "当前未配置云端凭据，业务数据走本地 SQLite；配置后即可跨设备同步。"}
+            ? "登录后电脑与手机共享同一套库存、曲线与生产台账。"
+            : "当前未配置云端凭据，业务数据走本地 SQLite。"}
         </p>
 
         {!configured ? (
-          <div className="mt-2 flex flex-col gap-3.5" role="status">
-            <p className={cn("m-0 text-base font-semibold", ink)}>
-              本地预览模式
-            </p>
-            <p className={cn("m-0 text-[0.95rem] leading-relaxed", body)}>
+          <div className="mt-5 flex flex-col gap-3" role="status">
+            <p className="text-sm font-semibold text-foreground">本地预览模式</p>
+            <p className="text-sm leading-relaxed text-text-secondary">
               设置{" "}
-              <code className="rounded bg-black/10 px-1.5 py-0.5 text-[0.85em] text-[#1A1612]">
+              <code className="font-mono-id rounded-sm bg-bg-subtle px-1.5 py-0.5 text-xs text-foreground">
                 NEXT_PUBLIC_SUPABASE_URL
               </code>{" "}
               与可发布密钥后刷新即可启用邮箱登录。
@@ -132,16 +110,16 @@ function LoginForm() {
               href="/"
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "min-h-11 w-full text-base font-semibold",
+                "min-h-11 w-full rounded-md bg-primary text-base font-semibold text-text-on-primary hover:bg-primary-hover",
               )}
             >
               进入工作台
             </Link>
           </div>
         ) : (
-          <form className="mt-2 flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
+          <form className="mt-5 flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
             <div
-              className="grid grid-cols-2 gap-1 rounded-[10px] bg-black/[0.08] p-1"
+              className="grid grid-cols-2 gap-1 rounded-md bg-bg-subtle p-1"
               role="tablist"
               aria-label="登录方式"
             >
@@ -150,10 +128,9 @@ function LoginForm() {
                 role="tab"
                 aria-selected={mode === "password"}
                 className={cn(
-                  "min-h-11 cursor-pointer rounded-lg border-0 bg-transparent font-inherit",
-                  body,
+                  "min-h-11 rounded-sm border-0 bg-transparent text-sm text-text-secondary",
                   mode === "password" &&
-                    "bg-white font-semibold text-[#1A1612] shadow-sm",
+                    "bg-bg-elevated font-semibold text-foreground shadow-sm",
                 )}
                 onClick={() => setMode("password")}
               >
@@ -164,10 +141,9 @@ function LoginForm() {
                 role="tab"
                 aria-selected={mode === "magic"}
                 className={cn(
-                  "min-h-11 cursor-pointer rounded-lg border-0 bg-transparent font-inherit",
-                  body,
+                  "min-h-11 rounded-sm border-0 bg-transparent text-sm text-text-secondary",
                   mode === "magic" &&
-                    "bg-white font-semibold text-[#1A1612] shadow-sm",
+                    "bg-bg-elevated font-semibold text-foreground shadow-sm",
                 )}
                 onClick={() => setMode("magic")}
               >
@@ -175,7 +151,7 @@ function LoginForm() {
               </button>
             </div>
 
-            <label className={cn("flex flex-col gap-1.5 text-sm font-semibold", ink)}>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
               邮箱
               <input
                 type="email"
@@ -185,12 +161,12 @@ function LoginForm() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@studio.example"
                 required
-                className="min-h-11 rounded-[10px] border border-black/25 bg-white px-3 font-inherit text-[#1A1612] placeholder:text-[#5C5348] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#5C3A1E]"
+                className="min-h-11 rounded-md border border-border-strong bg-bg-elevated px-3 text-sm text-foreground placeholder:text-text-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
               />
             </label>
 
             {mode === "password" ? (
-              <label className={cn("flex flex-col gap-1.5 text-sm font-semibold", ink)}>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
                 密码
                 <input
                   type="password"
@@ -199,14 +175,14 @@ function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="min-h-11 rounded-[10px] border border-black/25 bg-white px-3 font-inherit text-[#1A1612] placeholder:text-[#5C5348] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#5C3A1E]"
+                  className="min-h-11 rounded-md border border-border-strong bg-bg-elevated px-3 text-sm text-foreground placeholder:text-text-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                 />
               </label>
             ) : null}
 
             {error ? (
               <p
-                className="m-0 rounded-lg bg-red-900/10 px-3 py-2.5 text-[0.9rem] text-[#7A1A1A]"
+                className="rounded-md bg-status-hold-bg px-3 py-2.5 text-sm text-status-hold"
                 role="alert"
               >
                 {error}
@@ -214,7 +190,7 @@ function LoginForm() {
             ) : null}
             {message ? (
               <p
-                className="m-0 rounded-lg bg-[#2D4A3E]/15 px-3 py-2.5 text-[0.9rem] text-[#1A3229]"
+                className="rounded-md bg-status-pass-bg px-3 py-2.5 text-sm text-status-pass"
                 role="status"
               >
                 {message}
@@ -226,7 +202,7 @@ function LoginForm() {
               disabled={loading}
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "min-h-11 w-full text-base font-semibold",
+                "min-h-11 w-full rounded-md bg-primary text-base font-semibold text-text-on-primary hover:bg-primary-hover disabled:opacity-60",
               )}
             >
               {loading
@@ -238,8 +214,8 @@ function LoginForm() {
           </form>
         )}
 
-        <p className={cn("mt-3 mb-0 text-sm leading-relaxed", body)}>
-          机边 USB/串口直连仅在插着烘豆机的电脑上进行；云端只同步已保存的曲线与业务记录。
+        <p className="mt-5 text-xs leading-relaxed text-text-tertiary">
+          机边 USB/串口直连仅在插着烘豆机的电脑上进行；云端只同步已保存的曲线与业务记录。不下发控制指令。
         </p>
       </div>
     </main>
@@ -267,8 +243,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="grid min-h-dvh place-items-center bg-[#F7F3EC] px-6 py-10 text-[#1A1612]">
-          <p>加载登录页…</p>
+        <main className="grid min-h-dvh place-items-center bg-background px-4 text-foreground">
+          <p className="text-sm text-text-secondary">加载登录页…</p>
         </main>
       }
     >

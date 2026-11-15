@@ -1,6 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceArea,
+  ReferenceLine,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { RoRPoint, RoastEvent, RoastSample } from "@/domain/types";
+import { PhaseBar, type PhaseSegment } from "@/components/ui/phase-bar";
+import { readCssVar } from "@/lib/css-var";
+import { cn } from "@/lib/utils";
 
 function subscribeNoop() {
   return () => {};
@@ -11,17 +25,6 @@ function clientTrue() {
 function serverFalse() {
   return false;
 }
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import type { RoRPoint, RoastEvent, RoastSample } from "@/domain/types";
-import { cn } from "@/lib/utils";
 
 function formatMmSs(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
@@ -53,13 +56,43 @@ export function buildChartPoints(
 }
 
 const EVENT_LABEL: Record<string, string> = {
-  charge: "Charge",
+  charge: "入豆",
   tp: "TP",
-  yellow: "Yellow",
-  fcs: "FCs",
-  fce: "FCe",
-  drop: "Drop",
+  yellow: "转黄",
+  fcs: "一爆",
+  fce: "一爆结束",
+  drop: "出豆",
 };
+
+function buildPhases(events: RoastEvent[]): PhaseSegment[] {
+  const byType = (t: string) => events.find((e) => e.type === t)?.tSeconds;
+  const charge = byType("charge") ?? 0;
+  const yellow = byType("yellow");
+  const fcs = byType("fcs");
+  const drop = byType("drop");
+  if (yellow == null || fcs == null || drop == null || drop <= charge) {
+    return [
+      { id: "dry", label: "脱水", share: 1, tone: "dry" },
+      { id: "mai", label: "美拉德", share: 1, tone: "maillard" },
+      { id: "dev", label: "发展", share: 1, tone: "dev" },
+    ];
+  }
+  return [
+    { id: "dry", label: "脱水", share: Math.max(0.01, yellow - charge), tone: "dry" },
+    {
+      id: "mai",
+      label: "美拉德",
+      share: Math.max(0.01, fcs - yellow),
+      tone: "maillard",
+    },
+    {
+      id: "dev",
+      label: "发展",
+      share: Math.max(0.01, drop - fcs),
+      tone: "dev",
+    },
+  ];
+}
 
 export function CurveChart({
   samples,
@@ -81,21 +114,44 @@ export function CurveChart({
   compact?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  // 客户端挂载后再渲染 Recharts，避免 SSR clipPath/id 与坐标水合不一致（Next「1 Issue」）
   const mounted = useSyncExternalStore(subscribeNoop, clientTrue, serverFalse);
-  // 窄屏安全默认；挂载后按容器实测宽度绘制，避免过宽溢出裁切右侧 RoR 轴
   const [width, setWidth] = useState(320);
+  const colors = useMemo(() => {
+    if (!mounted) {
+      return {
+        bt: "#1f4e40",
+        et: "#9a4e24",
+        ror: "#2f5f7a",
+        grid: "#d4d0c6",
+        muted: "#6b645b",
+        elevated: "#fffcf7",
+        ref: "#8a8478",
+      };
+    }
+    return {
+      bt: readCssVar("--curve-bt", "#1f4e40"),
+      et: readCssVar("--curve-et", "#9a4e24"),
+      ror: readCssVar("--curve-ror", "#2f5f7a"),
+      grid: readCssVar("--border", "#d4d0c6"),
+      muted: readCssVar("--text-tertiary", "#6b645b"),
+      elevated: readCssVar("--bg-elevated", "#fffcf7"),
+      ref: readCssVar("--curve-ref", "#8a8478"),
+    };
+  }, [mounted]);
   const data = buildChartPoints(samples, rorPoints);
   const narrow = width < 480;
-  // 图例在 SVG 外；图内为 X 轴与右侧 RoR 轴留白；窄屏略降图高
-  const height = compact ? 220 : narrow ? 280 : 340;
+  const height = compact ? 220 : narrow ? 300 : 380;
   const chartMargin = {
-    top: 10,
-    right: showRor ? (narrow ? 36 : 24) : 12,
+    top: 12,
+    right: showRor ? (narrow ? 36 : 28) : 12,
     left: narrow ? 2 : 0,
     bottom: 8,
   };
   const rorAxisWidth = narrow ? 48 : 52;
+  const eventList = useMemo(() => events ?? [], [events]);
+  const phases = useMemo(() => buildPhases(eventList), [eventList]);
+  const fcs = eventList.find((e) => e.type === "fcs");
+  const drop = eventList.find((e) => e.type === "drop");
 
   useEffect(() => {
     if (!mounted) return;
@@ -115,16 +171,10 @@ export function CurveChart({
     };
   }, [mounted]);
 
-  const strokeBt = "#2f4a3d";
-  const strokeEt = "#a67c52";
-  const strokeRor = "#4d6b57";
-  const strokeGrid = "#d9d2c5";
-  const strokeMuted = "#6b6358";
-
   return (
     <div
       className={cn(
-        "w-full min-w-0 rounded-lg border border-border bg-card/40 p-2 md:p-3",
+        "w-full min-w-0 border border-border bg-bg-elevated p-2 md:p-3",
         className,
       )}
     >
@@ -141,15 +191,15 @@ export function CurveChart({
             data={data}
             margin={chartMargin}
           >
-            <CartesianGrid stroke={strokeGrid} strokeDasharray="3 3" />
+            <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="tLabel"
-              tick={{ fontSize: 11, fill: strokeMuted }}
+              tick={{ fontSize: 11, fill: colors.muted }}
               minTickGap={narrow ? 36 : 28}
             />
             <YAxis
               yAxisId="temp"
-              tick={{ fontSize: 11, fill: strokeMuted }}
+              tick={{ fontSize: 11, fill: colors.muted }}
               unit="°C"
               width={narrow ? 40 : 44}
               domain={["auto", "auto"]}
@@ -158,7 +208,7 @@ export function CurveChart({
               <YAxis
                 yAxisId="ror"
                 orientation="right"
-                tick={{ fontSize: 11, fill: strokeMuted }}
+                tick={{ fontSize: 11, fill: colors.muted }}
                 unit="/min"
                 width={rorAxisWidth}
                 domain={["auto", "auto"]}
@@ -166,9 +216,9 @@ export function CurveChart({
             ) : null}
             <Tooltip
               contentStyle={{
-                background: "#f7f3ea",
-                border: `1px solid ${strokeGrid}`,
-                borderRadius: 8,
+                background: colors.elevated,
+                border: `1px solid ${colors.grid}`,
+                borderRadius: 6,
                 fontSize: 12,
               }}
               formatter={(value, name) => {
@@ -181,13 +231,23 @@ export function CurveChart({
               }}
               labelFormatter={(label) => `t = ${label}`}
             />
+            {fcs && drop ? (
+              <ReferenceArea
+                yAxisId="temp"
+                x1={formatMmSs(fcs.tSeconds)}
+                x2={formatMmSs(drop.tSeconds)}
+                fill={colors.ref}
+                fillOpacity={0.08}
+                strokeOpacity={0}
+              />
+            ) : null}
             {showBt ? (
               <Line
                 yAxisId="temp"
                 type="monotone"
                 dataKey="btC"
                 name="BT"
-                stroke={strokeBt}
+                stroke={colors.bt}
                 strokeWidth={2}
                 dot={false}
                 connectNulls={false}
@@ -200,7 +260,7 @@ export function CurveChart({
                 type="monotone"
                 dataKey="etC"
                 name="ET"
-                stroke={strokeEt}
+                stroke={colors.et}
                 strokeWidth={2}
                 strokeDasharray="5 4"
                 dot={false}
@@ -214,50 +274,48 @@ export function CurveChart({
                 type="monotone"
                 dataKey="ror"
                 name="RoR"
-                stroke={strokeRor}
+                stroke={colors.ror}
                 strokeWidth={1.75}
                 dot={false}
                 connectNulls={false}
                 isAnimationActive={false}
               />
             ) : null}
-            {(events ?? []).map((ev) => (
+            {eventList.map((ev) => (
               <ReferenceLine
                 key={`${ev.type}-${ev.tSeconds}`}
                 yAxisId="temp"
                 x={formatMmSs(ev.tSeconds)}
-                stroke={strokeMuted}
+                stroke={colors.muted}
                 strokeDasharray="2 2"
                 label={{
                   value: EVENT_LABEL[ev.type] ?? ev.type,
                   position: "insideTop",
-                  fill: strokeMuted,
+                  fill: colors.muted,
                   fontSize: 10,
                 }}
               />
             ))}
           </LineChart>
-        ) : null}
+        ) : (
+          <div className="skeleton h-full w-full" />
+        )}
       </div>
+      <PhaseBar segments={phases} className="mt-3" />
       <ul
-        className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-1 text-xs text-foreground"
+        className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-foreground"
         aria-label="曲线图例"
       >
         {showBt ? (
           <li className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-0.5 w-4 rounded-full"
-              style={{ background: strokeBt }}
-              aria-hidden
-            />
+            <span className="inline-block h-0.5 w-4 bg-curve-bt" aria-hidden />
             BT
           </li>
         ) : null}
         {showEt ? (
           <li className="inline-flex items-center gap-1.5">
             <span
-              className="inline-block h-0.5 w-4 border-t-2 border-dashed"
-              style={{ borderColor: strokeEt }}
+              className="inline-block h-0.5 w-4 border-t-2 border-dashed border-curve-et"
               aria-hidden
             />
             ET
@@ -265,17 +323,13 @@ export function CurveChart({
         ) : null}
         {showRor ? (
           <li className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-0.5 w-4 rounded-full"
-              style={{ background: strokeRor }}
-              aria-hidden
-            />
+            <span className="inline-block h-0.5 w-4 bg-curve-ror" aria-hidden />
             RoR
           </li>
         ) : null}
       </ul>
-      <p className="mt-1 px-1 text-[11px] text-muted-foreground">
-        原始 BT 未用平滑线掩盖；RoR 缺口处为空白（不填 0）。ET 用虚线区分色觉。
+      <p className="mt-1 px-1 text-xs text-text-tertiary">
+        双轴：温度 / RoR。事件竖线 + 阶段条；发展窗浅底标示。原始 BT 不平滑掩盖。
       </p>
     </div>
   );

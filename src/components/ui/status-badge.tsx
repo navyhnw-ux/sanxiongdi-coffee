@@ -1,5 +1,4 @@
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { StatusChip, type StatusTone } from "@/components/ui/status-chip";
 
 export type QualityTone = "ok" | "warning" | "danger" | "neutral";
 
@@ -9,6 +8,13 @@ export function qualityToneFromLabel(label: string): QualityTone {
   if (label.includes("可用") || label.includes("放行") || label.includes("合格")) {
     return "ok";
   }
+  return "neutral";
+}
+
+function toChipTone(tone: QualityTone): StatusTone {
+  if (tone === "ok") return "pass";
+  if (tone === "warning") return "warn";
+  if (tone === "danger") return "hold";
   return "neutral";
 }
 
@@ -23,20 +29,10 @@ export function StatusBadge({
 }) {
   const resolved = tone ?? qualityToneFromLabel(label);
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        resolved === "ok" &&
-          "border-status-ok/35 bg-status-ok/10 text-status-ok",
-        resolved === "warning" &&
-          "border-status-warning/40 bg-status-warning/15 text-warning-foreground",
-        resolved === "danger" &&
-          "border-status-danger/35 bg-status-danger/10 text-status-danger",
-        resolved === "neutral" && "border-border bg-muted text-foreground",
-        className,
-      )}
-    >
-      {label}
-    </Badge>
+    <StatusChip
+      label={label}
+      tone={toChipTone(resolved)}
+      className={className}
+    />
   );
 }

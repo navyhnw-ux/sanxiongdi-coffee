@@ -1,20 +1,137 @@
 import {
-  ClipboardList,
-  Factory,
-  Package,
   LayoutDashboard,
+  Flame,
+  Radio,
+  LineChart,
+  GitCompare,
+  Beaker,
+  FlaskConical,
+  Leaf,
+  Coffee,
+  ClipboardCheck,
+  FileText,
+  ShoppingCart,
+  Truck,
+  BookOpen,
+  Settings,
+  Wrench,
+  MoreHorizontal,
   type LucideIcon,
 } from "lucide-react";
 
-export type NavItem = {
+export type NavLeaf = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
 };
 
-export const primaryNav: NavItem[] = [
-  { href: "/", label: "工作台", icon: LayoutDashboard },
-  { href: "/production", label: "生产", icon: Factory },
-  { href: "/inventory", label: "库存", icon: Package },
-  { href: "/commerce", label: "经营", icon: ClipboardList },
+export type NavGroup = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  /** Primary destination when tapping the group on mobile tab bar */
+  href: string;
+  items: NavLeaf[];
+};
+
+/** Multi-level IA modelled on Cropster C-sar / RI sectioning */
+export const navGroups: NavGroup[] = [
+  {
+    id: "production",
+    label: "生产",
+    icon: Flame,
+    href: "/",
+    items: [
+      { href: "/", label: "工作台", icon: LayoutDashboard },
+      { href: "/production/roasts", label: "烘焙批次", icon: Flame },
+      { href: "/production/roasts/new", label: "现场模式", icon: Radio },
+    ],
+  },
+  {
+    id: "curves",
+    label: "曲线",
+    icon: LineChart,
+    href: "/production/roasts",
+    items: [
+      { href: "/production/roasts", label: "曲线库", icon: LineChart },
+      { href: "/production/compare", label: "对比", icon: GitCompare },
+    ],
+  },
+  {
+    id: "quality",
+    label: "质量",
+    icon: Beaker,
+    href: "/production/cupping",
+    items: [
+      { href: "/production/cupping", label: "杯测", icon: Beaker },
+      { href: "/production/experiments", label: "实验", icon: FlaskConical },
+    ],
+  },
+  {
+    id: "inventory",
+    label: "库存",
+    icon: Leaf,
+    href: "/inventory",
+    items: [
+      { href: "/inventory", label: "生豆", icon: Leaf },
+      { href: "/commerce/trace", label: "熟豆", icon: Coffee },
+      { href: "/commerce/stocktakes", label: "盘点", icon: ClipboardCheck },
+      { href: "/inventory/movements", label: "单据", icon: FileText },
+    ],
+  },
+  {
+    id: "sales",
+    label: "销售",
+    icon: ShoppingCart,
+    href: "/commerce/orders",
+    items: [
+      { href: "/commerce/orders", label: "订单", icon: ShoppingCart },
+      { href: "/commerce/shipments", label: "发货", icon: Truck },
+    ],
+  },
+  {
+    id: "recipes",
+    label: "配方与产品",
+    icon: BookOpen,
+    href: "/production/recipes",
+    items: [
+      { href: "/production/recipes", label: "配方", icon: BookOpen },
+      { href: "/production/blends", label: "拼配", icon: Coffee },
+      { href: "/production/packaging", label: "包装", icon: FileText },
+    ],
+  },
+  {
+    id: "settings",
+    label: "设置",
+    icon: Settings,
+    href: "/production/machines",
+    items: [
+      { href: "/production/machines", label: "机器", icon: Wrench },
+      { href: "/login", label: "账号", icon: Settings },
+    ],
+  },
 ];
+
+/** Mobile bottom tabs: 4 sections + 更多 */
+export const mobilePrimaryTabs: NavGroup[] = [
+  navGroups[0]!, // 生产 / 工作台
+  navGroups[3]!, // 库存
+  navGroups[1]!, // 曲线
+  navGroups[4]!, // 销售
+];
+
+export const mobileMoreIcon = MoreHorizontal;
+
+export function isNavActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function findActiveGroup(pathname: string): NavGroup | undefined {
+  for (const group of navGroups) {
+    if (group.items.some((item) => isNavActive(pathname, item.href))) {
+      return group;
+    }
+  }
+  return undefined;
+}
