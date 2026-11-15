@@ -73,9 +73,9 @@
 ### Supabase 云同步
 
 - 未设置云端环境变量 → 离线预览（本地 SQLite，无需登录）
-- 设置 `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`（或兼容旧名 `NEXT_PUBLIC_SUPABASE_ANON_KEY`）→ Auth + RLS + 跨设备同步
+- 设置下列变量 → Auth + RLS + 跨设备同步（见「环境变量」）
 - 迁移说明见 `docs/supabase-sync.md`
-- **切勿**把 service_role / 数据库密码写入仓库或用户界面文案
+- **切勿**把 `service_role`、数据库密码或真实可发布密钥写入仓库或用户界面文案
 
 ## 本地运行
 
@@ -84,7 +84,29 @@ npm install
 npm run dev
 ```
 
-端口：`3847`。数据文件：`.data/sprint1.sqlite`（已 gitignore）。云端模式复制 `.env.example` 为 `.env.local` 并填入 Project URL 与可发布密钥。
+- 开发服务器默认端口：`3847`
+- 本地数据文件：`.data/sprint1.sqlite`（已 gitignore）
+- 云端模式：复制 `.env.example` 为 `.env.local`，只填写下方「可发布」变量名对应的值
+
+### 环境变量（仅名称）
+
+| 变量名 | 用途 |
+|--------|------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | 可发布（publishable / anon）密钥 |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 兼容旧名；已设 `PUBLISHABLE_KEY` 时可省略 |
+| `SQLITE_PATH` | 可选；离线 SQLite 路径 |
+
+不要设置 `SUPABASE_SERVICE_ROLE_KEY` / `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` 或数据库密码；应用会拒绝 service_role。
+
+### 远程迁移历史（重要）
+
+远程 Supabase 上的迁移版本历史与本仓库 `supabase/migrations/` **不完全一一对应**：
+
+- migration **9**（RLS initplan + FK indexes）在远程被拆成 **3** 个独立版本应用
+- `studios_members` 在远程被拆成 **4** 个独立版本应用
+
+因此在对齐历史之前，**不要**对已有远程项目运行 `supabase db push`（否则可能重复应用或与远程版本表冲突）。先核对 `supabase_migrations.schema_migrations`，再决定是否 repair / rebase。本地离线开发用 SQLite，不依赖 `db push`。
 
 ## 检查
 
