@@ -72,9 +72,10 @@
 
 ### Supabase 云同步
 
-- 无凭据 → 本地 SQLite；有 `NEXT_PUBLIC_SUPABASE_URL` + 可发布密钥 → Auth + RLS + 跨设备同步
-- 迁移由父助手 MCP apply；说明见 `docs/supabase-sync.md`
-- **切勿**把 service_role / 数据库密码写入仓库
+- 未设置云端环境变量 → 离线预览（本地 SQLite，无需登录）
+- 设置 `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`（或兼容旧名 `NEXT_PUBLIC_SUPABASE_ANON_KEY`）→ Auth + RLS + 跨设备同步
+- 迁移说明见 `docs/supabase-sync.md`
+- **切勿**把 service_role / 数据库密码写入仓库或用户界面文案
 
 ## 本地运行
 
@@ -83,7 +84,7 @@ npm install
 npm run dev
 ```
 
-端口：`3847`。数据文件：`.data/sprint1.sqlite`（已 gitignore）。云端模式见 `.env.example`。
+端口：`3847`。数据文件：`.data/sprint1.sqlite`（已 gitignore）。云端模式复制 `.env.example` 为 `.env.local` 并填入 Project URL 与可发布密钥。
 
 ## 检查
 

@@ -73,7 +73,7 @@ export async function POST() {
       value: {
         syncedAt: new Date().toISOString(),
         mode: "local",
-        message: "本地 SQLite 无需云端同步",
+        message: "当前为离线预览，无需云端同步",
       },
     });
   }

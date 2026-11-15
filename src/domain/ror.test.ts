@@ -97,7 +97,7 @@ describe("calculateRoR", () => {
     if (!result.ok) expect(result.error.code).toBe("TIME_NOT_MONOTONIC");
   });
 
-  it("fixture RoR stays in a sane declining band after TP; axis domain clips extremes", () => {
+  it("fixture RoR is non-flat, mostly decreasing after TP, and within axis range", () => {
     const text = readFileSync(
       resolve(__dirname, "../../fixtures/curves/artisan-ethiopia-sidama-demo.tsv"),
       "utf8",
@@ -109,24 +109,38 @@ describe("calculateRoR", () => {
     expect(ror.ok).toBe(true);
     if (!ror.ok) return;
 
+    // 窗口半宽过后，RoR 应已脱离冷却混入，呈高开缓降（非平台/锯齿）
+    const halfWindow = DEFAULT_ROR_CONFIG.windowSeconds / 2;
     const afterTp = ror.value.filter(
-      (p) => p.tSeconds >= 90 && p.valueCPerMin != null,
+      (p) => p.tSeconds >= 88 + halfWindow && p.valueCPerMin != null,
     );
     expect(afterTp.length).toBeGreaterThan(50);
     const vals = afterTp.map((p) => p.valueCPerMin!);
     const min = Math.min(...vals);
     const max = Math.max(...vals);
-    // 入豆冷却后的主段应呈可读下降带，而非贴顶平台
     expect(max).toBeLessThan(35);
-    expect(min).toBeGreaterThan(-20);
-    expect(max).toBeGreaterThan(min + 3);
+    expect(min).toBeGreaterThan(0);
+    // 非平坦：峰谷落差足够大
+    expect(max - min).toBeGreaterThan(8);
+    // 开段偏高、收段偏低
+    expect(vals[0]!).toBeGreaterThan(15);
+    expect(vals[vals.length - 1]!).toBeLessThan(12);
+
+    let decreasing = 0;
+    let increasing = 0;
+    for (let i = 1; i < vals.length; i += 1) {
+      const d = vals[i]! - vals[i - 1]!;
+      if (d < -0.015) decreasing += 1;
+      else if (d > 0.015) increasing += 1;
+    }
+    expect(decreasing).toBeGreaterThan(increasing * 5);
+    expect(decreasing).toBeGreaterThan(vals.length * 0.4);
 
     const [dMin, dMax] = suggestRoRDomain(ror.value);
     expect(dMin).toBeGreaterThanOrEqual(-5);
     expect(dMax).toBeLessThanOrEqual(40);
     expect(dMax - dMin).toBeGreaterThanOrEqual(15);
-    // 轴域不得被入豆极端负值拉开；主段应落在轴内可辨下降
-    expect(dMin).toBeGreaterThan(-20);
-    expect(dMax).toBeGreaterThan(max - 2);
+    expect(dMin).toBeLessThanOrEqual(min);
+    expect(dMax).toBeGreaterThanOrEqual(max);
   });
 });

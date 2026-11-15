@@ -117,7 +117,7 @@ export function SyncView() {
           <dt className="text-xs text-text-tertiary">连接</dt>
           <dd className="mt-1 flex items-center gap-2">
             <StatusChip
-              label={state.mode === "cloud" ? "Supabase" : "本地 SQLite"}
+              label={state.mode === "cloud" ? "已连接云端" : "未连接云端"}
               tone={state.mode === "cloud" ? "pass" : "neutral"}
             />
             <StatusChip
@@ -129,7 +129,7 @@ export function SyncView() {
         <div>
           <dt className="text-xs text-text-tertiary">账号</dt>
           <dd className="mt-1 text-foreground">
-            {state.userEmail ?? "未登录（本地预览）"}
+            {state.userEmail ?? "未登录（离线预览）"}
           </dd>
         </div>
         <div>

@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         link,
         tokenHashPreview: tokenHash.slice(0, 8),
         mode: "local",
-        note: "本地模式：链接可复制；未写入云端。",
+        note: "离线预览：链接可复制；未写入云端。",
       },
     });
   }
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: { code: "FORBIDDEN", message: "权限不足：需要管理员或所有者" },
+        error: { code: "FORBIDDEN", message: "权限不足：需要管理或老板" },
       },
       { status: 403 },
     );

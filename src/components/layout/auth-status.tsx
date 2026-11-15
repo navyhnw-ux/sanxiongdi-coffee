@@ -32,7 +32,7 @@ export function AuthStatus() {
   if (!configured) {
     return (
       <span className="hidden text-xs text-muted-foreground sm:inline">
-        本地 SQLite
+        离线预览
       </span>
     );
   }

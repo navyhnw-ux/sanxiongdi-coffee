@@ -20,8 +20,8 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { id: "studio", label: "创建或加入工作室", href: "/settings/studio" },
   { id: "invite", label: "邀请成员", href: "/settings/studio/members" },
   { id: "machine", label: "登记烘豆机", href: "/production/machines" },
-  { id: "green", label: "导入首批生豆", href: "/inventory/receipts/new" },
-  { id: "curve", label: "接入 Cropster / Artisan 曲线导入", href: "/production/roasts" },
+  { id: "green", label: "录入第一批生豆", href: "/inventory/receipts/new" },
+  { id: "curve", label: "导入 Cropster 或 Artisan 曲线", href: "/production/roasts" },
 ];
 
 type OnboardingState = {
@@ -128,14 +128,14 @@ export default function WelcomePage() {
                 )}
                 onClick={markSeenLogin}
               >
-                本地预览
+                离线预览
               </Link>
             ) : null}
           </div>
 
           {!configured ? (
             <p className="mt-4 text-xs text-text-tertiary">
-              未配置云端凭据时走本地 SQLite，可先预览界面。
+              当前未连接云端，可先离线预览界面与演示数据。
             </p>
           ) : null}
         </div>

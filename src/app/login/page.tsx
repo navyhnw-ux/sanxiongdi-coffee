@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useMemo, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
@@ -10,22 +10,53 @@ import { cn } from "@/lib/utils";
 
 type Mode = "password" | "magic" | "forgot";
 
+/** 设计/截图用：强制展示带原因文案的登录错误态（不依赖真实云端）。 */
+const DEMO_ERROR_MESSAGES: Record<string, string> = {
+  wrong_password: "邮箱或密码不正确",
+  unconfirmed: "邮箱尚未确认，请先点击确认邮件",
+  expired_magic: "登录链接已过期或无效，请重新发送",
+  network: "网络不可用，请检查连接后重试",
+};
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
   const invite = searchParams.get("invite");
   const urlError = searchParams.get("error");
+  const demoErrorKey = searchParams.get("demoError");
 
   const configured = useMemo(() => isSupabaseConfigured(), []);
-  const [mode, setMode] = useState<Mode>("password");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const demoError =
+    demoErrorKey && DEMO_ERROR_MESSAGES[demoErrorKey]
+      ? DEMO_ERROR_MESSAGES[demoErrorKey]
+      : null;
+  // 截图/联调：带 demoError 时仍展示表单，便于验错误态
+  const showForm = configured || Boolean(demoError);
+
+  const [mode, setMode] = useState<Mode>(
+    demoErrorKey === "expired_magic" ? "magic" : "password",
+  );
+  const [email, setEmail] = useState(
+    demoError ? "roaster@studio.example" : "",
+  );
+  const [password, setPassword] = useState(
+    demoError && demoErrorKey !== "expired_magic" ? "wrong-password" : "",
+  );
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(
     invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null,
   );
-  const [error, setError] = useState<string | null>(urlError);
+  const [error, setError] = useState<string | null>(demoError ?? urlError);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "development" && !configured) {
+      // eslint-disable-next-line no-console -- 开发提示，勿泄漏到用户 UI
+      console.info(
+        "[login] 未连接云端：设置 NEXT_PUBLIC_SUPABASE_URL 与可发布密钥后即可启用邮箱登录。详见 README / docs/supabase-sync.md",
+      );
+    }
+  }, [configured]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -33,7 +64,7 @@ function LoginForm() {
     setMessage(null);
 
     if (!configured) {
-      setError("未配置云端凭据，当前为本地 SQLite 模式，无需登录。");
+      setError("当前未连接云端，请使用离线预览，或由管理员完成云端配置后再登录。");
       return;
     }
 
@@ -98,7 +129,7 @@ function LoginForm() {
       router.replace(dest);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "登录失败");
+      setError(mapAuthError(err instanceof Error ? err.message : "登录失败"));
     } finally {
       setLoading(false);
     }
@@ -120,18 +151,16 @@ function LoginForm() {
             ? invite
               ? "登录后将加入受邀工作室。"
               : "登录后电脑与手机共享同一套台账。"
-            : "当前未配置云端凭据，业务数据走本地 SQLite。"}
+            : demoError
+              ? "登录遇到问题，请根据下方提示处理。"
+              : "当前未连接云端，可先离线预览。"}
         </p>
 
-        {!configured ? (
+        {!showForm ? (
           <div className="mt-5 flex flex-col gap-3" role="status">
-            <p className="text-sm font-semibold text-foreground">本地预览模式</p>
+            <p className="text-sm font-semibold text-foreground">离线预览</p>
             <p className="text-sm leading-relaxed text-text-secondary">
-              设置{" "}
-              <code className="font-mono-id rounded-sm bg-bg-subtle px-1.5 py-0.5 text-xs text-foreground">
-                NEXT_PUBLIC_SUPABASE_URL
-              </code>{" "}
-              与可发布密钥后刷新即可启用邮箱登录。
+              未连接云端时无需登录，可直接进入工作台查看演示数据。
             </p>
             <Link
               href="/"
@@ -276,7 +305,7 @@ function LoginForm() {
   );
 }
 
-function mapAuthError(raw: string): string {
+export function mapAuthError(raw: string): string {
   const lower = raw.toLowerCase();
   if (lower.includes("invalid login") || lower.includes("invalid credentials")) {
     return "邮箱或密码不正确";
@@ -284,13 +313,23 @@ function mapAuthError(raw: string): string {
   if (lower.includes("email not confirmed")) {
     return "邮箱尚未确认，请先点击确认邮件";
   }
+  if (
+    lower.includes("otp_expired") ||
+    lower.includes("otp expired") ||
+    lower.includes("magic link") ||
+    (lower.includes("expired") && lower.includes("link")) ||
+    lower.includes("token has expired") ||
+    lower.includes("flow state")
+  ) {
+    return "登录链接已过期或无效，请重新发送";
+  }
   if (lower.includes("rate limit") || lower.includes("too many")) {
     return "尝试过于频繁，请稍后再试";
   }
   if (lower.includes("user not found")) {
     return "账号不存在，请联系工作室管理员开通";
   }
-  if (lower.includes("network") || lower.includes("fetch")) {
+  if (lower.includes("network") || lower.includes("fetch") || lower.includes("failed to fetch")) {
     return "网络不可用，请检查连接后重试";
   }
   return raw || "登录失败";

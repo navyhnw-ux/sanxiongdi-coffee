@@ -15,7 +15,9 @@ import {
 } from "@/data/studio-demo";
 import {
   INVITEABLE_ROLES,
+  ROLE_BLURB,
   ROLE_LABEL,
+  ROLE_RECIPE_NOTE,
   canManageMembers,
   type StudioRole,
 } from "@/lib/studio-roles";
@@ -174,6 +176,22 @@ export function MembersView() {
           {error}
         </p>
       ) : null}
+
+      <aside
+        className="border border-border bg-bg-elevated px-4 py-3 text-sm text-text-secondary"
+        aria-label="角色说明"
+      >
+        <p className="font-semibold text-foreground">角色说明</p>
+        <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+          {(Object.keys(ROLE_LABEL) as StudioRole[]).map((r) => (
+            <li key={r}>
+              <span className="font-medium text-foreground">{ROLE_LABEL[r]}</span>
+              <span className="text-text-tertiary"> — {ROLE_BLURB[r]}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-text-tertiary">{ROLE_RECIPE_NOTE}</p>
+      </aside>
 
       {/* Desktop table */}
       <div className="hidden overflow-hidden border border-border md:block">

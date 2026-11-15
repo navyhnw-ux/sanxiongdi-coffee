@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const next = searchParams.get("next") ?? "/";
 
   if (!isSupabaseConfigured()) {
-    return NextResponse.redirect(`${origin}/login?error=未配置云端`);
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("当前未连接云端")}`);
   }
 
   if (code) {

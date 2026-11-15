@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       value: {
-        message: "本地预览：已模拟接受邀请（未写入云端）",
+        message: "离线预览：已模拟接受邀请（未写入云端）",
         mode: "local",
       },
     });
