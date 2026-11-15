@@ -61,6 +61,57 @@ export function CurveWorkspace({
     setPreviewNote(null);
     setBusy(true);
     try {
+      const isExcel = /\.xls[x]?$/i.test(file.name);
+      const rorConfig = {
+        ...DEFAULT_ROR_CONFIG,
+        windowSeconds: Number(windowSeconds) || 30,
+      };
+      const isDemo =
+        file.name.includes("demo") ||
+        file.name.includes("fixture") ||
+        file.name.includes("cropster-demo");
+
+      if (isExcel) {
+        setPreviewNote(
+          "识别为 Excel：按 Cropster 风格表名解析（Bean/Exhaust temperature）。非真实账号导出请标演示。",
+        );
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 1) {
+          binary += String.fromCharCode(bytes[i]!);
+        }
+        const importRes = await fetch(
+          `/api/roast-batches/${batch.id}/curve/import`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              filename: file.name,
+              base64: btoa(binary),
+              contentType: file.type || "application/vnd.ms-excel",
+              format: "cropster",
+              isDemo,
+              rorConfig,
+            }),
+          },
+        );
+        const importJson = await importRes.json();
+        if (!importRes.ok || !importJson.ok) {
+          setError(
+            importRes.status >= 500
+              ? explainHttpFailure(importRes.status, importJson.error?.message)
+              : explainDomainError(
+                  importJson.error?.code,
+                  importJson.error?.message,
+                ),
+          );
+          return;
+        }
+        setRun(importJson.value.run as CurveAnalysisRun);
+        return;
+      }
+
       const text = await file.text();
       const previewRes = await fetch(
         `/api/roast-batches/${batch.id}/curve/preview`,
@@ -84,12 +135,12 @@ export function CurveWorkspace({
       setPreviewNote(
         previewJson.value.artisanDetected
           ? "已识别 Artisan CSV；将按 Time2/BT/ET 导入并保留原文件。"
-          : "未识别为 Artisan：将按通用 CSV 尝试（需列名含 time/BT）。当前演示请用 Artisan fixture。",
+          : "未识别为 Artisan。也可上传 Cropster .xls/.xlsx。",
       );
 
       if (!previewJson.value.artisanDetected) {
         setError(
-          "当前版本自动导入仅支持 Artisan CSV；通用映射可在后续迭代完善。",
+          "文本导入仅自动支持 Artisan CSV；Excel 请使用 Cropster .xls/.xlsx。",
         );
         return;
       }
@@ -103,11 +154,8 @@ export function CurveWorkspace({
             filename: file.name,
             text,
             contentType: file.type || "text/csv",
-            isDemo: file.name.includes("demo"),
-            rorConfig: {
-              ...DEFAULT_ROR_CONFIG,
-              windowSeconds: Number(windowSeconds) || 30,
-            },
+            isDemo,
+            rorConfig,
           }),
         },
       );
@@ -204,10 +252,10 @@ export function CurveWorkspace({
         <div className="flex flex-wrap gap-2">
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm">
             <Upload className="size-4" aria-hidden />
-            <span>{busy ? "处理中…" : "上传 CSV/TSV"}</span>
+            <span>{busy ? "处理中…" : "上传 CSV / Cropster Excel"}</span>
             <input
               type="file"
-              accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
+              accept=".csv,.tsv,.txt,.xls,.xlsx,text/csv,text/tab-separated-values,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="sr-only"
               disabled={busy}
               onChange={(e) => void onFileSelected(e.target.files?.[0] ?? null)}

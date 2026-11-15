@@ -55,7 +55,7 @@
 - 迁移：`supabase/migrations/20261115_sprint6_orders.sql`
 - 交付说明：`docs/sprint6-delivery.md`
 
-### Sprint 7（本轮）
+### Sprint 7
 
 - 同机历史批次检索、数据质量诊断、候选假设、实验建议（L0–L3；本轮不开放 L4）
 - 结果标注「建议 / 试验」；禁止自动下发或改写生产参数
@@ -63,7 +63,14 @@
 - 迁移：`supabase/migrations/20261115_sprint7_suggestions.sql`
 - 交付说明：`docs/sprint7-delivery.md`
 
-**尚未接入真实 Supabase**：无项目凭据。接上时需执行 Sprint 1–7 迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
+### 机边适配层 · HB 只读（本轮增量）
+
+- 机型注册表；HB Model S TC4 直连读取（Web Serial）+ Standard 串口设置（协议待真机确认）
+- hb-tc4-simulator 演示；Cropster Excel + Artisan CSV 导入
+- 页面：`/production/machines`；文档：`docs/machine-adapter-hb.md`
+- **禁止**发送控制指令；云端无真机时只用模拟器
+
+**尚未接入真实 Supabase**：无项目凭据。接上时需执行已有迁移，并将 `src/db/client.ts` 换为 Postgres 客户端。
 
 ## 本地运行
 

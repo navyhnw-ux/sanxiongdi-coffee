@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <div className="border-t border-sidebar-border px-4 py-4 text-xs text-sidebar-foreground/70">
-          Sprint 7 · 建议引擎试验
+          机边适配 · HB 只读
         </div>
       </aside>
 
