@@ -1,4 +1,4 @@
--- Supabase Auth + RLS（单租户工作室：authenticated 且 owner_id = auth.uid()）
+-- Supabase Auth + RLS（单租户工作室：authenticated 且 owner_id = (select auth.uid())）
 -- 禁止依赖 user_metadata 授权；inventory_movements 只追加。
 -- 视图 security_invoker = true；SECURITY DEFINER 仅放在非暴露 schema `private`。
 
@@ -99,7 +99,7 @@ stable
 security invoker
 set search_path = public
 as $$
-  select p_owner is not null and p_owner = auth.uid();
+  select p_owner is not null and p_owner = (select auth.uid());
 $$;
 
 revoke all on function public.is_owner(uuid) from public;
@@ -172,32 +172,32 @@ begin
 
     if t = 'profiles' then
       execute format(
-        'create policy %I on public.%I for select to authenticated using (id = auth.uid())',
+        'create policy %I on public.%I for select to authenticated using (id = (select auth.uid()))',
         t || '_select_own', t
       );
       execute format(
-        'create policy %I on public.%I for insert to authenticated with check (id = auth.uid())',
+        'create policy %I on public.%I for insert to authenticated with check (id = (select auth.uid()))',
         t || '_insert_own', t
       );
       execute format(
-        'create policy %I on public.%I for update to authenticated using (id = auth.uid()) with check (id = auth.uid())',
+        'create policy %I on public.%I for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()))',
         t || '_update_own', t
       );
     else
       execute format(
-        'create policy %I on public.%I for select to authenticated using (owner_id = auth.uid())',
+        'create policy %I on public.%I for select to authenticated using (owner_id = (select auth.uid()))',
         t || '_select_own', t
       );
       execute format(
-        'create policy %I on public.%I for insert to authenticated with check (owner_id = auth.uid())',
+        'create policy %I on public.%I for insert to authenticated with check (owner_id = (select auth.uid()))',
         t || '_insert_own', t
       );
       execute format(
-        'create policy %I on public.%I for update to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid())',
+        'create policy %I on public.%I for update to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()))',
         t || '_update_own', t
       );
       execute format(
-        'create policy %I on public.%I for delete to authenticated using (owner_id = auth.uid())',
+        'create policy %I on public.%I for delete to authenticated using (owner_id = (select auth.uid()))',
         t || '_delete_own', t
       );
     end if;
@@ -212,9 +212,9 @@ drop policy if exists inventory_movements_insert_own on public.inventory_movemen
 drop policy if exists inventory_movements_update_own on public.inventory_movements;
 drop policy if exists inventory_movements_delete_own on public.inventory_movements;
 create policy inventory_movements_select_own on public.inventory_movements
-  for select to authenticated using (owner_id = auth.uid());
+  for select to authenticated using (owner_id = (select auth.uid()));
 create policy inventory_movements_insert_own on public.inventory_movements
-  for insert to authenticated with check (owner_id = auth.uid());
+  for insert to authenticated with check (owner_id = (select auth.uid()));
 
 alter table public.finished_lot_movements enable row level security;
 alter table public.finished_lot_movements force row level security;
@@ -223,9 +223,9 @@ drop policy if exists finished_lot_movements_insert_own on public.finished_lot_m
 drop policy if exists finished_lot_movements_update_own on public.finished_lot_movements;
 drop policy if exists finished_lot_movements_delete_own on public.finished_lot_movements;
 create policy finished_lot_movements_select_own on public.finished_lot_movements
-  for select to authenticated using (owner_id = auth.uid());
+  for select to authenticated using (owner_id = (select auth.uid()));
 create policy finished_lot_movements_insert_own on public.finished_lot_movements
-  for insert to authenticated with check (owner_id = auth.uid());
+  for insert to authenticated with check (owner_id = (select auth.uid()));
 
 -- ========== 子表：经父表 owner 判定 ==========
 alter table public.inventory_document_lines enable row level security;
@@ -235,14 +235,14 @@ drop policy if exists inv_doc_lines_insert on public.inventory_document_lines;
 drop policy if exists inv_doc_lines_update on public.inventory_document_lines;
 drop policy if exists inv_doc_lines_delete on public.inventory_document_lines;
 create policy inv_doc_lines_select on public.inventory_document_lines for select to authenticated
-  using (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = auth.uid()));
+  using (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = (select auth.uid())));
 create policy inv_doc_lines_insert on public.inventory_document_lines for insert to authenticated
-  with check (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = auth.uid()));
+  with check (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = (select auth.uid())));
 create policy inv_doc_lines_update on public.inventory_document_lines for update to authenticated
-  using (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = auth.uid()))
-  with check (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = auth.uid()));
+  using (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = (select auth.uid())))
+  with check (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = (select auth.uid())));
 create policy inv_doc_lines_delete on public.inventory_document_lines for delete to authenticated
-  using (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = auth.uid()));
+  using (exists (select 1 from inventory_documents d where d.id = document_id and d.owner_id = (select auth.uid())));
 
 alter table public.roast_batch_inputs enable row level security;
 alter table public.roast_batch_inputs force row level security;
@@ -252,14 +252,14 @@ drop policy if exists roast_inputs_update on public.roast_batch_inputs;
 drop policy if exists roast_inputs_delete on public.roast_batch_inputs;
 drop policy if exists roast_inputs_all on public.roast_batch_inputs;
 create policy roast_inputs_select on public.roast_batch_inputs for select to authenticated
-  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 create policy roast_inputs_insert on public.roast_batch_inputs for insert to authenticated
-  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 create policy roast_inputs_update on public.roast_batch_inputs for update to authenticated
-  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()))
-  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())))
+  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 create policy roast_inputs_delete on public.roast_batch_inputs for delete to authenticated
-  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 
 alter table public.roast_batch_events enable row level security;
 alter table public.roast_batch_events force row level security;
@@ -268,14 +268,14 @@ drop policy if exists roast_events_insert on public.roast_batch_events;
 drop policy if exists roast_events_update on public.roast_batch_events;
 drop policy if exists roast_events_delete on public.roast_batch_events;
 create policy roast_events_select on public.roast_batch_events for select to authenticated
-  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 create policy roast_events_insert on public.roast_batch_events for insert to authenticated
-  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 create policy roast_events_update on public.roast_batch_events for update to authenticated
-  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()))
-  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())))
+  with check (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 create policy roast_events_delete on public.roast_batch_events for delete to authenticated
-  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from roast_batches b where b.id = roast_batch_id and b.owner_id = (select auth.uid())));
 
 alter table public.cupping_template_versions enable row level security;
 alter table public.cupping_template_versions force row level security;
@@ -284,14 +284,14 @@ drop policy if exists cupping_tv_insert on public.cupping_template_versions;
 drop policy if exists cupping_tv_update on public.cupping_template_versions;
 drop policy if exists cupping_tv_delete on public.cupping_template_versions;
 create policy cupping_tv_select on public.cupping_template_versions for select to authenticated
-  using (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = (select auth.uid())));
 create policy cupping_tv_insert on public.cupping_template_versions for insert to authenticated
-  with check (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = auth.uid()));
+  with check (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = (select auth.uid())));
 create policy cupping_tv_update on public.cupping_template_versions for update to authenticated
-  using (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = auth.uid()))
-  with check (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = (select auth.uid())))
+  with check (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = (select auth.uid())));
 create policy cupping_tv_delete on public.cupping_template_versions for delete to authenticated
-  using (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_templates t where t.id = template_id and t.owner_id = (select auth.uid())));
 
 alter table public.cupping_scores enable row level security;
 alter table public.cupping_scores force row level security;
@@ -300,14 +300,14 @@ drop policy if exists cupping_scores_insert on public.cupping_scores;
 drop policy if exists cupping_scores_update on public.cupping_scores;
 drop policy if exists cupping_scores_delete on public.cupping_scores;
 create policy cupping_scores_select on public.cupping_scores for select to authenticated
-  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 create policy cupping_scores_insert on public.cupping_scores for insert to authenticated
-  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 create policy cupping_scores_update on public.cupping_scores for update to authenticated
-  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()))
-  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())))
+  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 create policy cupping_scores_delete on public.cupping_scores for delete to authenticated
-  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 
 alter table public.cupping_observations enable row level security;
 alter table public.cupping_observations force row level security;
@@ -316,14 +316,14 @@ drop policy if exists cupping_obs_insert on public.cupping_observations;
 drop policy if exists cupping_obs_update on public.cupping_observations;
 drop policy if exists cupping_obs_delete on public.cupping_observations;
 create policy cupping_obs_select on public.cupping_observations for select to authenticated
-  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 create policy cupping_obs_insert on public.cupping_observations for insert to authenticated
-  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 create policy cupping_obs_update on public.cupping_observations for update to authenticated
-  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()))
-  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())))
+  with check (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 create policy cupping_obs_delete on public.cupping_observations for delete to authenticated
-  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from cupping_sessions s where s.id = session_id and s.owner_id = (select auth.uid())));
 
 alter table public.experiment_variables enable row level security;
 alter table public.experiment_variables force row level security;
@@ -332,14 +332,14 @@ drop policy if exists exp_vars_insert on public.experiment_variables;
 drop policy if exists exp_vars_update on public.experiment_variables;
 drop policy if exists exp_vars_delete on public.experiment_variables;
 create policy exp_vars_select on public.experiment_variables for select to authenticated
-  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 create policy exp_vars_insert on public.experiment_variables for insert to authenticated
-  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 create policy exp_vars_update on public.experiment_variables for update to authenticated
-  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()))
-  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())))
+  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 create policy exp_vars_delete on public.experiment_variables for delete to authenticated
-  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 
 alter table public.experiment_results enable row level security;
 alter table public.experiment_results force row level security;
@@ -348,14 +348,14 @@ drop policy if exists exp_res_insert on public.experiment_results;
 drop policy if exists exp_res_update on public.experiment_results;
 drop policy if exists exp_res_delete on public.experiment_results;
 create policy exp_res_select on public.experiment_results for select to authenticated
-  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 create policy exp_res_insert on public.experiment_results for insert to authenticated
-  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 create policy exp_res_update on public.experiment_results for update to authenticated
-  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()))
-  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())))
+  with check (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 create policy exp_res_delete on public.experiment_results for delete to authenticated
-  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = auth.uid()));
+  using (exists (select 1 from roast_experiments e where e.id = experiment_id and e.owner_id = (select auth.uid())));
 
 alter table public.recipe_versions enable row level security;
 alter table public.recipe_versions force row level security;
@@ -364,14 +364,14 @@ drop policy if exists recipe_ver_insert on public.recipe_versions;
 drop policy if exists recipe_ver_update on public.recipe_versions;
 drop policy if exists recipe_ver_delete on public.recipe_versions;
 create policy recipe_ver_select on public.recipe_versions for select to authenticated
-  using (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = (select auth.uid())));
 create policy recipe_ver_insert on public.recipe_versions for insert to authenticated
-  with check (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = auth.uid()));
+  with check (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = (select auth.uid())));
 create policy recipe_ver_update on public.recipe_versions for update to authenticated
-  using (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = auth.uid()))
-  with check (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = (select auth.uid())))
+  with check (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = (select auth.uid())));
 create policy recipe_ver_delete on public.recipe_versions for delete to authenticated
-  using (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from recipes r where r.id = recipe_id and r.owner_id = (select auth.uid())));
 
 alter table public.recipe_ingredients enable row level security;
 alter table public.recipe_ingredients force row level security;
@@ -383,30 +383,30 @@ create policy recipe_ing_select on public.recipe_ingredients for select to authe
   using (exists (
     select 1 from recipe_versions v
     join recipes r on r.id = v.recipe_id
-    where v.id = recipe_version_id and r.owner_id = auth.uid()
+    where v.id = recipe_version_id and r.owner_id = (select auth.uid())
   ));
 create policy recipe_ing_insert on public.recipe_ingredients for insert to authenticated
   with check (exists (
     select 1 from recipe_versions v
     join recipes r on r.id = v.recipe_id
-    where v.id = recipe_version_id and r.owner_id = auth.uid()
+    where v.id = recipe_version_id and r.owner_id = (select auth.uid())
   ));
 create policy recipe_ing_update on public.recipe_ingredients for update to authenticated
   using (exists (
     select 1 from recipe_versions v
     join recipes r on r.id = v.recipe_id
-    where v.id = recipe_version_id and r.owner_id = auth.uid()
+    where v.id = recipe_version_id and r.owner_id = (select auth.uid())
   ))
   with check (exists (
     select 1 from recipe_versions v
     join recipes r on r.id = v.recipe_id
-    where v.id = recipe_version_id and r.owner_id = auth.uid()
+    where v.id = recipe_version_id and r.owner_id = (select auth.uid())
   ));
 create policy recipe_ing_delete on public.recipe_ingredients for delete to authenticated
   using (exists (
     select 1 from recipe_versions v
     join recipes r on r.id = v.recipe_id
-    where v.id = recipe_version_id and r.owner_id = auth.uid()
+    where v.id = recipe_version_id and r.owner_id = (select auth.uid())
   ));
 
 alter table public.packaging_bom_lines enable row level security;
@@ -416,14 +416,14 @@ drop policy if exists bom_lines_insert on public.packaging_bom_lines;
 drop policy if exists bom_lines_update on public.packaging_bom_lines;
 drop policy if exists bom_lines_delete on public.packaging_bom_lines;
 create policy bom_lines_select on public.packaging_bom_lines for select to authenticated
-  using (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = (select auth.uid())));
 create policy bom_lines_insert on public.packaging_bom_lines for insert to authenticated
-  with check (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = auth.uid()));
+  with check (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = (select auth.uid())));
 create policy bom_lines_update on public.packaging_bom_lines for update to authenticated
-  using (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = auth.uid()))
-  with check (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = (select auth.uid())))
+  with check (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = (select auth.uid())));
 create policy bom_lines_delete on public.packaging_bom_lines for delete to authenticated
-  using (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = auth.uid()));
+  using (exists (select 1 from packaging_boms b where b.id = packaging_bom_id and b.owner_id = (select auth.uid())));
 
 alter table public.production_inputs enable row level security;
 alter table public.production_inputs force row level security;
@@ -432,14 +432,14 @@ drop policy if exists prod_in_insert on public.production_inputs;
 drop policy if exists prod_in_update on public.production_inputs;
 drop policy if exists prod_in_delete on public.production_inputs;
 create policy prod_in_select on public.production_inputs for select to authenticated
-  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 create policy prod_in_insert on public.production_inputs for insert to authenticated
-  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 create policy prod_in_update on public.production_inputs for update to authenticated
-  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()))
-  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())))
+  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 create policy prod_in_delete on public.production_inputs for delete to authenticated
-  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 
 alter table public.production_outputs enable row level security;
 alter table public.production_outputs force row level security;
@@ -448,14 +448,14 @@ drop policy if exists prod_out_insert on public.production_outputs;
 drop policy if exists prod_out_update on public.production_outputs;
 drop policy if exists prod_out_delete on public.production_outputs;
 create policy prod_out_select on public.production_outputs for select to authenticated
-  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 create policy prod_out_insert on public.production_outputs for insert to authenticated
-  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 create policy prod_out_update on public.production_outputs for update to authenticated
-  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()))
-  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())))
+  with check (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 create policy prod_out_delete on public.production_outputs for delete to authenticated
-  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from production_runs r where r.id = production_run_id and r.owner_id = (select auth.uid())));
 
 alter table public.order_items enable row level security;
 alter table public.order_items force row level security;
@@ -464,14 +464,14 @@ drop policy if exists order_items_insert on public.order_items;
 drop policy if exists order_items_update on public.order_items;
 drop policy if exists order_items_delete on public.order_items;
 create policy order_items_select on public.order_items for select to authenticated
-  using (exists (select 1 from orders o where o.id = order_id and o.owner_id = auth.uid()));
+  using (exists (select 1 from orders o where o.id = order_id and o.owner_id = (select auth.uid())));
 create policy order_items_insert on public.order_items for insert to authenticated
-  with check (exists (select 1 from orders o where o.id = order_id and o.owner_id = auth.uid()));
+  with check (exists (select 1 from orders o where o.id = order_id and o.owner_id = (select auth.uid())));
 create policy order_items_update on public.order_items for update to authenticated
-  using (exists (select 1 from orders o where o.id = order_id and o.owner_id = auth.uid()))
-  with check (exists (select 1 from orders o where o.id = order_id and o.owner_id = auth.uid()));
+  using (exists (select 1 from orders o where o.id = order_id and o.owner_id = (select auth.uid())))
+  with check (exists (select 1 from orders o where o.id = order_id and o.owner_id = (select auth.uid())));
 create policy order_items_delete on public.order_items for delete to authenticated
-  using (exists (select 1 from orders o where o.id = order_id and o.owner_id = auth.uid()));
+  using (exists (select 1 from orders o where o.id = order_id and o.owner_id = (select auth.uid())));
 
 alter table public.shipment_lines enable row level security;
 alter table public.shipment_lines force row level security;
@@ -480,14 +480,14 @@ drop policy if exists shipment_lines_insert on public.shipment_lines;
 drop policy if exists shipment_lines_update on public.shipment_lines;
 drop policy if exists shipment_lines_delete on public.shipment_lines;
 create policy shipment_lines_select on public.shipment_lines for select to authenticated
-  using (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = (select auth.uid())));
 create policy shipment_lines_insert on public.shipment_lines for insert to authenticated
-  with check (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = auth.uid()));
+  with check (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = (select auth.uid())));
 create policy shipment_lines_update on public.shipment_lines for update to authenticated
-  using (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = auth.uid()))
-  with check (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = (select auth.uid())))
+  with check (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = (select auth.uid())));
 create policy shipment_lines_delete on public.shipment_lines for delete to authenticated
-  using (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from shipments s where s.id = shipment_id and s.owner_id = (select auth.uid())));
 
 alter table public.sales_return_lines enable row level security;
 alter table public.sales_return_lines force row level security;
@@ -496,14 +496,14 @@ drop policy if exists return_lines_insert on public.sales_return_lines;
 drop policy if exists return_lines_update on public.sales_return_lines;
 drop policy if exists return_lines_delete on public.sales_return_lines;
 create policy return_lines_select on public.sales_return_lines for select to authenticated
-  using (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = (select auth.uid())));
 create policy return_lines_insert on public.sales_return_lines for insert to authenticated
-  with check (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = auth.uid()));
+  with check (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = (select auth.uid())));
 create policy return_lines_update on public.sales_return_lines for update to authenticated
-  using (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = auth.uid()))
-  with check (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = (select auth.uid())))
+  with check (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = (select auth.uid())));
 create policy return_lines_delete on public.sales_return_lines for delete to authenticated
-  using (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = auth.uid()));
+  using (exists (select 1 from sales_returns r where r.id = return_id and r.owner_id = (select auth.uid())));
 
 alter table public.stocktake_lines enable row level security;
 alter table public.stocktake_lines force row level security;
@@ -512,14 +512,14 @@ drop policy if exists stocktake_lines_insert on public.stocktake_lines;
 drop policy if exists stocktake_lines_update on public.stocktake_lines;
 drop policy if exists stocktake_lines_delete on public.stocktake_lines;
 create policy stocktake_lines_select on public.stocktake_lines for select to authenticated
-  using (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = (select auth.uid())));
 create policy stocktake_lines_insert on public.stocktake_lines for insert to authenticated
-  with check (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = auth.uid()));
+  with check (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = (select auth.uid())));
 create policy stocktake_lines_update on public.stocktake_lines for update to authenticated
-  using (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = auth.uid()))
-  with check (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = (select auth.uid())))
+  with check (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = (select auth.uid())));
 create policy stocktake_lines_delete on public.stocktake_lines for delete to authenticated
-  using (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from stocktakes s where s.id = stocktake_id and s.owner_id = (select auth.uid())));
 
 -- 余额只读投影视图（security_invoker，跟随调用者 RLS）
 create or replace view public.v_inventory_balance_snapshot

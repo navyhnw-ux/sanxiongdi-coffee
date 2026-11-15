@@ -37,6 +37,9 @@
 | 6 | `supabase/migrations/20261115_sprint6_orders.sql` | `sprint6_orders` |
 | 7 | `supabase/migrations/20261115_sprint7_suggestions.sql` | `sprint7_suggestions` |
 | 8 | `supabase/migrations/20261115_supabase_auth_rls.sql` | `supabase_auth_rls` |
+| 9 | `supabase/migrations/20261115_rls_initplan_and_fk_indexes.sql` | `rls_initplan_and_fk_indexes` |
+
+第 9 个 migration：将全部 RLS 策略中的 `auth.uid()` 改为 `(select auth.uid())`（initplan），并为 55 个未索引外键 + 缺失的 `owner_id` 前缀索引补齐。已在空库验证「1–9 连跑」与「先 1–8 再 9」两条路径。
 
 完整 SQL 副本（供 apply）：`/opt/cursor/artifacts/migrations/` 下同名文件。
 
