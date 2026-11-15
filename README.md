@@ -102,6 +102,12 @@ npm run dev
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | 可发布（publishable / anon）密钥 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 兼容旧名；已设 `PUBLISHABLE_KEY` 时可省略 |
 | `SQLITE_PATH` | 可选；离线 SQLite 路径 |
+| `AI_BASE_URL` | 可选；袋标 OCR 的 OpenAI 兼容网关根 URL |
+| `AI_API_KEY` | 可选；AI 网关密钥（勿提交仓库） |
+| `AI_VISION_MODEL` | 可选；默认 `gpt-4o-mini` |
+| `AI_OCR_ALLOW_DEMO` | 可选；无密钥时是否允许演示袋标草稿 |
+
+袋标拍照回填约定见 [`docs/ai-integration.md`](docs/ai-integration.md)。未配置 AI 时开发环境返回标明演示的草稿，不会假装真实识别。
 
 不要设置 `SUPABASE_SERVICE_ROLE_KEY` / `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` 或数据库密码；应用会拒绝 service_role。
 

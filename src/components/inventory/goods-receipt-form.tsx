@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import type { GreenLotListItem, Location } from "@/domain/catalog";
 import { Button } from "@/components/ui/button";
+import { DemoBadge } from "@/components/ui/demo-badge";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { useStableIdempotencyKey } from "@/lib/idempotency-key";
+import type { LabelOcrDraft } from "@/services/ai/types";
 
 type Mode = "existing" | "new_lot";
 
@@ -24,6 +26,7 @@ export function GoodsReceiptForm({
   locations: Location[];
 }) {
   const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
   const defaultLocation = locations.find((l) => l.isDefault) ?? locations[0];
   const [mode, setMode] = useState<Mode>(lots.length ? "existing" : "new_lot");
   const [lotId, setLotId] = useState(lots[0]?.id ?? "");
@@ -41,12 +44,77 @@ export function GoodsReceiptForm({
   const [supplierLotCode, setSupplierLotCode] = useState("");
   const [moisturePercent, setMoisturePercent] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [ocrInfo, setOcrInfo] = useState<string | null>(null);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrDraftSource, setOcrDraftSource] = useState<
+    LabelOcrDraft["source"] | null
+  >(null);
   const [phase, setPhase] = useState<"idle" | "creating_lot" | "posting">(
     "idle",
   );
   const idempotencyKey = useStableIdempotencyKey("gr-ui");
 
-  const saving = phase !== "idle";
+  const saving = phase !== "idle" || ocrBusy;
+
+  function applyOcrDraft(draft: LabelOcrDraft, warning?: string) {
+    setMode("new_lot");
+    if (draft.supplierName) setSupplierName(draft.supplierName);
+    if (draft.supplierLotCode) setSupplierLotCode(draft.supplierLotCode);
+    if (draft.profileName) setProfileName(draft.profileName);
+    if (draft.originCountry) setOriginCountry(draft.originCountry);
+    if (draft.region) setRegion(draft.region);
+    if (draft.processMethod) setProcessMethod(draft.processMethod);
+    if (draft.variety) setVariety(draft.variety);
+    if (draft.moisturePercent != null) {
+      setMoisturePercent(String(draft.moisturePercent));
+    }
+    setOcrDraftSource(draft.source);
+    setOcrInfo(
+      warning ??
+        (draft.source === "demo"
+          ? "已填入演示袋标草稿，请逐项核对后再确认入库。"
+          : "已根据袋标识别回填草稿，请核对后再确认入库。"),
+    );
+    setError(null);
+  }
+
+  async function onPickLabelImage(file: File | null) {
+    if (!file) return;
+    setOcrBusy(true);
+    setError(null);
+    setOcrInfo(null);
+    try {
+      const body = new FormData();
+      body.set("image", file);
+      const res = await fetch("/api/ai/label-ocr", {
+        method: "POST",
+        body,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setError(
+          explainDomainError(json.error?.code, json.error?.message) ||
+            explainHttpFailure(res.status),
+        );
+        return;
+      }
+      const draft = json.value as LabelOcrDraft;
+      const warning =
+        Array.isArray(json.warnings) && json.warnings[0]
+          ? String(json.warnings[0])
+          : undefined;
+      applyOcrDraft(draft, warning);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `袋标识别中断：${err.message}`
+          : "袋标识别中断，请重试或手工填写。",
+      );
+    } finally {
+      setOcrBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
 
   const quantityGrams = useMemo(() => {
     const kg = Number(quantityKg);
@@ -157,7 +225,58 @@ export function GoodsReceiptForm({
       <Toolbar
         title="生豆入库"
         description="过账后写入库存流水并更新余额投影；已过账单据不可直接编辑，只能冲销。"
-      />
+      >
+        {ocrDraftSource === "demo" ? <DemoBadge /> : null}
+      </Toolbar>
+
+      <section className="flex flex-col gap-3 border-b border-border pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">袋标拍照回填</p>
+            <p className="text-xs text-muted-foreground">
+              拍照或选图识别供应商批次号、产地、水分等；结果仅为可编辑草稿，确认后才入库。
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) =>
+                void onPickLabelImage(e.target.files?.[0] ?? null)
+              }
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 gap-2"
+              disabled={saving}
+              onClick={() => fileRef.current?.click()}
+            >
+              {ocrBusy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Camera className="size-4" aria-hidden />
+              )}
+              {ocrBusy ? "识别中…" : "拍照 / 选图识别"}
+            </Button>
+          </div>
+        </div>
+        {ocrInfo ? (
+          <FormAlert
+            tone={ocrDraftSource === "demo" ? "warning" : "info"}
+            title={
+              ocrDraftSource === "demo"
+                ? "演示袋标草稿已回填"
+                : "识别草稿已回填"
+            }
+          >
+            {ocrInfo}
+          </FormAlert>
+        ) : null}
+      </section>
 
       <section className="flex flex-col gap-4 border-b border-border pb-5">
         <div className="flex flex-wrap gap-2">
@@ -325,7 +444,13 @@ export function GoodsReceiptForm({
         </FormAlert>
       ) : null}
 
-      {saving ? (
+      {ocrBusy ? (
+        <FormAlert tone="info" title="正在识别袋标">
+          上传图片并解析字段中，请稍候…
+        </FormAlert>
+      ) : null}
+
+      {phase !== "idle" ? (
         <FormAlert tone="info" title="正在处理">
           {phase === "creating_lot"
             ? "正在创建供应商、生豆档案与批次…"
@@ -339,7 +464,7 @@ export function GoodsReceiptForm({
         className="min-h-11 gap-2 bg-primary text-text-on-primary hover:bg-primary-hover"
         disabled={saving}
       >
-        {saving ? (
+        {phase !== "idle" ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden />
             {phase === "creating_lot" ? "创建批次中…" : "过账中…"}
