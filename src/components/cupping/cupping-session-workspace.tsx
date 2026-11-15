@@ -5,16 +5,17 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import type { CuppingQualityDecision } from "@/domain/cupping";
 import type { CuppingSessionDetail } from "@/services/cupping-service";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DemoBadge } from "@/components/ui/demo-badge";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MetricValue } from "@/components/ui/metric";
-import { DEMO_LABEL } from "@/data/demo";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { cn } from "@/lib/utils";
 import {
   QUALITY_DECISION_LABEL,
   QUALITY_STATUS_LABEL,
@@ -145,52 +146,43 @@ export function CuppingSessionWorkspace({
     }
   }
 
+  const templateLabel = `模板 ${detail.template.templateName} @${detail.template.versionLabel}`;
+
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link
-              href="/production/cupping"
-              className="text-muted-foreground hover:text-foreground"
-            >
-              ← 杯测列表
-            </Link>
-            <Link
-              href={`/production/roasts/${detail.session.roastBatchId}`}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              批次 {detail.roastBatchCode}
-            </Link>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-              杯测 · {detail.roastedLotCode}
-            </h1>
-            <StatusBadge label={SESSION_STATUS_LABEL[detail.session.status] ?? detail.session.status} />
-            <StatusBadge
-              label={QUALITY_STATUS_LABEL[detail.roastedQualityStatus]}
-            />
-          </div>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            先记录观察再评分；缺陷标签不自动推断唯一病因。提交质量结论时，若要改写熟豆质量状态须显式确认。
-          </p>
-          {detail.session.isDemo || detail.template.isDemo ? (
-            <Badge
-              variant="outline"
-              className="w-fit border-warning/40 bg-warning/15 text-warning-foreground"
-            >
-              {DEMO_LABEL}可标注 · 模板 {detail.template.templateName} @
-              {detail.template.versionLabel}
-            </Badge>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              模板 {detail.template.templateName} @
-              {detail.template.versionLabel}
-            </p>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <Toolbar
+        title={`杯测 · ${detail.roastedLotCode}`}
+        description={`先记录观察再评分；缺陷标签不自动推断唯一病因。${templateLabel}`}
+      >
+        <StatusBadge
+          label={
+            SESSION_STATUS_LABEL[detail.session.status] ??
+            detail.session.status
+          }
+        />
+        <StatusBadge label={QUALITY_STATUS_LABEL[detail.roastedQualityStatus]} />
+        {detail.session.isDemo || detail.template.isDemo ? (
+          <DemoBadge />
+        ) : null}
+        <Link
+          href="/production/cupping"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
           )}
-        </div>
-      </header>
+        >
+          杯测列表
+        </Link>
+        <Link
+          href={`/production/roasts/${detail.session.roastBatchId}`}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11 tabular-nums",
+          )}
+        >
+          批次 {detail.roastBatchCode}
+        </Link>
+      </Toolbar>
 
       {error ? (
         <FormAlert tone="danger" title="杯测未完成">
@@ -230,8 +222,8 @@ export function CuppingSessionWorkspace({
 
       <section className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-3">
-          <h2 className="text-sm font-medium text-muted-foreground">评分</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 className="text-sm font-medium text-text-secondary">评分</h2>
+          <p className="text-sm text-text-secondary">
             合计{" "}
             <MetricValue>
               {totalPreview == null ? "—" : totalPreview.toFixed(2)}
@@ -257,10 +249,10 @@ export function CuppingSessionWorkspace({
       </section>
 
       <section className="flex flex-col gap-3 border-t border-border pt-4">
-        <h2 className="text-sm font-medium text-muted-foreground">
+        <h2 className="text-sm font-medium text-text-secondary">
           观察 / 缺陷标签
         </h2>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-tertiary">
           仅作观察记录，不自动等价为某种曲线病因。
         </p>
         <div className="grid gap-3 md:grid-cols-2">
@@ -299,7 +291,7 @@ export function CuppingSessionWorkspace({
       ) : null}
 
       <section className="flex flex-col gap-3 border-t border-border pt-4">
-        <h2 className="text-sm font-medium text-muted-foreground">
+        <h2 className="text-sm font-medium text-text-secondary">
           质量结论与库存联动
         </h2>
         {submitted ? (
@@ -314,7 +306,7 @@ export function CuppingSessionWorkspace({
                 }
               />
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-text-secondary">
               {detail.session.qualityApplied
                 ? `已将熟豆质量 ${detail.session.previousQualityStatus ? QUALITY_STATUS_LABEL[detail.session.previousQualityStatus] : "—"} → ${detail.session.appliedQualityStatus ? QUALITY_STATUS_LABEL[detail.session.appliedQualityStatus] : "—"}`
                 : "未改写熟豆质量状态（仅记录结论）"}

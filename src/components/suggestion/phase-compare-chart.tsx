@@ -43,7 +43,7 @@ export function PhaseCompareChart({ rows }: { rows: PhaseCompareRow[] }) {
 
   if (!mounted || rows.length === 0) {
     return (
-      <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+      <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-border text-sm text-text-secondary">
         {rows.length === 0 ? "暂无阶段占比可比较" : "图表加载中…"}
       </div>
     );
@@ -86,9 +86,9 @@ export function PhaseCompareChart({ rows }: { rows: PhaseCompareRow[] }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <ul className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground" aria-label="图例">
+      <ul className="mt-2 flex flex-wrap gap-3 text-xs text-text-secondary" aria-label="图例">
         <li className="flex items-center gap-1.5">
-          <span className="inline-block size-2.5 rounded-sm bg-muted-foreground" />
+          <span className="inline-block size-2.5 rounded-sm bg-text-secondary" />
           干燥段占比
         </li>
         <li className="flex items-center gap-1.5">
@@ -100,7 +100,7 @@ export function PhaseCompareChart({ rows }: { rows: PhaseCompareRow[] }) {
           发展段占比
         </li>
       </ul>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-xs text-text-secondary">
         图例外置；百分比仅为同机观察对比，不是固定 DTR/阶段目标。
       </p>
     </div>

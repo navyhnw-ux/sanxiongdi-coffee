@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { MetricValue } from "@/components/ui/metric";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { DEMO_LABEL } from "@/data/demo";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import {
   COMPARABILITY_LABEL,
@@ -76,65 +77,54 @@ export function SuggestionReportView({
   const qualityLabel = report.dataQuality
     .overallLabel as SuggestionQualityLabel;
 
+  const description = [
+    report.disclaimer,
+    `机器 ${report.machineName ?? "未指定"} · 规则 ${report.ruleVersion} · 最高等级 ${report.openness.maxLevel} · 禁止自动下发`,
+  ].join(" ");
+
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-              {report.batchCode}
-            </h1>
-            <StatusBadge
-              label={SUGGESTION_QUALITY_LABEL[qualityLabel]}
-              tone={suggestionQualityTone(qualityLabel)}
-            />
-            <StatusBadge label="建议 / 试验" tone="warning" />
-            {report.isDemoContext ? (
-              <Badge
-                variant="outline"
-                className="border-warning/40 bg-warning/15 text-warning-foreground"
-              >
-                {DEMO_LABEL}
-              </Badge>
-            ) : null}
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {report.disclaimer}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            机器 {report.machineName ?? "未指定"} · 规则{" "}
-            <span className="tabular-nums">{report.ruleVersion}</span>
-            {" · "}
-            最高等级 {report.openness.maxLevel} · 禁止自动下发
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/production/roasts/${report.roastBatchId}`}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "min-h-11",
-            )}
-          >
-            批次详情
-          </Link>
-          <Button
-            type="button"
-            className="min-h-11"
-            disabled={busy}
-            onClick={() => void regenerate()}
-          >
-            {busy ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                生成中
-              </>
-            ) : (
-              "重新生成并归档"
-            )}
-          </Button>
-        </div>
-      </header>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <Toolbar title={report.batchCode} description={description}>
+        <StatusBadge
+          label={SUGGESTION_QUALITY_LABEL[qualityLabel]}
+          tone={suggestionQualityTone(qualityLabel)}
+        />
+        <StatusBadge label="建议" tone="warning" />
+        {report.isDemoContext ? <DemoBadge /> : null}
+        <Link
+          href="/production/suggestions"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          建议引擎
+        </Link>
+        <Link
+          href={`/production/roasts/${report.roastBatchId}`}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          批次详情
+        </Link>
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => void regenerate()}
+        >
+          {busy ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              生成中
+            </>
+          ) : (
+            "重新生成并归档"
+          )}
+        </Button>
+      </Toolbar>
 
       {error ? (
         <FormAlert tone="danger" title="生成失败">
@@ -144,17 +134,17 @@ export function SuggestionReportView({
 
       <section className="flex flex-col gap-3 border-t border-border pt-5">
         <h2 className="text-sm font-medium text-foreground">数据质量诊断</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-text-secondary">
           优先级最高：质量不合格时不给出操作幅度。
         </p>
-        <ul className="space-y-1 text-sm text-muted-foreground">
+        <ul className="space-y-1 text-sm text-text-secondary">
           {report.dataQuality.notes.length === 0 ? (
             <li>未发现额外质量备注。</li>
           ) : (
             report.dataQuality.notes.map((n) => <li key={n}>· {n}</li>)
           )}
         </ul>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-tertiary">
           样本门槛：同机可比{" "}
           <MetricValue size="sm">{report.sampleGate.sameMachineCount}</MetricValue>{" "}
           / 杯测约{" "}
@@ -164,7 +154,7 @@ export function SuggestionReportView({
             {report.sampleGate.independentBatchCount}
           </MetricValue>
           {report.sampleGate.passesL3
-            ? " · 已达 L3 试验门槛（仍须人工确认）"
+            ? " · 已达 L3 门槛（仍须人工确认）"
             : " · 未达 L3，仅历史与假设"}
         </p>
       </section>
@@ -172,21 +162,22 @@ export function SuggestionReportView({
       <section className="flex flex-col gap-3 border-t border-border pt-5">
         <h2 className="text-sm font-medium text-foreground">同机历史批次</h2>
         {report.similarBatches.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-            暂无同机可比历史。跨机批次不会进入推荐列表。
-          </p>
+          <EmptyState
+            title="暂无同机可比历史"
+            description="跨机批次不会进入推荐列表。"
+          />
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="divide-y divide-border border border-border">
             {report.similarBatches.map((m) => (
               <li
                 key={m.batchId}
-                className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-1 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/production/suggestions/${m.batchId}`}
-                      className="font-medium underline-offset-2 hover:underline"
+                      className="font-medium tabular-nums underline-offset-2 hover:underline"
                     >
                       {m.batchCode}
                     </Link>
@@ -200,20 +191,13 @@ export function SuggestionReportView({
                             : "danger"
                       }
                     />
-                    {m.isDemo ? (
-                      <Badge
-                        variant="outline"
-                        className="border-warning/40 bg-warning/15 text-warning-foreground"
-                      >
-                        {DEMO_LABEL}
-                      </Badge>
-                    ) : null}
+                    {m.isDemo ? <DemoBadge /> : null}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-text-tertiary">
                     {m.reasons.slice(0, 3).join(" · ")}
                   </p>
                 </div>
-                <p className="text-sm tabular-nums text-muted-foreground">
+                <p className="text-sm tabular-nums text-text-secondary">
                   分 {m.score}
                   {m.meanCuppingTotal != null
                     ? ` · 杯测 ${m.meanCuppingTotal.toFixed(1)}`
@@ -227,9 +211,7 @@ export function SuggestionReportView({
 
       {chartRows.length >= 2 ? (
         <section className="flex flex-col gap-3 border-t border-border pt-5">
-          <h2 className="text-sm font-medium text-foreground">
-            阶段占比观察（试验）
-          </h2>
+          <h2 className="text-sm font-medium text-foreground">阶段占比观察</h2>
           <PhaseCompareChart rows={chartRows} />
         </section>
       ) : null}
@@ -242,7 +224,7 @@ export function SuggestionReportView({
           {report.recommendations.map((rec, idx) => (
             <li
               key={`${rec.level}-${idx}-${rec.title}`}
-              className="rounded-lg border border-border/80 px-4 py-4"
+              className="border border-border px-4 py-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge
@@ -251,21 +233,21 @@ export function SuggestionReportView({
                 />
                 <span className="font-medium">{rec.title}</span>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-text-secondary">
                 {rec.observation}
               </p>
               {rec.hypothesis ? (
                 <p className="mt-2 text-sm">
-                  <span className="text-muted-foreground">假设：</span>
+                  <span className="text-text-secondary">假设：</span>
                   {rec.hypothesis}
                 </p>
               ) : null}
               {rec.supportingEvidence.length > 0 ? (
                 <div className="mt-3">
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <p className="text-xs font-medium text-text-secondary">
                     支持证据
                   </p>
-                  <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                  <ul className="mt-1 space-y-0.5 text-xs text-text-tertiary">
                     {rec.supportingEvidence.map((e) => (
                       <li key={`${e.kind}-${e.summary}`}>· {e.summary}</li>
                     ))}
@@ -274,10 +256,10 @@ export function SuggestionReportView({
               ) : null}
               {rec.counterEvidence.length > 0 || rec.missingData.length > 0 ? (
                 <div className="mt-3">
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <p className="text-xs font-medium text-text-secondary">
                     反证 / 缺失
                   </p>
-                  <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                  <ul className="mt-1 space-y-0.5 text-xs text-text-tertiary">
                     {rec.counterEvidence.map((e) => (
                       <li key={`c-${e.summary}`}>· {e.summary}</li>
                     ))}
@@ -288,18 +270,18 @@ export function SuggestionReportView({
                 </div>
               ) : null}
               {rec.proposedExperiment ? (
-                <div className="mt-3 rounded-md border border-dashed border-border bg-muted/30 px-3 py-3 text-sm">
+                <div className="mt-3 border border-dashed border-border bg-bg-subtle px-3 py-3 text-sm">
                   <p className="font-medium">实验设计（须确认 · 不自动执行）</p>
-                  <p className="mt-1 text-muted-foreground">
+                  <p className="mt-1 text-text-secondary">
                     目标：{rec.proposedExperiment.objective}
                   </p>
-                  <p className="mt-1 text-muted-foreground">
+                  <p className="mt-1 text-text-secondary">
                     单主变量：{rec.proposedExperiment.changeOnePrimaryVariable}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-text-tertiary">
                     保持不变：{rec.proposedExperiment.keepConstant.join("、")}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-text-tertiary">
                     停止条件：{rec.proposedExperiment.stopConditions.join("；")}
                   </p>
                   <Link
@@ -314,11 +296,11 @@ export function SuggestionReportView({
                 </div>
               ) : null}
               {rec.risks.length > 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-2 text-xs text-text-tertiary">
                   风险：{rec.risks.join("；")}
                 </p>
               ) : null}
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-[11px] text-text-tertiary">
                 {rec.disclaimer}
               </p>
             </li>

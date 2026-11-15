@@ -11,6 +11,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { MetricValue } from "@/components/ui/metric";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatTimeZh, formatWeightGrams } from "@/lib/format";
 import {
@@ -87,44 +88,49 @@ export function RoastBatchDetailView({
     }
   }
 
+  const description = [
+    batch.operatorName,
+    formatTimeZh(batch.createdAt),
+    batch.targetNotes,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-display text-2xl tracking-tight text-brand-ink tabular-nums md:text-3xl">
-            {batch.batchCode}
-          </h1>
-          <StatusBadge
-            label={ROAST_STATUS_LABEL[batch.status]}
-            tone={roastStatusTone(batch.status)}
-          />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {batch.operatorName ? `${batch.operatorName} · ` : ""}
-          {formatTimeZh(batch.createdAt)}
-          {batch.targetNotes ? ` · ${batch.targetNotes}` : ""}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/production/roasts/${batch.id}/curve`}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "min-h-11 w-fit",
-            )}
-          >
-            曲线导入与分析
-          </Link>
-          <Link
-            href={`/production/suggestions/${batch.id}`}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "min-h-11 w-fit",
-            )}
-          >
-            建议引擎（试验）
-          </Link>
-        </div>
-      </header>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
+      <Toolbar title={batch.batchCode} description={description || undefined}>
+        <StatusBadge
+          label={ROAST_STATUS_LABEL[batch.status]}
+          tone={roastStatusTone(batch.status)}
+        />
+        <Link
+          href="/production/roasts"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          批次列表
+        </Link>
+        <Link
+          href={`/production/roasts/${batch.id}/curve`}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          曲线导入与分析
+        </Link>
+        <Link
+          href={`/production/suggestions/${batch.id}`}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          建议引擎
+        </Link>
+      </Toolbar>
 
       {error ? (
         <FormAlert tone="danger" title="操作未完成">
@@ -134,11 +140,11 @@ export function RoastBatchDetailView({
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">净领料</span>
+          <span className="text-xs text-text-tertiary">净领料</span>
           <MetricValue>{formatWeightGrams(netIssuedGrams)}</MetricValue>
         </div>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">计划投豆</span>
+          <span className="text-xs text-text-tertiary">计划投豆</span>
           <MetricValue>
             {batch.plannedInputGrams != null
               ? formatWeightGrams(batch.plannedInputGrams)
@@ -146,7 +152,7 @@ export function RoastBatchDetailView({
           </MetricValue>
         </div>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">实际投豆</span>
+          <span className="text-xs text-text-tertiary">实际投豆</span>
           <MetricValue>
             {batch.actualInputGrams != null
               ? formatWeightGrams(batch.actualInputGrams)
@@ -154,7 +160,7 @@ export function RoastBatchDetailView({
           </MetricValue>
         </div>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">下豆重量</span>
+          <span className="text-xs text-text-tertiary">下豆重量</span>
           <MetricValue>
             {batch.dropOutputGrams != null
               ? formatWeightGrams(batch.dropOutputGrams)
@@ -170,14 +176,14 @@ export function RoastBatchDetailView({
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">投入行</h2>
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <h2 className="text-sm font-medium text-text-secondary">投入行</h2>
+        <ul className="divide-y divide-border border border-border">
           {inputs.map((line) => (
             <li
               key={line.id}
               className="flex flex-col gap-1 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="tabular-nums text-muted-foreground">
+              <span className="tabular-nums text-text-tertiary">
                 #{line.lineNo}
               </span>
               <div className="flex flex-wrap gap-3">
@@ -292,7 +298,7 @@ export function RoastBatchDetailView({
                 {events.map((ev) => (
                   <li key={ev.id} className="flex justify-between gap-2">
                     <span>{EVENT_LABEL[ev.eventType] ?? ev.eventType}</span>
-                    <span className="tabular-nums text-muted-foreground">
+                    <span className="tabular-nums text-text-tertiary">
                       {formatTimeZh(ev.occurredAt)}
                     </span>
                   </li>
@@ -303,7 +309,7 @@ export function RoastBatchDetailView({
 
           <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <h2 className="text-sm font-medium">实际投入 / 产出</h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-tertiary">
               实际投豆 ≠ 领料量；下豆口径默认「下豆即刻」。
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
