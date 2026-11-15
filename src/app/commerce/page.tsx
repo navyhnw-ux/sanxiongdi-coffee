@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
-import { DemoBadge } from "@/components/ui/demo-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import { ensureDemoCommerceCatalog } from "@/services/commerce-service";
 
@@ -12,7 +11,7 @@ export default async function CommercePage() {
 
     const links = [
       { href: "/commerce/orders/new", label: "新建订单" },
-      { href: "/commerce/orders", label: "订单列表" },
+      { href: "/commerce/orders", label: "订单" },
       { href: "/commerce/shipments", label: "发货" },
       { href: "/commerce/returns", label: "退货" },
       { href: "/commerce/stocktakes", label: "盘点" },
@@ -24,15 +23,14 @@ export default async function CommercePage() {
         <Toolbar
           title="经营"
           description="确认订单后才可预留；出库与预留分离；退货先待检；盘点走调整流水。"
-        >
-          <DemoBadge />
-        </Toolbar>
-        <ul className="divide-y divide-border border border-border sm:grid sm:grid-cols-2 sm:divide-y-0">
+        />
+
+        <ul className="divide-y divide-border border border-border">
           {links.map((l) => (
-            <li key={l.href} className="border-b border-border sm:border-b sm:odd:border-r">
+            <li key={l.href}>
               <Link
                 href={l.href}
-                className="flex min-h-12 items-center px-3 text-sm text-foreground transition hover:bg-bg-subtle"
+                className="flex min-h-11 items-center px-3 py-3 text-sm text-foreground transition hover:bg-bg-subtle"
               >
                 {l.label}
               </Link>

@@ -123,8 +123,8 @@ export function StocktakeWorkspace({
       ) : null}
 
       <section className="flex max-w-xl flex-col gap-3">
-        <h2 className="font-display text-xl text-brand-ink">成品盘点</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="text-sm font-semibold text-foreground">成品盘点</h2>
+        <p className="text-xs text-text-tertiary">
           盘点不能直接覆盖余额；过账后写调整流水。有差异须填原因。
         </p>
         <Field label="成品 Lot">
@@ -172,12 +172,12 @@ export function StocktakeWorkspace({
       </section>
 
       <section className="flex max-w-xl flex-col gap-3">
-        <h2 className="font-display text-xl text-brand-ink">生豆单据冲销</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="text-sm font-semibold text-foreground">生豆单据冲销</h2>
+        <p className="text-xs text-text-tertiary">
           已过账单据不可删除；冲销生成反向流水。
         </p>
         {reversibleDocs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">暂无可冲销的已过账单据。</p>
+          <p className="text-sm text-text-secondary">暂无可冲销的已过账单据。</p>
         ) : (
           <>
             <Field label="单据">

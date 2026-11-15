@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
+import { buttonVariants } from "@/components/ui/button";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -10,6 +11,7 @@ import {
 } from "@/lib/order-labels";
 import type { ShipmentStatus } from "@/domain/order";
 import { listShipments } from "@/services/commerce-service";
+import { cn } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -27,7 +29,10 @@ export default async function ShipmentsPage() {
           {anyDemo ? <DemoBadge /> : null}
           <Link
             href="/commerce/orders"
-            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm text-foreground hover:bg-bg-subtle"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
             去订单
           </Link>

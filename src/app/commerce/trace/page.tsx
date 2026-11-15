@@ -110,7 +110,12 @@ export default async function TracePage({
                       o.id === selected ? "bg-primary/10" : "hover:bg-bg-subtle",
                     )}
                   >
-                    <span className="font-medium tabular-nums">{o.code}</span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="font-medium tabular-nums text-foreground">
+                        {o.code}
+                      </span>
+                      {o.isDemo ? <DemoBadge /> : null}
+                    </div>
                     <StatusBadge
                       label={ORDER_STATUS_LABEL[o.status as OrderStatus]}
                     />

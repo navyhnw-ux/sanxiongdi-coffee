@@ -152,7 +152,7 @@ export function OrderActions({
 
           <div className="flex flex-col gap-3 border-b border-border pb-4">
             <h3 className="font-medium">部分出库</h3>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-tertiary">
               须先预留；累计出库不得超过订购数量。
               {reservationId
                 ? ` 最近预留：${reservationId.slice(0, 8)}…`

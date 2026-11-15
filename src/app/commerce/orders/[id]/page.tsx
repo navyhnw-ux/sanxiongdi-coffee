@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withStudioDb } from "@/db/runtime";
-import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { DemoBadge } from "@/components/ui/demo-badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MetricValue } from "@/components/ui/metric";
+import { Toolbar } from "@/components/ui/toolbar";
 import { OrderActions } from "@/components/commerce/order-actions";
-import { DEMO_LABEL } from "@/data/demo";
 import {
   ORDER_STATUS_LABEL,
   orderStatusTone,
 } from "@/lib/order-labels";
 import type { OrderStatus } from "@/domain/order";
 import { getOrderDetail } from "@/services/commerce-service";
+import { cn } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -22,7 +24,7 @@ export default async function OrderDetailPage({
 }) {
   return withStudioDb(async (db, ownerId) => {
     const { id } = await params;
-    
+
     const detail = getOrderDetail(db, id, ownerId);
     if (!detail) notFound();
 
@@ -50,59 +52,54 @@ export default async function OrderDetailPage({
       }));
 
     return (
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap gap-3 text-sm">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title={detail.order.code}
+          description={`客户 ${detail.customer.name}`}
+        >
+          <StatusBadge
+            label={ORDER_STATUS_LABEL[detail.order.status as OrderStatus]}
+            tone={orderStatusTone(detail.order.status as OrderStatus)}
+          />
+          {detail.order.isDemo || detail.customer.isDemo ? (
+            <DemoBadge />
+          ) : null}
           <Link
             href="/commerce/orders"
-            className="text-muted-foreground hover:text-foreground"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
-            ← 订单列表
+            订单列表
           </Link>
           <Link
             href={`/commerce/trace?orderId=${detail.order.id}`}
-            className="text-muted-foreground hover:text-foreground"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
             全链路追溯
           </Link>
-        </div>
-
-        <header className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-              {detail.order.code}
-            </h1>
-            <StatusBadge
-              label={ORDER_STATUS_LABEL[detail.order.status as OrderStatus]}
-              tone={orderStatusTone(detail.order.status as OrderStatus)}
-            />
-            {detail.order.isDemo ? (
-              <Badge
-                variant="outline"
-                className="border-warning/40 bg-warning/15 text-warning-foreground"
-              >
-                {DEMO_LABEL}
-              </Badge>
-            ) : null}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            客户 {detail.customer.name}
-            {detail.customer.isDemo ? ` · ${DEMO_LABEL}` : ""}
-          </p>
-        </header>
+        </Toolbar>
 
         <section className="flex flex-col gap-2">
-          <h2 className="font-display text-xl text-brand-ink">商品行</h2>
-          <ul className="divide-y divide-border border-y border-border text-sm">
+          <h2 className="text-sm font-medium text-foreground">商品行</h2>
+          <ul className="divide-y divide-border border border-border text-sm">
             {detail.items.map((i) => (
               <li
                 key={i.id}
-                className="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between"
+                className="flex flex-col gap-1 px-3 py-3 sm:flex-row sm:justify-between"
               >
                 <span className="font-medium">
                   {i.skuName}
-                  <span className="text-muted-foreground"> · {i.skuCode}</span>
+                  <span className="tabular-nums text-text-tertiary">
+                    {" "}
+                    · {i.skuCode}
+                  </span>
                 </span>
-                <span className="text-muted-foreground">
+                <span className="text-text-secondary">
                   订{" "}
                   <MetricValue className="inline text-sm">
                     {i.quantityBags}
@@ -129,6 +126,5 @@ export default async function OrderDetailPage({
         />
       </div>
     );
-
   });
 }

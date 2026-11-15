@@ -90,8 +90,8 @@ export function ReturnWorkspace({
       ) : null}
 
       <section className="flex max-w-xl flex-col gap-3">
-        <h2 className="font-display text-xl text-brand-ink">登记退货</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="text-sm font-semibold text-foreground">登记退货</h2>
+        <p className="text-xs text-text-tertiary">
           退货先进入待检，不自动回到可售库存。
         </p>
         <Field label="成品 Lot">
@@ -128,14 +128,16 @@ export function ReturnWorkspace({
 
       {pending.length > 0 ? (
         <section className="flex flex-col gap-3">
-          <h2 className="font-display text-xl text-brand-ink">待检裁决</h2>
-          <ul className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-foreground">待检裁决</h2>
+          <ul className="divide-y divide-border border border-border">
             {pending.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-col gap-2 border-y border-border py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
-                <span className="text-sm font-medium">{r.id.slice(0, 8)}…</span>
+                <span className="text-sm font-medium tabular-nums text-foreground">
+                  {r.id.slice(0, 8)}…
+                </span>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     className="min-h-11"
