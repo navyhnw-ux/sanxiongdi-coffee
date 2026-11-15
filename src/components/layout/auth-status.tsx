@@ -31,7 +31,7 @@ export function AuthStatus() {
 
   if (!configured) {
     return (
-      <span className="hidden text-xs text-muted-foreground sm:inline">
+      <span className="hidden text-xs text-text-tertiary sm:inline">
         离线预览
       </span>
     );
@@ -39,7 +39,7 @@ export function AuthStatus() {
 
   if (!ready) {
     return (
-      <span className="text-xs text-muted-foreground" aria-live="polite">
+      <span className="text-xs text-text-tertiary" aria-live="polite">
         会话…
       </span>
     );
@@ -47,13 +47,16 @@ export function AuthStatus() {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden max-w-[10rem] truncate text-xs text-muted-foreground sm:inline" title={email ?? undefined}>
+      <span
+        className="hidden max-w-[10rem] truncate text-xs text-text-tertiary sm:inline"
+        title={email ?? undefined}
+      >
         {email ?? "已登录"}
       </span>
       <form action="/auth/logout" method="post">
         <button
           type="submit"
-          className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs text-text-secondary transition hover:bg-bg-subtle hover:text-foreground"
         >
           退出
         </button>

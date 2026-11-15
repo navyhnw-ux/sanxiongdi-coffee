@@ -24,7 +24,7 @@ import {
 import { importCurveFile } from "@/services/curve-service";
 
 const db = openDatabase(path.join(process.cwd(), ".data", "sprint1.sqlite"));
-const supplier = createSupplier(db, { name: "东非生豆商行" });
+const supplier = createSupplier(db, { name: "南洋生豆行" });
 if (!supplier.ok) throw new Error(supplier.error.message);
 const profile = createGreenBeanProfile(db, {
   name: "埃塞俄比亚 · 西达摩（水洗）",

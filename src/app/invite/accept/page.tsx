@@ -52,9 +52,14 @@ function AcceptInner() {
   }, [token]);
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-background px-4">
-      <div className="w-full max-w-md border border-border bg-bg-elevated p-6">
-        <h1 className="text-xl font-semibold text-foreground">接受邀请</h1>
+    <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 md:px-6">
+      <div className="w-full max-w-md border border-border bg-bg-elevated p-6 md:p-7">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-text-secondary">
+          三兄弟咖啡
+        </p>
+        <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-foreground">
+          接受邀请
+        </h1>
         <p
           className={cn(
             "mt-3 text-sm",

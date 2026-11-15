@@ -13,7 +13,7 @@ export default async function MovementsPage() {
     const movements = listMovements(db, ownerId, 100);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
         <Toolbar
           title="单据"
           description="库存流水只追加、不可改删；余额由流水在事务内投影。"

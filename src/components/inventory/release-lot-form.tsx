@@ -81,7 +81,7 @@ export function ReleaseLotForm({
     >
       <div className="space-y-1">
         <h2 className="text-base font-medium text-foreground">质量放行</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-text-secondary">
           将待检转为已放行，不改变实物在库。当前待检{" "}
           <MetricValue size="sm">{formatWeightGrams(pendingGrams)}</MetricValue>
           。
@@ -127,7 +127,11 @@ export function ReleaseLotForm({
           正在更新质量状态与库存流水，请勿重复提交。
         </FormAlert>
       ) : null}
-      <Button type="submit" className="min-h-11 gap-2" disabled={saving}>
+      <Button
+        type="submit"
+        className="min-h-11 gap-2 bg-primary text-text-on-primary hover:bg-primary-hover"
+        disabled={saving}
+      >
         {saving ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -136,7 +140,7 @@ export function ReleaseLotForm({
         ) : (
           <>
             确认放行{" "}
-            <MetricValue size="sm" className="text-primary-foreground">
+            <MetricValue size="sm" className="text-text-on-primary">
               {grams || "—"} g
             </MetricValue>
           </>

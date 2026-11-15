@@ -63,7 +63,7 @@ function LoginForm() {
     setMessage(null);
 
     if (!configured) {
-      setError("当前未连接云端，请使用离线预览，或由管理员完成云端配置后再登录。");
+      setError("当前未连接云端，请使用离线预览，或由老板完成云端配置后再登录。");
       return;
     }
 
@@ -326,7 +326,7 @@ export function mapAuthError(raw: string): string {
     return "尝试过于频繁，请稍后再试";
   }
   if (lower.includes("user not found")) {
-    return "账号不存在，请联系工作室管理员开通";
+    return "账号不存在，请联系工作室老板开通";
   }
   if (lower.includes("network") || lower.includes("fetch") || lower.includes("failed to fetch")) {
     return "网络不可用，请检查连接后重试";

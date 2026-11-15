@@ -10,6 +10,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 
 type Mode = "existing" | "new_lot";
@@ -99,7 +100,7 @@ export function GoodsReceiptForm({
 
       if (!targetLotId) {
         setPhase("idle");
-        setError("请选择已有 Lot，或切换到「新建 Lot 并入库」。");
+        setError("请选择已有批次，或切换到「新建批次并入库」。");
         return;
       }
 
@@ -149,17 +150,13 @@ export function GoodsReceiptForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto flex max-w-3xl flex-col gap-6"
+      className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6"
       aria-busy={saving}
     >
-      <div className="space-y-1">
-        <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-          生豆入库
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          过账后写入库存流水并更新余额投影；已过账单据不可直接编辑，只能冲销。
-        </p>
-      </div>
+      <Toolbar
+        title="生豆入库"
+        description="过账后写入库存流水并更新余额投影；已过账单据不可直接编辑，只能冲销。"
+      />
 
       <section className="flex flex-col gap-4 border-b border-border pb-5">
         <div className="flex flex-wrap gap-2">
@@ -170,7 +167,7 @@ export function GoodsReceiptForm({
             onClick={() => setMode("existing")}
             disabled={!lots.length || saving}
           >
-            已有 Lot
+            已有批次
           </Button>
           <Button
             type="button"
@@ -179,12 +176,12 @@ export function GoodsReceiptForm({
             onClick={() => setMode("new_lot")}
             disabled={saving}
           >
-            新建 Lot 并入库
+            新建批次并入库
           </Button>
         </div>
 
         {mode === "existing" ? (
-          <Field label="生豆 Lot" htmlFor="lot-id">
+          <Field label="生豆批次" htmlFor="lot-id">
             <NativeSelect
               id="lot-id"
               value={lotId}
@@ -329,7 +326,7 @@ export function GoodsReceiptForm({
       {saving ? (
         <FormAlert tone="info" title="正在处理">
           {phase === "creating_lot"
-            ? "正在创建供应商 / 生豆档案 / Lot…"
+            ? "正在创建供应商、生豆档案与批次…"
             : "正在过账库存流水并更新余额投影，请勿重复提交。"}
         </FormAlert>
       ) : null}
@@ -337,18 +334,18 @@ export function GoodsReceiptForm({
       <Button
         type="submit"
         size="lg"
-        className="min-h-11 gap-2"
+        className="min-h-11 gap-2 bg-primary text-text-on-primary hover:bg-primary-hover"
         disabled={saving}
       >
         {saving ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            {phase === "creating_lot" ? "创建 Lot 中…" : "过账中…"}
+            {phase === "creating_lot" ? "创建批次中…" : "过账中…"}
           </>
         ) : (
           <>
             确认入库{" "}
-            <MetricValue size="sm" className="text-primary-foreground">
+            <MetricValue size="sm" className="text-text-on-primary">
               {quantityKg || "—"} kg
             </MetricValue>
           </>
