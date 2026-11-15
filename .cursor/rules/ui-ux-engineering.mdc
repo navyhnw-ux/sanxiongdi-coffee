@@ -1,0 +1,56 @@
+---
+description: UI/UX and frontend engineering for 三兄弟咖啡 (tokens, layout, loading, errors, charts)
+alwaysApply: true
+---
+
+# UI/UX 与前端工程约束
+
+约束**怎么写 UI/前端**；不授权提前实现未排期 Sprint 业务。
+
+## 0. 技术栈
+
+- Next.js App Router、TypeScript strict、Tailwind CSS、Lucide Icons、shadcn/ui。
+
+## 1. Design Tokens only
+
+- 只用 `src/app/globals.css` / `@theme` 中的 token 类。
+- **禁止** `style={{ ... }}`；**禁止**组件内未入主题的 `#hex`、随意 `px` 魔数。
+- 品牌：低饱和深咖啡绿 `primary` / `brand-primary`；暖砂背景 `background` / `surface`；柔和灰边框 `border`。
+- 状态色（仅表状态）：
+  - 红 `destructive` / `status-danger` = 隔离 / 错误 / 不合格
+  - 黄 `warning` / `status-warning` = 待复测 / 预警 / 待处理
+  - 绿 `success` / `status-ok` = 合格 / 放行 / 成功
+- 触控：`min-h-11`（≈44px），不要裸写 `h-[44px]`。
+- 例外：宿主 API（如 `viewport.themeColor`）若必须字面色，须注释对齐 token，不得另造色板。
+
+## 2. 小步快跑与组件
+
+- 顺序：纯函数+类型+测试 → 原子组件 → 页面组装。
+- 复用 shadcn；不要一次性巨型页面或巨型状态机文件。
+- 不要引入未安装的包；不要改无关全局配置；保持 TS strict。
+
+## 3. 布局
+
+- 主布局只用 Flex / Grid；禁止 `absolute` 做主排版。
+- `fixed`/`sticky` 仅壳层（顶栏/底栏/侧栏）。
+- 避免 Card Overload：优先细边框分区 + 留白；同一视口不要层层套 Card。
+
+## 4. 数据密集与数字
+
+- 温度、时间、RoR、库存数量、看板统计必须 `tabular-nums`（可用 `MetricValue`）。
+- 桌面：提高信息密度与快捷操作；移动端/现场：大按钮、少长文本输入、多点选。
+
+## 5. 微交互与错误
+
+- 库存过账、导入、提交必须有 Loading（按钮 spinner / 骨架 / 进度文案）。
+- 错误提示必须是**业务可读原因**（映射 domain error code），例如「数据缺口过大，此区间无法可靠计算 RoR」；禁止只显示「500」或空白失败。
+
+## 6. 曲线图表（Sprint 3）
+
+- BT/ET、RoR 用 Recharts 或 ECharts；不要原生 SVG 盲目手绘。
+- Sprint 1 不做曲线页。
+
+## 7. 验收
+
+- 关键页截图检查溢出、对齐、间距、对比度。
+- 演示数据必须标注；真实业务不得用 mock 冒充。

@@ -1,0 +1,253 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  findActiveGroup,
+  isNavActive,
+  mobileMoreIcon,
+  mobilePrimaryTabs,
+  navGroups,
+} from "./nav-items";
+import { demoStudio } from "@/data/demo";
+import { formatDateZh } from "@/lib/format";
+import { AuthStatus } from "./auth-status";
+import { OfflineIndicator } from "./offline-indicator";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [moreOpen, setMoreOpen] = useState(false);
+  const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
+
+  function toggleGroup(id: string) {
+    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  const MoreIcon = mobileMoreIcon;
+  const moreActive =
+    moreOpen ||
+    (!!activeGroup &&
+      !mobilePrimaryTabs.some((g) => g.id === activeGroup.id));
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1440px]">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+        <div className="border-b border-sidebar-border px-4 py-5">
+          <p className="text-lg font-semibold tracking-tight text-sidebar-primary">
+            三兄弟咖啡
+          </p>
+          <p className="mt-0.5 text-xs text-sidebar-foreground/70">
+            烘焙台账 · 曲线台
+          </p>
+        </div>
+        <nav
+          className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
+          aria-label="主导航"
+        >
+          {navGroups.map((group) => {
+            const GroupIcon = group.icon;
+            const isOpen = !collapsed[group.id];
+            const groupActive = activeGroup?.id === group.id;
+            return (
+              <div key={group.id} className="mb-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className={cn(
+                    "flex w-full min-h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
+                    groupActive
+                      ? "bg-sidebar-active text-sidebar-accent-foreground"
+                      : "text-sidebar-foreground/75 hover:bg-sidebar-hover",
+                  )}
+                  aria-expanded={isOpen}
+                >
+                  <GroupIcon className="size-3.5 shrink-0" aria-hidden />
+                  <span className="flex-1">{group.label}</span>
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 transition-transform",
+                      !isOpen && "-rotate-90",
+                    )}
+                    aria-hidden
+                  />
+                </button>
+                {isOpen ? (
+                  <ul className="mt-0.5 space-y-0.5 pl-1">
+                    {group.items.map((item) => {
+                      const active = isNavActive(pathname, item.href);
+                      const ItemIcon = item.icon;
+                      return (
+                        <li key={`${group.id}-${item.href}-${item.label}`}>
+                          <Link
+                            href={item.href}
+                            className={cn(
+                              "flex min-h-9 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+                              active
+                                ? "bg-sidebar-active font-medium text-sidebar-accent-foreground"
+                                : "text-sidebar-foreground/80 hover:bg-sidebar-hover hover:text-sidebar-accent-foreground",
+                            )}
+                          >
+                            {ItemIcon ? (
+                              <ItemIcon className="size-3.5 opacity-80" aria-hidden />
+                            ) : null}
+                            {item.label}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-foreground/65">
+          机边只读 · 不下发控制指令
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col bg-background">
+        <header className="sticky top-0 z-20 border-b border-border bg-bg-elevated px-4 py-2.5 md:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 md:hidden">
+              <p className="text-base font-semibold text-foreground">三兄弟咖啡</p>
+              <p className="truncate text-xs text-text-tertiary">
+                {formatDateZh()} · {demoStudio.name}
+              </p>
+            </div>
+            <div className="hidden min-w-0 md:block">
+              <p className="text-sm text-text-secondary">
+                {formatDateZh()} · {demoStudio.name}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <OfflineIndicator />
+              <AuthStatus />
+              <button
+                type="button"
+                className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-bg-elevated text-text-secondary transition hover:bg-bg-subtle"
+                aria-label="搜索"
+              >
+                <Search className="size-4" />
+              </button>
+              <div
+                className="flex size-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-text-on-primary"
+                aria-hidden
+              >
+                三
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] md:px-6 md:pt-6 md:pb-6">
+          {children}
+        </main>
+
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg-elevated pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+          aria-label="底部导航"
+        >
+          <ul className="mx-auto grid max-w-lg grid-cols-5">
+            {mobilePrimaryTabs.map((group) => {
+              const active =
+                !moreOpen && activeGroup?.id === group.id;
+              const Icon = group.icon;
+              return (
+                <li key={group.id}>
+                  <Link
+                    href={group.href}
+                    onClick={() => setMoreOpen(false)}
+                    className={cn(
+                      "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors",
+                      active
+                        ? "font-medium text-primary"
+                        : "text-text-tertiary hover:text-foreground",
+                    )}
+                  >
+                    <Icon className="size-5" aria-hidden />
+                    {group.label}
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                className={cn(
+                  "flex w-full min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors",
+                  moreActive
+                    ? "font-medium text-primary"
+                    : "text-text-tertiary hover:text-foreground",
+                )}
+                aria-expanded={moreOpen}
+                aria-controls="mobile-more-sheet"
+              >
+                <MoreIcon className="size-5" aria-hidden />
+                更多
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        {moreOpen ? (
+          <div
+            className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/30 md:hidden"
+            role="presentation"
+            onClick={() => setMoreOpen(false)}
+          >
+            <div
+              id="mobile-more-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="更多导航"
+              className="max-h-[70dvh] overflow-y-auto rounded-t-lg border border-border bg-bg-elevated pb-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <p className="text-sm font-semibold text-foreground">更多</p>
+                <button
+                  type="button"
+                  className="inline-flex size-10 items-center justify-center rounded-md text-text-secondary"
+                  onClick={() => setMoreOpen(false)}
+                  aria-label="关闭"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="space-y-4 p-4">
+                {navGroups
+                  .filter((g) => !mobilePrimaryTabs.some((t) => t.id === g.id))
+                  .map((group) => (
+                    <div key={group.id}>
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+                        {group.label}
+                      </p>
+                      <ul className="divide-y divide-border rounded-md border border-border">
+                        {group.items.map((item) => (
+                          <li key={`${group.id}-more-${item.href}`}>
+                            <Link
+                              href={item.href}
+                              onClick={() => setMoreOpen(false)}
+                              className="flex min-h-12 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle"
+                            >
+                              {item.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
