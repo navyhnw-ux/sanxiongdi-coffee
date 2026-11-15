@@ -14,12 +14,13 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { DemoBadge } from "@/components/ui/demo-badge";
+import { FitViewOnResize } from "@/components/flow/fit-view-on-resize";
 import { FlowDetailPanel } from "@/components/flow/flow-detail-panel";
 import { FlowMetricEdge, type MetricRfEdge } from "@/components/flow/flow-metric-edge";
 import { FlowMobileSteps } from "@/components/flow/flow-mobile-steps";
 import { FlowStageNode, type StageRfNode } from "@/components/flow/flow-stage-node";
 import { FlowTimeline } from "@/components/flow/flow-timeline";
-import { layoutWithDagre } from "@/components/flow/layout-with-dagre";
+import { layoutProductionFlow } from "@/components/flow/layout-with-dagre";
 import { RoasterIsometric } from "@/components/flow/roaster-isometric";
 import {
   FLOW_EDGES,
@@ -33,6 +34,43 @@ import { cn } from "@/lib/utils";
 
 const nodeTypes = { stage: FlowStageNode } satisfies NodeTypes;
 const edgeTypes = { metric: FlowMetricEdge } satisfies EdgeTypes;
+
+/** 边的手柄：配合三列折行布局 */
+const EDGE_HANDLES: Record<
+  string,
+  { sourceHandle?: string; targetHandle?: string; labelOffsetY?: number }
+> = {
+  "e-intake-qc": { sourceHandle: "right", targetHandle: "left" },
+  "e-qc-plan": { sourceHandle: "right", targetHandle: "left" },
+  "e-plan-roast": {
+    sourceHandle: "bottom",
+    targetHandle: "top",
+    labelOffsetY: 8,
+  },
+  "e-roast-cupping": { sourceHandle: "right", targetHandle: "left" },
+  "e-cupping-release": { sourceHandle: "right", targetHandle: "left" },
+  "e-release-roasted": {
+    sourceHandle: "bottom",
+    targetHandle: "top",
+    labelOffsetY: 8,
+  },
+  "e-roasted-ship": { sourceHandle: "right", targetHandle: "left" },
+  "e-qc-quarantine": {
+    sourceHandle: "bottom",
+    targetHandle: "top",
+    labelOffsetY: -14,
+  },
+  "e-release-quarantine": {
+    sourceHandle: "right",
+    targetHandle: "left",
+    labelOffsetY: 14,
+  },
+  "e-cupping-roast": {
+    sourceHandle: "left",
+    targetHandle: "right",
+    labelOffsetY: 18,
+  },
+};
 
 function buildGraph(selectedId: string | null) {
   const holdSet = new Set<FlowStageId>(FLOW_HOLD_PATH);
@@ -48,6 +86,7 @@ function buildGraph(selectedId: string | null) {
     data: {
       ...stage,
       isHoldPath: showHold ? stage.isHoldPath : false,
+      isProblemSource: showHold ? stage.isProblemSource : false,
     },
   }));
 
@@ -57,36 +96,36 @@ function buildGraph(selectedId: string | null) {
       ((e.kind === "hold" && holdSet.has(e.source) && holdSet.has(e.target)) ||
         (e.kind === "main" &&
           holdSet.has(e.source) &&
-          holdSet.has(e.target) &&
-          FLOW_HOLD_PATH.includes(e.source) &&
-          FLOW_HOLD_PATH.includes(e.target)));
+          holdSet.has(e.target)));
+    const handles = EDGE_HANDLES[e.id] ?? {};
     return {
       id: e.id,
       source: e.source,
       target: e.target,
       type: "metric",
+      sourceHandle: handles.sourceHandle,
+      targetHandle: handles.targetHandle,
       data: {
         kg: e.kg,
         rateLabel: e.rateLabel,
         kind: e.kind,
         onHoldPath,
+        labelOffsetY: handles.labelOffsetY,
       },
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        width: 14,
-        height: 14,
-        color: onHoldPath
+        width: 16,
+        height: 16,
+        color: onHoldPath || e.kind === "hold"
           ? "var(--status-hold)"
           : e.kind === "return"
             ? "var(--accent-orange)"
-            : e.kind === "hold"
-              ? "var(--status-hold)"
-              : "var(--border-strong)",
+            : "var(--border-strong)",
       },
     };
   });
 
-  const nodes = layoutWithDagre(rawNodes, rawEdges, "LR");
+  const nodes = layoutProductionFlow(rawNodes);
   return { nodes, edges: rawEdges };
 }
 
@@ -110,7 +149,10 @@ function FlowCanvas({
   );
 
   return (
-    <div className="relative h-full min-h-[420px] w-full" data-testid="flow-canvas">
+    <div
+      className="relative h-full min-h-[520px] w-full"
+      data-testid="flow-canvas"
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -119,18 +161,27 @@ function FlowCanvas({
         onNodeClick={onNodeClick}
         onPaneClick={() => onSelect(null)}
         fitView
-        fitViewOptions={{ padding: 0.18 }}
-        minZoom={0.45}
-        maxZoom={1.4}
+        fitViewOptions={{
+          padding: 0.1,
+          minZoom: 0.85,
+          maxZoom: 1.05,
+        }}
+        minZoom={0.8}
+        maxZoom={1.15}
         proOptions={{ hideAttribution: true }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable
+        defaultEdgeOptions={{ zIndex: 1 }}
       >
-        <Background gap={22} size={1} color="var(--border)" />
-        <Controls showInteractive={false} />
+        <Background gap={24} size={1} color="var(--border)" />
+        <Controls
+          showInteractive={false}
+          position="bottom-right"
+          className="!m-3"
+        />
+        <FitViewOnResize nodes={nodes} edges={edges} />
       </ReactFlow>
-      <RoasterIsometric className="pointer-events-none absolute bottom-3 left-3 h-24 w-auto text-border-strong opacity-50" />
     </div>
   );
 }
@@ -146,9 +197,9 @@ export function ProductionFlowOverview({
 
   return (
     <div className="flow-overview -mx-4 flex min-h-[calc(100dvh-7rem)] flex-col bg-background md:-mx-6">
-      <header className="relative overflow-hidden border-b border-border px-4 pb-5 pt-2 md:px-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 max-w-3xl">
+      <header className="border-b border-border px-4 pb-5 pt-2 md:px-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="min-w-0 max-w-2xl flex-1">
             <p className="text-xs font-medium tracking-wide text-text-tertiary">
               生产 · 流程总览
             </p>
@@ -158,28 +209,32 @@ export function ProductionFlowOverview({
             <p className="mt-2 max-w-xl text-sm text-text-secondary">
               从生豆入库到出库的流转链路。连线标注重量与合格率；隔离批次以红色路径追溯至问题源头。
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <DemoBadge />
+              <button
+                type="button"
+                data-testid="select-hold-path"
+                onClick={() => setSelectedId("quarantine")}
+                className={cn(
+                  "min-h-11 rounded-md border px-3 text-sm",
+                  holdActive
+                    ? "border-status-hold bg-status-hold-bg text-status-hold"
+                    : "border-border text-text-secondary hover:bg-bg-subtle",
+                )}
+              >
+                查看隔离路径
+              </button>
+            </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <DemoBadge />
-            <button
-              type="button"
-              data-testid="select-hold-path"
-              onClick={() => setSelectedId("quarantine")}
-              className={cn(
-                "min-h-11 rounded-md border px-3 text-sm",
-                holdActive
-                  ? "border-status-hold bg-status-hold-bg text-status-hold"
-                  : "border-border text-text-secondary hover:bg-bg-subtle",
-              )}
-            >
-              查看隔离路径
-            </button>
+          <div
+            className="hidden shrink-0 self-center rounded-md border border-border bg-bg-elevated/80 px-3 py-2 md:block"
+            aria-hidden
+          >
+            <RoasterIsometric className="h-[120px] w-auto text-foreground/55" />
           </div>
         </div>
-        <RoasterIsometric className="pointer-events-none absolute -right-2 top-0 hidden h-36 w-auto text-border-strong opacity-40 md:block" />
       </header>
 
-      {/* Mobile vertical steps */}
       <div className="px-4 py-4 md:hidden">
         <FlowMobileSteps
           stages={FLOW_STAGES}
@@ -197,8 +252,7 @@ export function ProductionFlowOverview({
         ) : null}
       </div>
 
-      {/* Desktop: canvas + detail */}
-      <div className="hidden min-h-0 flex-1 md:grid md:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="hidden min-h-0 flex-1 md:grid md:grid-cols-[minmax(0,1fr)_268px]">
         <ReactFlowProvider>
           <FlowCanvas selectedId={selectedId} onSelect={setSelectedId} />
         </ReactFlowProvider>
@@ -208,12 +262,7 @@ export function ProductionFlowOverview({
         />
       </div>
 
-      <div className="hidden md:block">
-        <FlowTimeline data={FLOW_TIMELINE} />
-      </div>
-      <div className="md:hidden">
-        <FlowTimeline data={FLOW_TIMELINE} />
-      </div>
+      <FlowTimeline data={FLOW_TIMELINE} />
     </div>
   );
 }
