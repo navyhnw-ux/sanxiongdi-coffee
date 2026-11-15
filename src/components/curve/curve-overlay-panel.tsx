@@ -22,7 +22,7 @@ import { readCssVar } from "@/lib/css-var";
 import { ROAST_STATUS_LABEL, roastStatusTone } from "@/lib/roast-labels";
 import { cn } from "@/lib/utils";
 import type { RoastBatchStatus } from "@/domain/roast-batch";
-import type { RoastSample } from "@/domain/types";
+import type { RoastSample, RoRPoint } from "@/domain/types";
 
 type BatchOption = {
   id: string;
@@ -36,17 +36,11 @@ type Series = {
   batchCode: string;
   isDemo: boolean;
   samples: RoastSample[];
+  rorPoints: RoRPoint[];
 };
 
-const SERIES_KEYS = ["s0", "s1", "s2", "s3", "s4", "s5"] as const;
-const SERIES_VARS = [
-  "--series-1",
-  "--series-2",
-  "--series-3",
-  "--series-4",
-  "--series-5",
-  "--series-6",
-] as const;
+const SERIES_DASH = ["0", "6 4", "2 3", "8 3 2 3", "1 4", "10 4 2 4"] as const;
+const SERIES_OPACITY = [1, 0.88, 0.76, 0.92, 0.8, 0.7] as const;
 
 function formatMmSs(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
@@ -58,37 +52,66 @@ function subscribeNoop() {
   return () => {};
 }
 
+function metricKey(kind: "bt" | "et" | "ror", idx: number) {
+  return `${kind}${idx}`;
+}
+
 export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const [selected, setSelected] = useState<string[]>([]);
   const [series, setSeries] = useState<Series[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showBt, setShowBt] = useState(true);
+  const [showEt, setShowEt] = useState(false);
+  const [showRor, setShowRor] = useState(false);
 
   const colors = useMemo(() => {
-    if (!mounted) return SERIES_VARS.map(() => "#1f4e40");
-    return SERIES_VARS.map((v, i) =>
-      readCssVar(v, ["#1f4e40", "#9a4e24", "#2f5f7a", "#6b5a8a", "#7a6a32", "#3e5c4a"][i]!),
-    );
+    if (!mounted) {
+      return {
+        bt: "#1f4e40",
+        et: "#9a4e24",
+        ror: "#2f5f7a",
+        border: "#d4d0c6",
+        tick: "#6b645b",
+      };
+    }
+    return {
+      bt: readCssVar("--curve-bt", "#1f4e40"),
+      et: readCssVar("--curve-et", "#9a4e24"),
+      ror: readCssVar("--curve-ror", "#2f5f7a"),
+      border: readCssVar("--border", "#d4d0c6"),
+      tick: readCssVar("--text-tertiary", "#6b645b"),
+    };
   }, [mounted]);
 
   const chartData = useMemo(() => {
     if (!series?.length) return [];
     const byT = new Map<number, Record<string, number | string>>();
+
     series.forEach((s, idx) => {
-      const key = SERIES_KEYS[idx]!;
       const step = s.samples.length > 500 ? 2 : 1;
       for (let i = 0; i < s.samples.length; i += step) {
         const sample = s.samples[i]!;
-        if (sample.btC == null) continue;
         const row = byT.get(sample.tSeconds) ?? {
           tSeconds: sample.tSeconds,
           tLabel: formatMmSs(sample.tSeconds),
         };
-        row[key] = sample.btC;
+        if (sample.btC != null) row[metricKey("bt", idx)] = sample.btC;
+        if (sample.etC != null) row[metricKey("et", idx)] = sample.etC;
         byT.set(sample.tSeconds, row);
       }
+      for (const p of s.rorPoints) {
+        if (p.valueCPerMin == null) continue;
+        const row = byT.get(p.tSeconds) ?? {
+          tSeconds: p.tSeconds,
+          tLabel: formatMmSs(p.tSeconds),
+        };
+        row[metricKey("ror", idx)] = p.valueCPerMin;
+        byT.set(p.tSeconds, row);
+      }
     });
+
     return [...byT.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([, row]) => row);
@@ -125,19 +148,21 @@ export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
         }
         const run = json.value as {
           samples?: RoastSample[];
+          rorPoints?: RoRPoint[];
           isDemo?: boolean;
         } | null;
         if (!run?.samples?.length) {
           setError(
-            `批次 ${opt?.batchCode ?? id} 尚无曲线。请先导入 Artisan / Cropster 曲线后再叠加。`,
+            `批次 ${opt?.batchCode ?? id} 尚无曲线。请先导入曲线后再叠加。`,
           );
           return;
         }
         loaded.push({
           id,
           batchCode: opt?.batchCode ?? id,
-          isDemo: Boolean(run.isDemo || opt?.isDemo),
+          isDemo: Boolean(opt?.isDemo),
           samples: run.samples,
+          rorPoints: run.rorPoints ?? [],
         });
       }
       setSeries(loaded);
@@ -148,11 +173,14 @@ export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
     }
   }
 
+  const hasTempAxis = showBt || showEt;
+  const hasRorAxis = showRor;
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <Toolbar
         title="曲线对比"
-        description="叠加 2–6 条批次的豆温（BT）曲线，便于对照走势；不展示机密参数。"
+        description="叠加 2–6 条批次曲线。默认显示豆温（BT）；可随时打开环境温（ET）与升温速率（RoR）。不展示机密参数。"
       >
         <button
           type="button"
@@ -173,6 +201,39 @@ export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
           )}
         </button>
       </Toolbar>
+
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="曲线通道"
+      >
+        {(
+          [
+            { key: "bt", label: "BT", on: showBt, set: setShowBt, swatch: "bg-curve-bt" },
+            { key: "et", label: "ET", on: showEt, set: setShowEt, swatch: "bg-curve-et" },
+            { key: "ror", label: "RoR", on: showRor, set: setShowRor, swatch: "bg-curve-ror" },
+          ] as const
+        ).map((ch) => (
+          <button
+            key={ch.key}
+            type="button"
+            aria-pressed={ch.on}
+            onClick={() => ch.set(!ch.on)}
+            className={cn(
+              "inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors",
+              ch.on
+                ? "border-border-strong bg-primary/10 text-foreground"
+                : "border-border bg-bg-elevated text-text-secondary hover:bg-bg-subtle",
+            )}
+          >
+            <span className={cn("size-2.5 rounded-sm", ch.swatch)} aria-hidden />
+            {ch.label}
+          </button>
+        ))}
+        <p className="text-xs text-text-tertiary">
+          多批次用线型与透明度区分；同色系对应同一通道。
+        </p>
+      </div>
 
       {error ? (
         <FormAlert tone="danger" title="无法叠加">
@@ -241,66 +302,174 @@ export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
       ) : null}
 
       {series && chartData.length > 0 ? (
-        <section className="border border-border bg-bg-elevated p-3 md:p-4" aria-label="叠加图">
-          <div className="mb-3 flex flex-wrap gap-2">
-            {series.map((s, i) => (
-              <span key={s.id} className="inline-flex items-center gap-2 text-xs">
-                <span
-                  className="inline-block size-2.5 rounded-sm"
-                  style={{ background: colors[i] }}
-                  aria-hidden
-                />
-                <span className="tabular-nums text-foreground">{s.batchCode}</span>
-                {s.isDemo ? <DemoBadge /> : null}
-              </span>
-            ))}
-          </div>
-          <div className="w-full overflow-x-auto">
-            <LineChart width={920} height={360} data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-              <CartesianGrid stroke={readCssVar("--border", "#d4d0c6")} strokeDasharray="3 3" />
-              <XAxis
-                dataKey="tSeconds"
-                type="number"
-                tickFormatter={(v) => formatMmSs(Number(v))}
-                stroke={readCssVar("--text-tertiary", "#6b645b")}
-                tick={{ fontSize: 11 }}
-              />
-              <YAxis
-                domain={[80, "auto"]}
-                unit="°"
-                stroke={readCssVar("--text-tertiary", "#6b645b")}
-                tick={{ fontSize: 11 }}
-                width={42}
-              />
-              <Tooltip
-                labelFormatter={(v) => formatMmSs(Number(v))}
-                formatter={(value, name) => {
-                  const idx = SERIES_KEYS.indexOf(name as (typeof SERIES_KEYS)[number]);
-                  const label = idx >= 0 ? series[idx]?.batchCode ?? name : name;
-                  return [`${Number(value).toFixed(1)}°`, label];
-                }}
-              />
-              <Legend
-                formatter={(value) => {
-                  const idx = SERIES_KEYS.indexOf(value as (typeof SERIES_KEYS)[number]);
-                  return idx >= 0 ? series[idx]?.batchCode ?? value : value;
-                }}
-              />
-              {series.map((_, i) => (
-                <Line
-                  key={SERIES_KEYS[i]}
-                  type="monotone"
-                  dataKey={SERIES_KEYS[i]}
-                  name={SERIES_KEYS[i]}
-                  stroke={colors[i]}
-                  dot={false}
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                  connectNulls
-                />
-              ))}
-            </LineChart>
-          </div>
+        <section
+          className="border border-border bg-bg-elevated p-3 md:p-4"
+          aria-label="叠加图"
+        >
+          {!showBt && !showEt && !showRor ? (
+            <p className="py-8 text-center text-sm text-text-secondary">
+              请至少打开一个通道（BT / ET / RoR）。
+            </p>
+          ) : (
+            <>
+              <div className="mb-3 flex flex-wrap gap-3">
+                {series.map((s, i) => (
+                  <span
+                    key={s.id}
+                    className="inline-flex items-center gap-2 text-xs"
+                  >
+                    <span
+                      className="inline-block h-0.5 w-6"
+                      style={{
+                        background: colors.bt,
+                        opacity: SERIES_OPACITY[i],
+                        borderTop:
+                          SERIES_DASH[i] === "0"
+                            ? undefined
+                            : `2px dashed ${colors.bt}`,
+                      }}
+                      aria-hidden
+                    />
+                    <span className="tabular-nums text-foreground">
+                      {s.batchCode}
+                    </span>
+                    {s.isDemo ? <DemoBadge /> : null}
+                  </span>
+                ))}
+              </div>
+              <div className="w-full overflow-x-auto">
+                <LineChart
+                  width={920}
+                  height={360}
+                  data={chartData}
+                  margin={{ top: 8, right: hasRorAxis ? 48 : 12, left: 0, bottom: 8 }}
+                >
+                  <CartesianGrid
+                    stroke={colors.border}
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis
+                    dataKey="tSeconds"
+                    type="number"
+                    tickFormatter={(v) => formatMmSs(Number(v))}
+                    stroke={colors.tick}
+                    tick={{ fontSize: 11 }}
+                  />
+                  {hasTempAxis ? (
+                    <YAxis
+                      yAxisId="temp"
+                      domain={[80, "auto"]}
+                      unit="°"
+                      stroke={colors.tick}
+                      tick={{ fontSize: 11 }}
+                      width={42}
+                    />
+                  ) : null}
+                  {hasRorAxis ? (
+                    <YAxis
+                      yAxisId="ror"
+                      orientation="right"
+                      domain={["auto", "auto"]}
+                      unit="°/m"
+                      stroke={colors.ror}
+                      tick={{ fontSize: 11 }}
+                      width={48}
+                    />
+                  ) : null}
+                  <Tooltip
+                    labelFormatter={(v) => formatMmSs(Number(v))}
+                    formatter={(value, name) => {
+                      const key = String(name);
+                      const kind = key.startsWith("bt")
+                        ? "BT"
+                        : key.startsWith("et")
+                          ? "ET"
+                          : "RoR";
+                      const idx = Number(key.replace(/^(bt|et|ror)/, ""));
+                      const batch = series[idx]?.batchCode ?? key;
+                      const unit = kind === "RoR" ? "°/min" : "°";
+                      return [
+                        `${Number(value).toFixed(1)}${unit}`,
+                        `${batch} · ${kind}`,
+                      ];
+                    }}
+                  />
+                  <Legend
+                    formatter={(value) => {
+                      const key = String(value);
+                      const kind = key.startsWith("bt")
+                        ? "BT"
+                        : key.startsWith("et")
+                          ? "ET"
+                          : "RoR";
+                      const idx = Number(key.replace(/^(bt|et|ror)/, ""));
+                      return `${series[idx]?.batchCode ?? value} · ${kind}`;
+                    }}
+                  />
+                  {showBt
+                    ? series.map((_, i) => (
+                        <Line
+                          key={metricKey("bt", i)}
+                          yAxisId="temp"
+                          type="monotone"
+                          dataKey={metricKey("bt", i)}
+                          name={metricKey("bt", i)}
+                          stroke={colors.bt}
+                          strokeOpacity={SERIES_OPACITY[i]}
+                          strokeDasharray={
+                            SERIES_DASH[i] === "0" ? undefined : SERIES_DASH[i]
+                          }
+                          dot={false}
+                          strokeWidth={2}
+                          isAnimationActive={false}
+                          connectNulls
+                        />
+                      ))
+                    : null}
+                  {showEt
+                    ? series.map((_, i) => (
+                        <Line
+                          key={metricKey("et", i)}
+                          yAxisId="temp"
+                          type="monotone"
+                          dataKey={metricKey("et", i)}
+                          name={metricKey("et", i)}
+                          stroke={colors.et}
+                          strokeOpacity={SERIES_OPACITY[i]}
+                          strokeDasharray={
+                            SERIES_DASH[i] === "0" ? undefined : SERIES_DASH[i]
+                          }
+                          dot={false}
+                          strokeWidth={1.75}
+                          isAnimationActive={false}
+                          connectNulls
+                        />
+                      ))
+                    : null}
+                  {showRor
+                    ? series.map((_, i) => (
+                        <Line
+                          key={metricKey("ror", i)}
+                          yAxisId="ror"
+                          type="monotone"
+                          dataKey={metricKey("ror", i)}
+                          name={metricKey("ror", i)}
+                          stroke={colors.ror}
+                          strokeOpacity={SERIES_OPACITY[i]}
+                          strokeDasharray={
+                            SERIES_DASH[i] === "0" ? undefined : SERIES_DASH[i]
+                          }
+                          dot={false}
+                          strokeWidth={1.5}
+                          isAnimationActive={false}
+                          connectNulls
+                        />
+                      ))
+                    : null}
+                </LineChart>
+              </div>
+            </>
+          )}
         </section>
       ) : null}
     </div>

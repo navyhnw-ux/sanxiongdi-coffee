@@ -10,12 +10,9 @@ export default async function CurveComparePage() {
       id: b.id,
       batchCode: b.batchCode,
       status: b.status,
+      isDemo: Boolean((b as { isDemo?: boolean }).isDemo),
     }));
 
-    return (
-      <div className="px-4 py-5 md:px-6">
-        <CurveOverlayPanel batches={batches} />
-      </div>
-    );
+    return <CurveOverlayPanel batches={batches} />;
   });
 }

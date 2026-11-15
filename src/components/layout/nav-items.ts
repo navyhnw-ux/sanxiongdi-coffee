@@ -46,6 +46,7 @@ export const navGroups: NavGroup[] = [
       { href: "/production/roasts", label: "烘焙批次", icon: Flame },
       { href: "/production/live", label: "现场模式", icon: Radio },
       { href: "/production/roasts/new", label: "新建烘焙", icon: Flame },
+      { href: "/production/suggestions", label: "建议引擎", icon: Beaker },
     ],
   },
   {
@@ -65,6 +66,11 @@ export const navGroups: NavGroup[] = [
     href: "/production/cupping",
     items: [
       { href: "/production/cupping", label: "杯测", icon: Beaker },
+      {
+        href: "/production/cupping/compare",
+        label: "指标比较",
+        icon: GitCompare,
+      },
       { href: "/production/experiments", label: "实验", icon: FlaskConical },
     ],
   },

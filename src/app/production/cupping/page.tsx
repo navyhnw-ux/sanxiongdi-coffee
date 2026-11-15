@@ -36,10 +36,10 @@ export default async function CuppingPage() {
             新建杯测
           </Link>
           <Link
-            href="/production/compare"
+            href="/production/cupping/compare"
             className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
           >
-            曲线对比
+            指标比较
           </Link>
           <Link
             href="/production/experiments"

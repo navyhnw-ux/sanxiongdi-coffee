@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
-import { Badge } from "@/components/ui/badge";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { MetricValue } from "@/components/ui/metric";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import { BlendRunForm } from "@/components/recipe/blend-run-form";
-import { DEMO_LABEL } from "@/data/demo";
 import {
   PRODUCTION_RUN_STATUS_LABEL,
   PRODUCTION_RUN_TYPE_LABEL,
@@ -14,12 +15,13 @@ import {
 import { ensureDemoRecipeCatalog, listRecipes } from "@/services/recipe-service";
 import { listProductionRuns } from "@/services/production-service";
 import { getRecipeDetail } from "@/services/recipe-service";
+import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 
 export const runtime = "nodejs";
 
 export default async function BlendsPage() {
   return withStudioDb(async (db, ownerId) => {
-    
     ensureDemoRecipeCatalog(db, ownerId);
 
     const versions = listRecipes(db, ownerId)
@@ -41,10 +43,10 @@ export default async function BlendsPage() {
       db
         .prepare(
           `SELECT id, lot_code, on_hand_grams FROM roasted_lots
-           WHERE owner_id = 'local-studio' AND on_hand_grams > 0
+           WHERE owner_id = ? AND on_hand_grams > 0
            ORDER BY created_at DESC`,
         )
-        .all() as Array<{ id: string; lot_code: string; on_hand_grams: number }>
+        .all(ownerId) as Array<{ id: string; lot_code: string; on_hand_grams: number }>
     ).map((r) => ({
       id: r.id,
       lotCode: r.lot_code,
@@ -54,44 +56,41 @@ export default async function BlendsPage() {
     const runs = listProductionRuns(db).filter(
       (r) => r.runType === "blend_post" || r.runType === "blend_pre",
     );
+    const anyDemo = runs.some((r) => r.isDemo);
 
     return (
-      <div className="flex flex-col gap-8">
-        <div className="text-sm">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title="拼配"
+          description="烘焙前拼配按生豆重量；烘焙后拼配按熟豆重量。二者成本函数分开。"
+        >
+          {anyDemo ? <DemoBadge /> : null}
           <Link
             href="/production/recipes"
-            className="text-muted-foreground hover:text-foreground"
+            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
           >
-            ← 配方
+            配方
           </Link>
-        </div>
-        <header>
-          <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-            拼配生产
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            烘焙前拼配按生豆重量；烘焙后拼配按熟豆重量。二者成本函数分开。
-          </p>
-        </header>
+        </Toolbar>
 
-        <section className="flex flex-col gap-3">
-          <h2 className="font-display text-xl text-brand-ink">烘焙后拼配</h2>
+        <section className="flex flex-col gap-3" aria-label="烘焙后拼配">
+          <h2 className="text-sm font-semibold text-foreground">烘焙后拼配</h2>
           <BlendRunForm versions={versions} lots={lots} />
         </section>
 
-        <section className="flex flex-col gap-3">
-          <h2 className="font-display text-xl text-brand-ink">最近运行</h2>
+        <section className="flex flex-col gap-3" aria-label="最近运行">
+          <h2 className="text-sm font-semibold text-foreground">最近运行</h2>
           {runs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">尚无拼配运行。</p>
+            <EmptyState title="尚无拼配运行" description="完成一笔拼配后会出现在这里。" />
           ) : (
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className="divide-y divide-border border border-border">
               {runs.map((run) => (
                 <li
                   key={run.id}
-                  className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-1 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{run.title}</span>
+                    <span className="font-medium text-foreground">{run.title}</span>
                     <StatusBadge
                       label={
                         PRODUCTION_RUN_STATUS_LABEL[
@@ -105,20 +104,11 @@ export default async function BlendsPage() {
                     <StatusBadge
                       label={PRODUCTION_RUN_TYPE_LABEL[run.runType] ?? run.runType}
                     />
-                    {run.isDemo ? (
-                      <Badge
-                        variant="outline"
-                        className="border-warning/40 bg-warning/15 text-warning-foreground"
-                      >
-                        {DEMO_LABEL}
-                      </Badge>
-                    ) : null}
+                    {run.isDemo ? <DemoBadge /> : null}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {run.code}
-                    {run.actualGoodOutputGrams != null
-                      ? ` · 产出 `
-                      : ""}
+                  <p className="text-xs text-text-tertiary">
+                    <span className="tabular-nums">{run.code}</span>
+                    {run.actualGoodOutputGrams != null ? " · 产出 " : ""}
                     {run.actualGoodOutputGrams != null ? (
                       <MetricValue className="inline text-xs">
                         {(run.actualGoodOutputGrams / 1000).toFixed(2)} kg
@@ -132,6 +122,5 @@ export default async function BlendsPage() {
         </section>
       </div>
     );
-
   });
 }

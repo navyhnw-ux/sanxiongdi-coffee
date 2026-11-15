@@ -258,8 +258,8 @@ export function RoastBatchDetailView({
         <>
           <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <h2 className="text-sm font-medium">现场事件</h2>
-            <p className="text-xs text-muted-foreground">
-              曲线实时区属 Sprint 3；此处仅记录事件时间戳。
+            <p className="text-xs text-text-tertiary">
+              此处仅记录事件时间戳；完整曲线请打开曲线页。
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {FLOOR_EVENTS.map((ev) => (

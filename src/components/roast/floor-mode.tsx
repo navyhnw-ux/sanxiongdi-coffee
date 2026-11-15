@@ -108,6 +108,58 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
     }
   }
 
+  /** 仅更新平台内批次状态，不向烘豆机发送任何控制指令 */
+  async function startRoastingOnFloor() {
+    if (!active) return;
+    if (active.status === "roasting" || active.status === "awaiting_review") {
+      setMessage("当前批次已可记录事件。");
+      return;
+    }
+    setBusy("start");
+    setError(null);
+    setMessage(null);
+    try {
+      if (active.status === "draft") {
+        const issueRes = await fetch(`/api/roast-batches/${active.id}/issue`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idempotencyKey: `floor-issue-${active.id}`,
+          }),
+        });
+        const issueJson = await issueRes.json();
+        if (!issueRes.ok || !issueJson.ok) {
+          setError(
+            explainDomainError(issueJson.error?.code, issueJson.error?.message) ||
+              explainHttpFailure(issueRes.status) ||
+              "领料失败，无法开始烘焙",
+          );
+          return;
+        }
+      }
+      if (active.status === "draft" || active.status === "ready") {
+        const startRes = await fetch(`/api/roast-batches/${active.id}/start`, {
+          method: "POST",
+        });
+        const startJson = await startRes.json();
+        if (!startRes.ok || !startJson.ok) {
+          setError(
+            explainDomainError(startJson.error?.code, startJson.error?.message) ||
+              explainHttpFailure(startRes.status) ||
+              "开始烘焙失败",
+          );
+          return;
+        }
+      }
+      setMessage("已开始烘焙（仅台账状态）。可记录现场事件；未向烘豆机发送控制指令。");
+      await refresh();
+    } catch {
+      setError("网络不可用，开始烘焙未生效");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6 landscape:max-w-none landscape:px-4 landscape:py-3">
       <Toolbar
@@ -215,22 +267,48 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
                       {active.batchCode}
                     </span>
                   </p>
-                  <Link
-                    href={`/production/roasts/${active.id}/curve`}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "lg" }),
-                      "min-h-11",
-                    )}
-                  >
-                    打开曲线
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    {active.status === "draft" || active.status === "ready" ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(busy)}
+                        onClick={() => void startRoastingOnFloor()}
+                        className={cn(
+                          buttonVariants({ size: "lg" }),
+                          "min-h-11 bg-primary text-text-on-primary hover:bg-primary-hover landscape:min-h-14",
+                        )}
+                      >
+                        {busy === "start" ? (
+                          <span className="inline-flex items-center gap-2">
+                            <Loader2 className="size-4 animate-spin" aria-hidden />
+                            处理中…
+                          </span>
+                        ) : (
+                          "开始烘焙"
+                        )}
+                      </button>
+                    ) : null}
+                    <Link
+                      href={`/production/roasts/${active.id}/curve`}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "lg" }),
+                        "min-h-11 landscape:min-h-14",
+                      )}
+                    >
+                      打开曲线
+                    </Link>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 landscape:grid-cols-5">
                   {EVENTS.map((ev) => (
                     <button
                       key={ev.type}
                       type="button"
-                      disabled={Boolean(busy) || active.status === "draft"}
+                      disabled={
+                        Boolean(busy) ||
+                        active.status === "draft" ||
+                        active.status === "ready"
+                      }
                       onClick={() => void postEvent(ev.type)}
                       className={cn(
                         "inline-flex min-h-11 items-center justify-center rounded-md border border-border-strong bg-primary px-3 text-base font-semibold text-text-on-primary transition hover:bg-primary-hover disabled:opacity-50 landscape:min-h-14",
@@ -245,7 +323,9 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
                   ))}
                 </div>
                 <p className="text-xs text-text-tertiary">
-                  机边只读：本页仅写入台账事件，不会向烘豆机发送控制指令。
+                  {active.status === "draft" || active.status === "ready"
+                    ? "先点「开始烘焙」将台账置为可记事件状态；不会向烘豆机发送控制指令。"
+                    : "机边只读：本页仅写入台账事件，不会向烘豆机发送控制指令。"}
                 </p>
               </>
             ) : (

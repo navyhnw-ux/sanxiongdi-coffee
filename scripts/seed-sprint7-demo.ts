@@ -24,10 +24,10 @@ import {
 import { importCurveFile } from "@/services/curve-service";
 
 const db = openDatabase(path.join(process.cwd(), ".data", "sprint1.sqlite"));
-const supplier = createSupplier(db, { name: "Sprint7 Demo Supplier" });
+const supplier = createSupplier(db, { name: "东非生豆商行" });
 if (!supplier.ok) throw new Error(supplier.error.message);
 const profile = createGreenBeanProfile(db, {
-  name: "Ethiopia Sidama · 建议试验演示",
+  name: "埃塞俄比亚 · 西达摩（水洗）",
   originCountry: "Ethiopia",
   processMethod: "水洗",
 });
@@ -69,7 +69,7 @@ for (const grams of [5000, 5050, 4950]) {
   const batch = createRoastBatchDraft(db, {
     plannedInputGrams: grams,
     operatorName: "演示烘焙师",
-    targetNotes: "建议引擎试验 · 演示数据",
+    targetNotes: "同机对照样本",
     lines: [
       {
         greenBeanLotId: lot.value.id,

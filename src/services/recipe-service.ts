@@ -713,22 +713,22 @@ export function ensureDemoRecipeCatalog(
 
   const created = createRecipeWithVersion(db, {
     productCode: "PRD-DEMO-MORNING",
-    productName: "晨间拼配（演示）",
-    flavorDirection: "明亮果酸 · 演示用，非商业秘密配方",
+    productName: "晨间拼配",
+    flavorDirection: "明亮果酸 · 坚果尾韵",
     recipeCode: "RCP-DEMO-BLEND",
-    recipeName: "晨间拼配 · 烘焙后（演示）",
+    recipeName: "晨间拼配 · 烘焙后拼配",
     productionMode: "post_roast_blend",
     versionLabel: "v1",
     baseWeightGrams: 1000,
-    notes: "演示配方：仅供内部管理演练。",
+    notes: "工作室内部演练用配方样本。",
     ingredients: [
       {
-        displayName: "组分 A（演示）",
+        displayName: "埃塞组分",
         ingredientKind: "roasted_lot",
         targetRatioBps: 6000,
       },
       {
-        displayName: "组分 B（演示）",
+        displayName: "巴西组分",
         ingredientKind: "roasted_lot",
         targetRatioBps: 4000,
       },
@@ -742,19 +742,19 @@ export function ensureDemoRecipeCatalog(
   db.prepare(
     `INSERT OR IGNORE INTO packaging_materials
      (id, owner_id, code, name, unit, on_hand_qty, unit_cost_minor, currency_code, is_demo, created_at, updated_at)
-     VALUES (?, ?, 'BAG-227-DEMO', '227g 阀袋（演示）', 'pcs', 200, 80, 'CNY', 1, ?, ?)`,
+     VALUES (?, ?, 'BAG-227-DEMO', '227g 阀袋', 'pcs', 200, 80, 'CNY', 1, ?, ?)`,
   ).run(crypto.randomUUID(), ownerId, now, now);
 
   const pack = createRecipeWithVersion(db, {
     productId: created.value.product.id,
     recipeCode: "RCP-DEMO-PACK",
-    recipeName: "晨间拼配 · 包装（演示）",
+    recipeName: "晨间拼配 · 包装 BOM",
     productionMode: "packaging_bom",
     versionLabel: "v1",
     baseWeightGrams: 2270,
     ingredients: [
       {
-        displayName: "散豆（演示）",
+        displayName: "散装熟豆",
         ingredientKind: "roasted_lot",
         targetRatioBps: 10000,
       },
@@ -766,7 +766,7 @@ export function ensureDemoRecipeCatalog(
   const bom = createSkuAndPackagingBom(db, {
     productId: created.value.product.id,
     skuCode: "SKU-DEMO-227",
-    skuName: "晨间拼配 227g（演示）",
+    skuName: "晨间拼配 227g",
     netWeightGrams: 227,
     recipeVersionId: pack.value.versions[0]!.id,
     labelVersion: "LBL-DEMO-1",
@@ -775,7 +775,7 @@ export function ensureDemoRecipeCatalog(
     materials: [
       {
         materialCode: "BAG-227-DEMO",
-        materialName: "227g 阀袋（演示）",
+        materialName: "227g 阀袋",
         quantityPerBag: 1,
         unit: "pcs",
       },
