@@ -21,6 +21,9 @@
   --color-status-warn-bg: var(--status-warn-bg);
   --color-status-pass: var(--status-pass);
   --color-status-pass-bg: var(--status-pass-bg);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-orange-bg: var(--accent-orange-bg);
+  --color-accent-orange-bar: var(--accent-orange-bar);
   --color-curve-bt: var(--curve-bt);
   --color-curve-et: var(--curve-et);
   --color-curve-ror: var(--curve-ror);
@@ -41,8 +44,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-num: var(--font-num);
-  --font-display: var(--font-sans);
-  --font-heading: var(--font-sans);
+  --font-display: var(--font-display-face, var(--font-sans));
+  --font-heading: var(--font-display-face, var(--font-sans));
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -142,6 +145,11 @@
   --status-pass: #1f6b3a;
   --status-pass-bg: #dcebd8;
 
+  /* MineralSoft-inspired accent: status chips & micro bars only */
+  --accent-orange: #c45c26;
+  --accent-orange-bg: #f6e6dc;
+  --accent-orange-bar: #e07a3a;
+
   --destructive: #b42318;
   --destructive-foreground: #f8e4e1;
   --success: #1f6b3a;
@@ -217,6 +225,32 @@
   .font-mono-id {
     font-family: var(--font-mono);
   }
+  .font-display {
+    font-family: var(--font-display), "PingFang SC", "Microsoft YaHei",
+      system-ui, sans-serif;
+  }
+}
+
+/* Production flow overview — light industrial canvas */
+.flow-overview .react-flow__attribution {
+  display: none;
+}
+.flow-overview .react-flow__background {
+  background: transparent !important;
+}
+.flow-overview .react-flow__edge-path {
+  stroke-width: 1.5;
+}
+.flow-overview .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgb(36 30 25 / 0.06);
+  overflow: hidden;
+}
+.flow-overview .react-flow__controls-button {
+  background: var(--bg-elevated);
+  border-bottom-color: var(--border);
+  fill: var(--text-secondary);
 }
 
 @keyframes fade-up {

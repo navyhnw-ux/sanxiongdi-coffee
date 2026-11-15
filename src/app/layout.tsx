@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Sans_SC } from "next/font/google";
+import {
+  IBM_Plex_Mono,
+  IBM_Plex_Sans,
+  Noto_Sans_SC,
+  Urbanist,
+} from "next/font/google";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { HideNextDevBadge } from "@/components/dev/hide-next-dev-badge";
@@ -22,6 +27,12 @@ const plexMono = IBM_Plex_Mono({
   variable: "--font-mono-face",
   subsets: ["latin"],
   weight: ["400", "500"],
+});
+
+const urbanist = Urbanist({
+  variable: "--font-display-face",
+  subsets: ["latin"],
+  weight: ["200", "300", "400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -59,7 +70,7 @@ export default async function RootLayout({
   return (
     <html lang="zh-CN">
       <body
-        className={`${plexSans.variable} ${notoSc.variable} ${plexMono.variable} antialiased`}
+        className={`${plexSans.variable} ${notoSc.variable} ${plexMono.variable} ${urbanist.variable} antialiased`}
         style={
           {
             ["--font-sans"]:
@@ -68,6 +79,8 @@ export default async function RootLayout({
               'var(--font-num-face), "IBM Plex Sans", var(--font-sc-face), system-ui, sans-serif',
             ["--font-mono"]:
               'var(--font-mono-face), "IBM Plex Mono", ui-monospace, monospace',
+            ["--font-display"]:
+              'var(--font-display-face), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
           } as CSSProperties
         }
       >

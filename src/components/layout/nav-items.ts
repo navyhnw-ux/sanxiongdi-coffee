@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   Flame,
   Radio,
+  Workflow,
   LineChart,
   GitCompare,
   Beaker,
@@ -43,6 +44,7 @@ export const navGroups: NavGroup[] = [
     href: "/",
     items: [
       { href: "/", label: "工作台", icon: LayoutDashboard },
+      { href: "/production/flow", label: "流程图", icon: Workflow },
       { href: "/production/roasts", label: "烘焙批次", icon: Flame },
       { href: "/production/live", label: "现场模式", icon: Radio },
       { href: "/production/roasts/new", label: "新建烘焙", icon: Flame },
