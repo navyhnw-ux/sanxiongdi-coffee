@@ -437,64 +437,66 @@ export function reserveFinishedGoods(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<{ reservationId: string }> {
-  const existing = db
-    .prepare(
-      `SELECT id FROM finished_lot_reservations WHERE owner_id = ? AND idempotency_key = ?`,
-    )
-    .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
-  if (existing) return ok({ reservationId: existing.id });
-
-  const order = db
-    .prepare(`SELECT * FROM orders WHERE id = ? AND owner_id = ?`)
-    .get(input.orderId, ownerId) as Record<string, unknown> | undefined;
-  if (!order) return err("NOT_FOUND", "找不到订单");
-  const allow = assertOrderAllowsReservation(order.status as OrderStatus);
-  if (!allow.ok) return allow;
-
-  const item = db
-    .prepare(
-      `SELECT * FROM order_items WHERE id = ? AND order_id = ?`,
-    )
-    .get(input.orderItemId, input.orderId) as Record<string, unknown> | undefined;
-  if (!item) return err("NOT_FOUND", "找不到订单行");
-
-  const alreadyReserved = Number(
-    (
-      db
-        .prepare(
-          `SELECT COALESCE(SUM(quantity_bags - fulfilled_bags), 0) AS q
-           FROM finished_lot_reservations
-           WHERE order_item_id = ? AND status = 'active'`,
-        )
-        .get(input.orderItemId) as { q: number }
-    ).q,
-  );
-  const need =
-    Number(item.quantity_bags) - Number(item.shipped_bags) - alreadyReserved;
-  if (input.quantityBags > need) {
-    return err(
-      "INVALID_INPUT",
-      `预留超过订单行剩余需求（还可预留 ${need} 袋）`,
-    );
-  }
-
-  const lot = db
-    .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
-    .get(input.finishedLotId, ownerId) as Record<string, unknown> | undefined;
-  if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
-  if (String(lot.sku_id) !== String(item.sku_id)) {
-    return err("INVALID_INPUT", "成品 Lot 与订单行 SKU 不一致");
-  }
-
-  const check = validateFinishedGoodsReservation({
-    requestedBags: input.quantityBags,
-    onHandBags: Number(lot.on_hand_bags),
-    reservedBags: Number(lot.reserved_bags ?? 0),
-    qualityStatus: lot.quality_status as QualityStatus,
-  });
-  if (!check.ok) return check;
-
   return withTransaction(db, () => {
+    const existing = db
+      .prepare(
+        `SELECT id FROM finished_lot_reservations WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
+    if (existing) {
+      return ok({ reservationId: existing.id }, ["幂等：预留已处理"]);
+    }
+
+    const order = db
+      .prepare(`SELECT * FROM orders WHERE id = ? AND owner_id = ?`)
+      .get(input.orderId, ownerId) as Record<string, unknown> | undefined;
+    if (!order) return err("NOT_FOUND", "找不到订单");
+    const allow = assertOrderAllowsReservation(order.status as OrderStatus);
+    if (!allow.ok) return allow;
+
+    const item = db
+      .prepare(`SELECT * FROM order_items WHERE id = ? AND order_id = ?`)
+      .get(input.orderItemId, input.orderId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!item) return err("NOT_FOUND", "找不到订单行");
+
+    const alreadyReserved = Number(
+      (
+        db
+          .prepare(
+            `SELECT COALESCE(SUM(quantity_bags - fulfilled_bags), 0) AS q
+             FROM finished_lot_reservations
+             WHERE order_item_id = ? AND status = 'active'`,
+          )
+          .get(input.orderItemId) as { q: number }
+      ).q,
+    );
+    const need =
+      Number(item.quantity_bags) - Number(item.shipped_bags) - alreadyReserved;
+    if (input.quantityBags > need) {
+      return err(
+        "INVALID_INPUT",
+        `预留超过订单行剩余需求（还可预留 ${need} 袋）`,
+      );
+    }
+
+    const lot = db
+      .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
+      .get(input.finishedLotId, ownerId) as Record<string, unknown> | undefined;
+    if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
+    if (String(lot.sku_id) !== String(item.sku_id)) {
+      return err("INVALID_INPUT", "成品 Lot 与订单行 SKU 不一致");
+    }
+
+    const check = validateFinishedGoodsReservation({
+      requestedBags: input.quantityBags,
+      onHandBags: Number(lot.on_hand_bags),
+      reservedBags: Number(lot.reserved_bags ?? 0),
+      qualityStatus: lot.quality_status as QualityStatus,
+    });
+    if (!check.ok) return check;
+
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const nextReserved = Number(lot.reserved_bags ?? 0) + input.quantityBags;
@@ -552,73 +554,78 @@ export function postShipment(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<{ shipmentId: string; orderStatus: OrderStatus }> {
-  const existing = db
-    .prepare(
-      `SELECT id, status FROM shipments WHERE owner_id = ? AND idempotency_key = ?`,
-    )
-    .get(ownerId, input.idempotencyKey) as
-    | { id: string; status: string }
-    | undefined;
-  if (existing) {
-    const order = db
-      .prepare(`SELECT status FROM orders WHERE id = ?`)
-      .get(input.orderId) as { status: OrderStatus };
-    return ok({
-      shipmentId: existing.id,
-      orderStatus: order.status,
-    });
-  }
-
-  const order = db
-    .prepare(`SELECT * FROM orders WHERE id = ? AND owner_id = ?`)
-    .get(input.orderId, ownerId) as Record<string, unknown> | undefined;
-  if (!order) return err("NOT_FOUND", "找不到订单");
-  const allow = assertOrderAllowsShipment(order.status as OrderStatus);
-  if (!allow.ok) return allow;
   if (input.lines.length === 0) {
     return err("INVALID_INPUT", "出库至少一行");
   }
 
-  // 预校验
-  for (const line of input.lines) {
-    const item = db
-      .prepare(`SELECT * FROM order_items WHERE id = ? AND order_id = ?`)
-      .get(line.orderItemId, input.orderId) as Record<string, unknown> | undefined;
-    if (!item) return err("NOT_FOUND", "找不到订单行");
-    const reservation = db
-      .prepare(
-        `SELECT * FROM finished_lot_reservations WHERE id = ? AND order_item_id = ? AND status = 'active'`,
-      )
-      .get(line.reservationId, line.orderItemId) as
-      | Record<string, unknown>
-      | undefined;
-    if (!reservation) return err("NOT_FOUND", "找不到有效预留");
-    if (String(reservation.finished_lot_id) !== line.finishedLotId) {
-      return err("INVALID_INPUT", "预留与成品 Lot 不一致");
-    }
-    const remaining =
-      Number(reservation.quantity_bags) - Number(reservation.fulfilled_bags);
-    const shipCheck = validatePartialShipment({
-      orderQtyBags: Number(item.quantity_bags),
-      alreadyShippedBags: Number(item.shipped_bags),
-      shipNowBags: line.quantityBags,
-      reservedRemainingBags: remaining,
-    });
-    if (!shipCheck.ok) return shipCheck;
-
-    const lot = db
-      .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
-      .get(line.finishedLotId, ownerId) as Record<string, unknown> | undefined;
-    if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
-    if ((lot.quality_status as QualityStatus) !== "released") {
-      return err("QUALITY_BLOCKED", "出库前成品须为已放行");
-    }
-    if (Number(lot.on_hand_bags) < line.quantityBags) {
-      return err("INSUFFICIENT_STOCK", "成品在库不足");
-    }
-  }
-
   return withTransaction(db, () => {
+    const existing = db
+      .prepare(
+        `SELECT id, status FROM shipments WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as
+      | { id: string; status: string }
+      | undefined;
+    if (existing) {
+      const orderRow = db
+        .prepare(`SELECT status FROM orders WHERE id = ?`)
+        .get(input.orderId) as { status: OrderStatus };
+      return ok(
+        {
+          shipmentId: existing.id,
+          orderStatus: orderRow.status,
+        },
+        ["幂等：出库已处理"],
+      );
+    }
+
+    const order = db
+      .prepare(`SELECT * FROM orders WHERE id = ? AND owner_id = ?`)
+      .get(input.orderId, ownerId) as Record<string, unknown> | undefined;
+    if (!order) return err("NOT_FOUND", "找不到订单");
+    const allow = assertOrderAllowsShipment(order.status as OrderStatus);
+    if (!allow.ok) return allow;
+
+    for (const line of input.lines) {
+      const item = db
+        .prepare(`SELECT * FROM order_items WHERE id = ? AND order_id = ?`)
+        .get(line.orderItemId, input.orderId) as
+        | Record<string, unknown>
+        | undefined;
+      if (!item) return err("NOT_FOUND", "找不到订单行");
+      const reservation = db
+        .prepare(
+          `SELECT * FROM finished_lot_reservations WHERE id = ? AND order_item_id = ? AND status = 'active'`,
+        )
+        .get(line.reservationId, line.orderItemId) as
+        | Record<string, unknown>
+        | undefined;
+      if (!reservation) return err("NOT_FOUND", "找不到有效预留");
+      if (String(reservation.finished_lot_id) !== line.finishedLotId) {
+        return err("INVALID_INPUT", "预留与成品 Lot 不一致");
+      }
+      const remaining =
+        Number(reservation.quantity_bags) - Number(reservation.fulfilled_bags);
+      const shipCheck = validatePartialShipment({
+        orderQtyBags: Number(item.quantity_bags),
+        alreadyShippedBags: Number(item.shipped_bags),
+        shipNowBags: line.quantityBags,
+        reservedRemainingBags: remaining,
+      });
+      if (!shipCheck.ok) return shipCheck;
+
+      const lot = db
+        .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
+        .get(line.finishedLotId, ownerId) as Record<string, unknown> | undefined;
+      if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
+      if ((lot.quality_status as QualityStatus) !== "released") {
+        return err("QUALITY_BLOCKED", "出库前成品须为已放行");
+      }
+      if (Number(lot.on_hand_bags) < line.quantityBags) {
+        return err("INSUFFICIENT_STOCK", "成品在库不足");
+      }
+    }
+
     const now = new Date().toISOString();
     const shipmentId = crypto.randomUUID();
     const code = `SH-${Date.now().toString(36).toUpperCase()}-${shipmentId.slice(0, 4).toUpperCase()}`;
@@ -734,31 +741,37 @@ export function receiveReturnPendingQc(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<{ returnId: string; status: ReturnStatus }> {
-  const existing = db
-    .prepare(
-      `SELECT id, status FROM sales_returns WHERE owner_id = ? AND idempotency_key = ?`,
-    )
-    .get(ownerId, input.idempotencyKey) as
-    | { id: string; status: ReturnStatus }
-    | undefined;
-  if (existing) {
-    return ok({ returnId: existing.id, status: existing.status });
-  }
   if (input.lines.length === 0) {
     return err("INVALID_INPUT", "退货至少一行");
   }
-
   for (const line of input.lines) {
     if (!Number.isInteger(line.quantityBags) || line.quantityBags <= 0) {
       return err("INVALID_INPUT", "退货袋数须为正整数");
     }
-    const lot = db
-      .prepare(`SELECT id FROM finished_lots WHERE id = ? AND owner_id = ?`)
-      .get(line.finishedLotId, ownerId);
-    if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
   }
 
   return withTransaction(db, () => {
+    const existing = db
+      .prepare(
+        `SELECT id, status FROM sales_returns WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as
+      | { id: string; status: ReturnStatus }
+      | undefined;
+    if (existing) {
+      return ok(
+        { returnId: existing.id, status: existing.status },
+        ["幂等：退货已处理"],
+      );
+    }
+
+    for (const line of input.lines) {
+      const lot = db
+        .prepare(`SELECT id FROM finished_lots WHERE id = ? AND owner_id = ?`)
+        .get(line.finishedLotId, ownerId);
+      if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
+    }
+
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const code = `RT-${Date.now().toString(36).toUpperCase()}`;

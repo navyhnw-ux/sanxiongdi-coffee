@@ -29,6 +29,89 @@ import { traceOrderChain } from "./trace-service";
 import { ensureDemoRecipeCatalog } from "./recipe-service";
 
 describe("commerce sprint6 integration", () => {
+  it("P1-3: reserve/shipment idempotent replay inside same key does not double-apply", () => {
+    const db = openMemoryDatabase();
+    const demo = ensureDemoCommerceCatalog(db);
+    expect(demo.finishedLotId).toBeTruthy();
+
+    const order = createOrderDraft(db, {
+      customerId: demo.customerId,
+      items: [{ skuId: demo.skuId, quantityBags: 4, unitPriceMinor: 6800 }],
+      isDemo: true,
+    });
+    expect(order.ok).toBe(true);
+    if (!order.ok) return;
+    expect(confirmOrder(db, order.value.order.id).ok).toBe(true);
+    const item = db
+      .prepare(`SELECT id FROM order_items WHERE order_id = ?`)
+      .get(order.value.order.id) as { id: string };
+
+    const r1 = reserveFinishedGoods(db, {
+      orderId: order.value.order.id,
+      orderItemId: item.id,
+      finishedLotId: demo.finishedLotId!,
+      quantityBags: 3,
+      idempotencyKey: "res-idem-1",
+    });
+    const r2 = reserveFinishedGoods(db, {
+      orderId: order.value.order.id,
+      orderItemId: item.id,
+      finishedLotId: demo.finishedLotId!,
+      quantityBags: 3,
+      idempotencyKey: "res-idem-1",
+    });
+    expect(r1.ok && r2.ok).toBe(true);
+    if (!r1.ok || !r2.ok) return;
+    expect(r2.value.reservationId).toBe(r1.value.reservationId);
+
+    const lotAfterReserve = db
+      .prepare(`SELECT reserved_bags FROM finished_lots WHERE id = ?`)
+      .get(demo.finishedLotId!) as { reserved_bags: number };
+    expect(lotAfterReserve.reserved_bags).toBe(3);
+
+    const s1 = postShipment(db, {
+      orderId: order.value.order.id,
+      idempotencyKey: "ship-idem-1",
+      lines: [
+        {
+          orderItemId: item.id,
+          finishedLotId: demo.finishedLotId!,
+          reservationId: r1.value.reservationId,
+          quantityBags: 2,
+        },
+      ],
+    });
+    const s2 = postShipment(db, {
+      orderId: order.value.order.id,
+      idempotencyKey: "ship-idem-1",
+      lines: [
+        {
+          orderItemId: item.id,
+          finishedLotId: demo.finishedLotId!,
+          reservationId: r1.value.reservationId,
+          quantityBags: 2,
+        },
+      ],
+    });
+    expect(s1.ok && s2.ok).toBe(true);
+    if (!s1.ok || !s2.ok) return;
+    expect(s2.value.shipmentId).toBe(s1.value.shipmentId);
+
+    const shipCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM shipments WHERE idempotency_key = ?`,
+        )
+        .get("ship-idem-1") as { c: number }
+    ).c;
+    expect(shipCount).toBe(1);
+
+    const itemRow = db
+      .prepare(`SELECT shipped_bags FROM order_items WHERE id = ?`)
+      .get(item.id) as { shipped_bags: number };
+    expect(itemRow.shipped_bags).toBe(2);
+  });
+
   it("confirm → reserve → partial ship → complete → return pending qc", () => {
     const db = openMemoryDatabase();
     const demo = ensureDemoCommerceCatalog(db);

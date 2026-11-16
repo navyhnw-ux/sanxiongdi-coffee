@@ -276,6 +276,87 @@ describe("inventory posting integration", () => {
     }
   });
 
+  it("P0-1: reverse after quality release rolls back partial reversal writes", () => {
+    const { db, lot, location } = seedLot();
+    const draft = createGoodsReceiptDraft(db, {
+      idempotencyKey: "receipt-then-release-reverse",
+      lines: [
+        {
+          greenBeanLotId: lot.id,
+          locationId: location.id,
+          quantityGrams: 5000,
+          qualityStatus: "pending",
+        },
+      ],
+    });
+    expect(draft.ok).toBe(true);
+    if (!draft.ok) return;
+    expect(
+      postInventoryDocument(db, { documentId: draft.value.document.id }).ok,
+    ).toBe(true);
+    expect(
+      releasePendingQuantity(db, {
+        greenBeanLotId: lot.id,
+        locationId: location.id,
+        quantityGrams: 5000,
+        idempotencyKey: "release-all-for-reverse-fail",
+      }).ok,
+    ).toBe(true);
+
+    const beforeDocs = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_documents`)
+        .get() as { c: number }
+    ).c;
+    const beforeMoves = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_movements`)
+        .get() as { c: number }
+    ).c;
+
+    // 原单质量层已是 pending 行，放行后 pending=0；冲销按原行 pending 扣会失败
+    const reversed = reverseInventoryDocument(db, {
+      documentId: draft.value.document.id,
+      reason: "放行后不可按 pending 冲销",
+      idempotencyKey: "reverse-should-fully-rollback",
+    });
+    expect(reversed.ok).toBe(false);
+    if (!reversed.ok) {
+      expect(reversed.error.code).toBe("INSUFFICIENT_STOCK");
+    }
+
+    const afterDocs = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_documents`)
+        .get() as { c: number }
+    ).c;
+    const afterMoves = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_movements`)
+        .get() as { c: number }
+    ).c;
+    expect(afterDocs).toBe(beforeDocs);
+    expect(afterMoves).toBe(beforeMoves);
+
+    const original = db
+      .prepare(`SELECT status FROM inventory_documents WHERE id = ?`)
+      .get(draft.value.document.id) as { status: string };
+    expect(original.status).toBe("posted");
+
+    const rebuilt = rebuildBalanceFromMovements(
+      db,
+      lot.ownerId,
+      lot.id,
+      location.id,
+    );
+    expect(rebuilt.ok).toBe(true);
+    if (rebuilt.ok) {
+      expect(rebuilt.value.onHandGrams).toBe(5000);
+      expect(rebuilt.value.releasedQty).toBe(5000);
+      expect(rebuilt.value.pendingQty).toBe(0);
+    }
+  });
+
   it("balance projection matches rebuild from movements", () => {
     const { db, lot, location } = seedLot();
     const draft = createGoodsReceiptDraft(db, {

@@ -408,7 +408,24 @@ export function returnRoastMaterial(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<RoastBatchDetail> {
+  if (!input.idempotencyKey.trim()) {
+    return err("INVALID_INPUT", "退料幂等键不能为空");
+  }
+
   return withTransaction(db, () => {
+    // P0-6：幂等命中须在累加 returned_grams 之前短路，并在同一事务内判断
+    const existingReturn = db
+      .prepare(
+        `SELECT id FROM inventory_documents
+         WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
+    if (existingReturn) {
+      const detail = getRoastBatchDetail(db, input.batchId, ownerId);
+      if (!detail.ok) return detail;
+      return ok(detail.value, ["幂等：退料已处理"]);
+    }
+
     const batchResult = getBatchRow(db, input.batchId, ownerId);
     if (!batchResult.ok) return batchResult;
     const batch = batchResult.value;

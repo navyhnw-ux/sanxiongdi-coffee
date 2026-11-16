@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isResultErr } from "@/domain/result";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
 
 declare global {
@@ -96,10 +97,20 @@ export function openCloudScratchDatabase(ownerId: string): DatabaseSync {
   });
 }
 
+/**
+ * 开启 IMMEDIATE 事务。
+ * - 回调抛错 → ROLLBACK 再抛出
+ * - 回调返回 Result.err（`{ ok: false }`）→ ROLLBACK 并原样返回（P0-1）
+ * - 其余返回值 → COMMIT
+ */
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
   db.exec("BEGIN IMMEDIATE");
   try {
     const value = fn();
+    if (isResultErr(value)) {
+      db.exec("ROLLBACK");
+      return value;
+    }
     db.exec("COMMIT");
     return value;
   } catch (error) {

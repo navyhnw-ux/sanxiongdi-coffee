@@ -30,3 +30,15 @@ export function err<T>(
 ): Result<T> {
   return { ok: false, error: { code, message, details } };
 }
+
+/** 供事务层识别 Result.err，避免业务失败仍 COMMIT。 */
+export function isResultErr(
+  value: unknown,
+): value is Extract<Result<unknown>, { ok: false }> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "ok" in value &&
+    (value as { ok: unknown }).ok === false
+  );
+}
