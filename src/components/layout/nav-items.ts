@@ -17,6 +17,7 @@ import {
   Settings,
   Wrench,
   MoreHorizontal,
+  Scale,
   type LucideIcon,
 } from "lucide-react";
 
@@ -85,6 +86,11 @@ export const navGroups: NavGroup[] = [
       { href: "/inventory", label: "生豆", icon: Leaf },
       { href: "/commerce/trace", label: "熟豆", icon: Coffee },
       { href: "/commerce/stocktakes", label: "盘点", icon: ClipboardCheck },
+      {
+        href: "/inventory/reconciliation",
+        label: "成品对账",
+        icon: Scale,
+      },
       { href: "/inventory/movements", label: "单据", icon: FileText },
     ],
   },

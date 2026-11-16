@@ -3,7 +3,7 @@ import {
   inventoryRpcFunctionName,
   type InventoryRpcOp,
 } from "@/domain/inventory-rpc";
-import { err, ok, type Result } from "@/domain/result";
+import { err, ok, type DomainErrorCode, type Result } from "@/domain/result";
 
 export type InventoryRpcResult = {
   ok: boolean;
@@ -11,7 +11,10 @@ export type InventoryRpcResult = {
   [key: string]: unknown;
 };
 
-function mapRpcMessage(message: string): { code: string; message: string } {
+function mapRpcMessage(message: string): {
+  code: DomainErrorCode;
+  message: string;
+} {
   const raw = message.toUpperCase();
   if (raw.includes("UNAUTHENTICATED")) {
     return { code: "UNAUTHENTICATED", message: "请先登录" };
