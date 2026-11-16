@@ -1,6 +1,12 @@
 # 三兄弟咖啡烘焙一体化管理平台
 
-独立烘焙师 / 小型工作室用的生产—库存—经营管理 Web 应用（规格 V2.2）。
+| 维度 | 版本 |
+|------|------|
+| 产品规格 | **V2.2**（[`docs/prd-v2.2.md`](docs/prd-v2.2.md)） |
+| UI 规范 | **V1.0**（[`docs/design-system.md`](docs/design-system.md)） |
+| 代码轮次 | **R8.2** |
+
+独立烘焙师 / 小型工作室用的生产—库存—经营管理 Web 应用。
 
 ## 当前进度
 
@@ -9,9 +15,9 @@
 - 设计系统、四级导航、工作台骨架
 - 领域纯函数：可用库存、损耗、阶段指标、RoR
 
-### UI 设计规范 V1.0（r8）
+### UI 设计规范 V1.0（R8.2）
 
-- 令牌与组件约定见 [`docs/design-system.md`](docs/design-system.md)
+- 令牌与组件约定见 [`docs/design-system.md`](docs/design-system.md)；根摘要见 [`DESIGN.md`](DESIGN.md)
 - 自托管 OFL 字体见 [`src/fonts/README.md`](src/fonts/README.md)（不依赖 Google Fonts CDN）
 - 车间现场 `/production/live` 保持深色（`.floor-dark`）
 
@@ -123,11 +129,14 @@ npm run dev
 ## 检查
 
 ```bash
-npm run test
+npm run check:migrations
 npm run lint
 npm run typecheck
+npm run test
 npm run build
 ```
+
+CI：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 push/PR 上跑上述全部检查。migration 漂移检查见 `scripts/check-migration-drift.mjs`（不连接远程；apply 前仍须人工核对 `schema_migrations`）。
 
 ## Vercel 部署（构建设置）
 
