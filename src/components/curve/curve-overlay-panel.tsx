@@ -177,7 +177,7 @@ export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
   const hasRorAxis = showRor;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar
         title="曲线对比"
         description="叠加 2–6 条批次曲线。默认显示豆温（BT）；可随时打开环境温（ET）与升温速率（RoR）。不展示机密参数。"

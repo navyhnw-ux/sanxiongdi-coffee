@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
@@ -12,9 +12,11 @@ import {
   mobilePrimaryTabs,
   navGroups,
   type NavGroup,
+  type NavLeaf,
 } from "./nav-items";
 import { isPrimaryTabActive } from "@/lib/nav-ia";
 import { isSidebarGroupOpen, togglePeekedOpen } from "@/lib/nav-sidebar";
+import { scrollActiveSidebarLeafIntoView } from "@/lib/sidebar-scroll";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
@@ -44,6 +46,65 @@ function filterGroupsForRole(groups: NavGroup[], role: StudioRole): NavGroup[] {
       items: g.items.filter((item) => !RECIPE_HREFS.has(item.href)),
     };
   });
+}
+
+/** 可滚动分组叶列表：打开时把当前激活项滚入可视区并明确高亮 */
+function SidebarGroupLeafList({
+  groupId,
+  items,
+  pathname,
+}: {
+  groupId: string;
+  items: NavLeaf[];
+  pathname: string;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    scrollActiveSidebarLeafIntoView(listRef.current);
+  }, [pathname, groupId, items]);
+
+  const activeHref = useMemo(() => {
+    let best: string | undefined;
+    for (const item of items) {
+      if (!isNavActive(pathname, item.href)) continue;
+      if (!best || item.href.length > best.length) best = item.href;
+    }
+    return best;
+  }, [items, pathname]);
+
+  return (
+    <ul
+      ref={listRef}
+      className="mt-0.5 max-h-[min(40vh,22rem)] space-y-0.5 overflow-y-auto pl-1"
+      data-sidebar-group={groupId}
+    >
+      {items.map((item) => {
+        const active = item.href === activeHref;
+        const ItemIcon = item.icon;
+        return (
+          <li key={`${groupId}-${item.href}-${item.label}`}>
+            <Link
+              href={item.href}
+              data-sidebar-leaf-active={active ? "true" : undefined}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+                active
+                  ? "border-l-2 border-sidebar-primary bg-sidebar-active font-medium text-sidebar-accent-foreground"
+                  : "border-l-2 border-transparent text-sidebar-foreground/80 hover:bg-sidebar-hover hover:text-sidebar-accent-foreground",
+              )}
+            >
+              {ItemIcon ? (
+                <ItemIcon className="size-3.5 opacity-80" aria-hidden />
+              ) : null}
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -212,33 +273,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 </button>
                 {isOpen ? (
-                  <ul className="mt-0.5 max-h-[min(40vh,22rem)] space-y-0.5 overflow-y-auto pl-1">
-                    {group.items.map((item) => {
-                      const active = isNavActive(pathname, item.href);
-                      const ItemIcon = item.icon;
-                      return (
-                        <li key={`${group.id}-${item.href}-${item.label}`}>
-                          <Link
-                            href={item.href}
-                            className={cn(
-                              "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
-                              active
-                                ? "bg-sidebar-active font-medium text-sidebar-accent-foreground"
-                                : "text-sidebar-foreground/80 hover:bg-sidebar-hover hover:text-sidebar-accent-foreground",
-                            )}
-                          >
-                            {ItemIcon ? (
-                              <ItemIcon
-                                className="size-3.5 opacity-80"
-                                aria-hidden
-                              />
-                            ) : null}
-                            {item.label}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <SidebarGroupLeafList
+                    groupId={group.id}
+                    items={group.items}
+                    pathname={pathname}
+                  />
                 ) : null}
               </div>
             );
