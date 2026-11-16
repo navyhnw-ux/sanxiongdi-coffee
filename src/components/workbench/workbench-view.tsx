@@ -79,7 +79,7 @@ function ProductionTable({ rows }: { rows: WorkbenchSnapshot["production"] }) {
   }
   return (
     <>
-      <div className="hidden overflow-x-auto md:block">
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead className="border-b border-border text-left text-xs text-text-tertiary">
             <tr>
@@ -131,7 +131,7 @@ function ProductionTable({ rows }: { rows: WorkbenchSnapshot["production"] }) {
           </tbody>
         </table>
       </div>
-      <ul className="divide-y divide-border md:hidden">
+      <ul className="divide-y divide-border lg:hidden">
         {rows.map((row) => (
           <li key={row.id}>
             <Link
@@ -306,9 +306,9 @@ export function WorkbenchView() {
         <>
           <SummaryStrip snapshot={snapshot} />
 
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            {/* 手机优先待处理；桌面左侧生产、右侧待办 */}
-            <section className="order-2 border border-border lg:order-1">
+          <div className="flex flex-col-reverse gap-5 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            {/* 手机：待处理在上（col-reverse）；桌面：左侧生产、右侧待办 */}
+            <section className="border border-border">
               <div className="flex items-center justify-between border-b border-border px-3 py-2.5 md:px-4">
                 <div>
                   <h2 className="text-[15px] font-semibold text-foreground">
@@ -330,7 +330,7 @@ export function WorkbenchView() {
               </div>
             </section>
 
-            <section className="order-1 border border-border lg:order-2">
+            <section className="border border-border">
               <div className="border-b border-border px-3 py-2.5 md:px-4">
                 <h2 className="text-[15px] font-semibold text-foreground">
                   待处理事项

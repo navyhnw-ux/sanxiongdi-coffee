@@ -144,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1440px]">
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
         <div className="border-b border-sidebar-border px-4 py-5">
           <p className="text-lg font-semibold tracking-tight text-sidebar-primary">
             三兄弟咖啡
@@ -275,13 +275,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 border-b border-border bg-bg-elevated px-4 py-2.5 md:px-6">
           <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 md:hidden">
+            <div className="min-w-0 lg:hidden">
               <p className="text-base font-semibold text-foreground">
                 三兄弟咖啡
               </p>
               <p className="truncate text-xs text-text-tertiary">{studioLine}</p>
             </div>
-            <div className="hidden min-w-0 text-sm text-text-secondary md:block">
+            <div className="hidden min-w-0 text-sm text-text-secondary lg:block">
               {studioLine}
             </div>
             <div className="flex items-center gap-2">
@@ -297,12 +297,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] md:px-6 md:pt-6 md:pb-6">
+        <main className="flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] lg:px-6 lg:pt-6 lg:pb-6">
           {children}
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg-elevated pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg-elevated pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
           aria-label="底部导航"
         >
           <ul className="mx-auto grid max-w-lg grid-cols-5">
@@ -356,7 +356,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {moreOpen ? (
           <div
-            className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/30 md:hidden"
+            className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/30 lg:hidden"
             role="presentation"
             onClick={() => setMoreOpen(false)}
           >
