@@ -166,6 +166,77 @@ export function evaluateCompleteness(
   });
 }
 
+/**
+ * P1-4：完成烘焙时的质量守恒。
+ * - 下豆 ≤ 实际投豆
+ * - 损耗 = 实际投豆 − 下豆；损耗>0 须有原因
+ * - 净领料须等于实际投豆（未投入部分须先退料）
+ */
+export function validateFinishMassBalance(input: {
+  netIssuedGrams: number;
+  actualInputGrams: number;
+  dropOutputGrams: number;
+  lossReason?: string | null;
+}): Result<{ lossGrams: number }> {
+  const {
+    netIssuedGrams,
+    actualInputGrams,
+    dropOutputGrams,
+    lossReason,
+  } = input;
+  if (
+    !Number.isInteger(netIssuedGrams) ||
+    !Number.isInteger(actualInputGrams) ||
+    !Number.isInteger(dropOutputGrams) ||
+    netIssuedGrams < 0 ||
+    actualInputGrams <= 0 ||
+    dropOutputGrams < 0
+  ) {
+    return err("INVALID_INPUT", "烘焙重量须为有效非负整数克");
+  }
+  if (dropOutputGrams > actualInputGrams) {
+    return err(
+      "INVALID_INPUT",
+      "下豆重量不能超过实际投豆：请核对称重或补登记损耗说明前的数据",
+      { dropOutputGrams, actualInputGrams },
+    );
+  }
+  if (actualInputGrams !== netIssuedGrams) {
+    return err(
+      "CONFLICT",
+      "完成前须使实际投豆等于净领料（未投入部分请先退料）",
+      { actualInputGrams, netIssuedGrams },
+    );
+  }
+  const lossGrams = actualInputGrams - dropOutputGrams;
+  if (lossGrams > 0 && !lossReason?.trim()) {
+    return err("INVALID_INPUT", "有烘焙损耗时须填写损耗原因");
+  }
+  return ok({ lossGrams });
+}
+
+/** 更新重量时禁止下豆超过投豆（P1-4） */
+export function validateDropNotAboveActual(
+  actualInputGrams: number,
+  dropOutputGrams: number,
+): Result<void> {
+  if (
+    !Number.isInteger(actualInputGrams) ||
+    !Number.isInteger(dropOutputGrams) ||
+    actualInputGrams <= 0 ||
+    dropOutputGrams < 0
+  ) {
+    return err("INVALID_INPUT", "烘焙重量须为有效整数克");
+  }
+  if (dropOutputGrams > actualInputGrams) {
+    return err("INVALID_INPUT", "下豆重量不能超过实际投豆", {
+      dropOutputGrams,
+      actualInputGrams,
+    });
+  }
+  return ok(undefined);
+}
+
 export function nextBatchCode(date: Date, seq: number): string {
   const y = date.getUTCFullYear().toString().slice(2);
   const m = String(date.getUTCMonth() + 1).padStart(2, "0");

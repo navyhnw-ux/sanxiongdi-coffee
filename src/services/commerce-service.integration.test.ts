@@ -197,10 +197,22 @@ describe("commerce sprint6 integration", () => {
     expect(ret.ok).toBe(true);
     if (!ret.ok) return;
     expect(ret.value.status).toBe("pending_qc");
-    const lot = db
-      .prepare(`SELECT quality_status FROM finished_lots WHERE id = ?`)
-      .get(demo.finishedLotId!) as { quality_status: string };
-    expect(lot.quality_status).toBe("pending");
+    const lotAfterReturn = db
+      .prepare(
+        `SELECT quality_status, pending_bags, released_bags, on_hand_bags
+         FROM finished_lots WHERE id = ?`,
+      )
+      .get(demo.finishedLotId!) as {
+      quality_status: string;
+      pending_bags: number;
+      released_bags: number;
+      on_hand_bags: number;
+    };
+    // P0-5：退货只加 pending，不抹掉剩余 released
+    expect(lotAfterReturn.pending_bags).toBe(1);
+    expect(lotAfterReturn.released_bags).toBe(15);
+    expect(lotAfterReturn.on_hand_bags).toBe(16);
+    expect(lotAfterReturn.quality_status).toBe("pending");
 
     expect(
       resolveReturnQc(db, {
@@ -208,6 +220,18 @@ describe("commerce sprint6 integration", () => {
         decision: "released",
       }).ok,
     ).toBe(true);
+    const lotAfterQc = db
+      .prepare(
+        `SELECT pending_bags, released_bags, quality_status FROM finished_lots WHERE id = ?`,
+      )
+      .get(demo.finishedLotId!) as {
+      pending_bags: number;
+      released_bags: number;
+      quality_status: string;
+    };
+    expect(lotAfterQc.pending_bags).toBe(0);
+    expect(lotAfterQc.released_bags).toBe(16);
+    expect(lotAfterQc.quality_status).toBe("released");
 
     const chain = traceOrderChain(db, order.value.order.id);
     expect(chain).not.toBeNull();

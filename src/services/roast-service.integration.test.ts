@@ -211,6 +211,7 @@ describe("roast batch + issue/return integration", () => {
       actualInputGrams: 4500,
       dropOutputGrams: 0,
       outputMeasurePoint: "drop_hot",
+      lossReason: "测试中途称重",
     });
     expect(weightsEarly.ok).toBe(true);
     const overReturn = returnRoastMaterial(db, {
@@ -241,6 +242,7 @@ describe("roast batch + issue/return integration", () => {
       actualInputGrams: 4800,
       dropOutputGrams: 4100,
       outputMeasurePoint: "drop_hot",
+      lossReason: "水分散失",
     });
     expect(weights.ok).toBe(true);
 
@@ -285,8 +287,53 @@ describe("roast batch + issue/return integration", () => {
       batchId: draft.value.batch.id,
       actualInputGrams: 5100,
       dropOutputGrams: 4000,
+      lossReason: "n/a",
     });
     expect(over.ok).toBe(false);
+  });
+
+  it("P1-4: rejects drop above actual and leftover on finish", () => {
+    const { db, lot, location } = seedReleasedLot(5000);
+    const draft = createRoastBatchDraft(db, {
+      plannedInputGrams: 5000,
+      lines: [
+        {
+          greenBeanLotId: lot.id,
+          locationId: location.id,
+          plannedGrams: 5000,
+        },
+      ],
+    });
+    if (!draft.ok) throw new Error("draft");
+    confirmRoastIssue(db, {
+      batchId: draft.value.batch.id,
+      idempotencyKey: "mass-issue",
+    });
+    startRoasting(db, draft.value.batch.id);
+
+    const dropOver = updateRoastWeights(db, {
+      batchId: draft.value.batch.id,
+      actualInputGrams: 4000,
+      dropOutputGrams: 4500,
+      lossReason: "x",
+    });
+    expect(dropOver.ok).toBe(false);
+
+    expect(
+      updateRoastWeights(db, {
+        batchId: draft.value.batch.id,
+        actualInputGrams: 4000,
+        dropOutputGrams: 3500,
+        lossReason: "水分散失",
+      }).ok,
+    ).toBe(true);
+    recordRoastEvent(db, { batchId: draft.value.batch.id, eventType: "charge" });
+    recordRoastEvent(db, { batchId: draft.value.batch.id, eventType: "drop" });
+
+    // 净领料 5000 ≠ 实际 4000 → 须先退料
+    const unfinished = finishRoastBatch(db, draft.value.batch.id);
+    expect(unfinished.ok).toBe(false);
+    if (!unfinished.ok) expect(unfinished.error.code).toBe("CONFLICT");
   });
 
   it("P0-1: multi-line issue rolls back when second lot lacks stock", () => {

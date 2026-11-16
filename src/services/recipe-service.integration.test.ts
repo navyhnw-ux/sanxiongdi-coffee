@@ -87,11 +87,15 @@ function seedRoastedLot(db = openMemoryDatabase(), suffix = "A") {
     actualInputGrams: 5000,
     dropOutputGrams: 4200,
     outputMeasurePoint: "drop_hot",
+    lossReason: "水分散失",
   });
   recordRoastEvent(db, { batchId: batch.value.batch.id, eventType: "charge" });
   recordRoastEvent(db, { batchId: batch.value.batch.id, eventType: "drop" });
   const finished = finishRoastBatch(db, batch.value.batch.id);
-  if (!finished.ok) throw new Error("finish");
+  if (!finished.ok) throw new Error(`finish: ${finished.error.message}`);
+  db.prepare(
+    `UPDATE roasted_lots SET quality_status = 'released', updated_at = ? WHERE id = ?`,
+  ).run(new Date().toISOString(), finished.value.roastedLot!.id);
   return {
     db,
     greenLotId: lot.value.id,
@@ -174,6 +178,12 @@ describe("recipe + packaging integration", () => {
       .get(packVersion.id) as { id: string };
 
     const blendedLotId = blend.value.outputs[0]!.roastedLotId!;
+    // 拼配产出默认为 pending；包装前须放行（P0-4）
+    a.db
+      .prepare(
+        `UPDATE roasted_lots SET quality_status = 'released', updated_at = ? WHERE id = ?`,
+      )
+      .run(new Date().toISOString(), blendedLotId);
     // 4×227g = 908g < 拼配产出 1000g
     const pack = runPackagingProduction(a.db, {
       packagingBomId: bom.id,

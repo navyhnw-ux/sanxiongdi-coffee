@@ -9,11 +9,54 @@ import {
   type ReturnStatus,
   type ShipmentStatus,
 } from "@/domain/order";
+import {
+  applyFinishedQualityReleaseAll,
+  applyFinishedReturnPending,
+  applyFinishedReturnQc,
+  deriveFinishedLotQualityStatus,
+  type FinishedLotLayers,
+} from "@/domain/finished-lot-quality";
 import type { QualityStatus } from "@/domain/types";
 import { err, ok, type Result } from "@/domain/result";
 import { withTransaction, type DbHandle } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
 import { ensureDemoRecipeCatalog } from "./recipe-service";
+
+function layersFromFinishedLotRow(row: Record<string, unknown>): FinishedLotLayers {
+  return {
+    onHandBags: Number(row.on_hand_bags),
+    pendingBags: Number(row.pending_bags ?? 0),
+    releasedBags: Number(row.released_bags ?? 0),
+    rejectedBags: Number(row.rejected_bags ?? 0),
+    quarantinedBags: Number(row.quarantined_bags ?? 0),
+    reservedBags: Number(row.reserved_bags ?? 0),
+  };
+}
+
+function persistFinishedLotLayers(
+  db: DatabaseSync,
+  lotId: string,
+  layers: FinishedLotLayers,
+  now: string,
+) {
+  const status = deriveFinishedLotQualityStatus(layers);
+  db.prepare(
+    `UPDATE finished_lots
+     SET on_hand_bags = ?, pending_bags = ?, released_bags = ?, rejected_bags = ?,
+         quarantined_bags = ?, reserved_bags = ?, quality_status = ?, updated_at = ?
+     WHERE id = ?`,
+  ).run(
+    layers.onHandBags,
+    layers.pendingBags,
+    layers.releasedBags,
+    layers.rejectedBags,
+    layers.quarantinedBags,
+    layers.reservedBags,
+    status,
+    now,
+    lotId,
+  );
+}
 
 export type Customer = {
   id: string;
@@ -489,20 +532,24 @@ export function reserveFinishedGoods(
       return err("INVALID_INPUT", "成品 Lot 与订单行 SKU 不一致");
     }
 
+    const layers = layersFromFinishedLotRow(lot);
     const check = validateFinishedGoodsReservation({
       requestedBags: input.quantityBags,
-      onHandBags: Number(lot.on_hand_bags),
-      reservedBags: Number(lot.reserved_bags ?? 0),
-      qualityStatus: lot.quality_status as QualityStatus,
+      onHandBags: layers.releasedBags,
+      reservedBags: layers.reservedBags,
+      qualityStatus: "released",
     });
     if (!check.ok) return check;
 
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
-    const nextReserved = Number(lot.reserved_bags ?? 0) + input.quantityBags;
-    db.prepare(
-      `UPDATE finished_lots SET reserved_bags = ?, updated_at = ? WHERE id = ?`,
-    ).run(nextReserved, now, input.finishedLotId);
+    const nextReserved = layers.reservedBags + input.quantityBags;
+    persistFinishedLotLayers(
+      db,
+      input.finishedLotId,
+      { ...layers, reservedBags: nextReserved },
+      now,
+    );
     db.prepare(
       `INSERT INTO finished_lot_reservations
        (id, owner_id, order_id, order_item_id, finished_lot_id, quantity_bags,
@@ -618,8 +665,9 @@ export function postShipment(
         .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
         .get(line.finishedLotId, ownerId) as Record<string, unknown> | undefined;
       if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
-      if ((lot.quality_status as QualityStatus) !== "released") {
-        return err("QUALITY_BLOCKED", "出库前成品须为已放行");
+      const layers = layersFromFinishedLotRow(lot);
+      if (layers.releasedBags - layers.reservedBags < line.quantityBags) {
+        return err("INSUFFICIENT_STOCK", "已放行可用袋数不足");
       }
       if (Number(lot.on_hand_bags) < line.quantityBags) {
         return err("INSUFFICIENT_STOCK", "成品在库不足");
@@ -650,13 +698,16 @@ export function postShipment(
       const lot = db
         .prepare(`SELECT * FROM finished_lots WHERE id = ?`)
         .get(line.finishedLotId) as Record<string, unknown>;
-      const nextOnHand = Number(lot.on_hand_bags) - line.quantityBags;
-      const nextReserved = Number(lot.reserved_bags) - line.quantityBags;
-      db.prepare(
-        `UPDATE finished_lots
-         SET on_hand_bags = ?, reserved_bags = ?, updated_at = ?
-         WHERE id = ?`,
-      ).run(nextOnHand, nextReserved, now, line.finishedLotId);
+      const layers = layersFromFinishedLotRow(lot);
+      const nextLayers: FinishedLotLayers = {
+        ...layers,
+        onHandBags: layers.onHandBags - line.quantityBags,
+        releasedBags: layers.releasedBags - line.quantityBags,
+        reservedBags: layers.reservedBags - line.quantityBags,
+      };
+      persistFinishedLotLayers(db, line.finishedLotId, nextLayers, now);
+      const nextOnHand = nextLayers.onHandBags;
+      const nextReserved = nextLayers.reservedBags;
 
       const reservation = db
         .prepare(`SELECT * FROM finished_lot_reservations WHERE id = ?`)
@@ -794,17 +845,17 @@ export function receiveReturnPendingQc(
       now,
     );
 
-    input.lines.forEach((line, idx) => {
+    for (const [idx, line] of input.lines.entries()) {
       const lot = db
         .prepare(`SELECT * FROM finished_lots WHERE id = ?`)
         .get(line.finishedLotId) as Record<string, unknown>;
-      // 退货先入待检：增加在库，但质量改为 pending（不自动放行）
-      const nextOnHand = Number(lot.on_hand_bags) + line.quantityBags;
-      db.prepare(
-        `UPDATE finished_lots
-         SET on_hand_bags = ?, quality_status = 'pending', updated_at = ?
-         WHERE id = ?`,
-      ).run(nextOnHand, now, line.finishedLotId);
+      // P0-5：只增加 pending 层，不翻转已有 released
+      const nextLayers = applyFinishedReturnPending(
+        layersFromFinishedLotRow(lot),
+        line.quantityBags,
+      );
+      if (!nextLayers.ok) return nextLayers;
+      persistFinishedLotLayers(db, line.finishedLotId, nextLayers.value, now);
       db.prepare(
         `INSERT INTO sales_return_lines
          (id, return_id, line_no, finished_lot_id, sku_id, quantity_bags)
@@ -824,13 +875,13 @@ export function receiveReturnPendingQc(
         direction: "in",
         quantityBags: line.quantityBags,
         qualityStatus: "pending",
-        onHand: nextOnHand,
-        reserved: Number(lot.reserved_bags),
+        onHand: nextLayers.value.onHandBags,
+        reserved: nextLayers.value.reservedBags,
         referenceType: "sales_return",
         referenceId: id,
         notes: "退货待检，不自动回到可售",
       });
-    });
+    }
 
     writeAudit(db, "return.receive", "sales_return", id, {});
     return ok({ returnId: id, status: "pending_qc" as const });
@@ -862,41 +913,31 @@ export function resolveReturnQc(
       const lot = db
         .prepare(`SELECT * FROM finished_lots WHERE id = ?`)
         .get(String(line.finished_lot_id)) as Record<string, unknown>;
-      if (input.decision === "released") {
-        db.prepare(
-          `UPDATE finished_lots SET quality_status = 'released', updated_at = ? WHERE id = ?`,
-        ).run(now, String(lot.id));
-        writeFinishedMovement(db, {
-          ownerId,
-          finishedLotId: String(lot.id),
-          movementType: "return_release",
-          direction: "in",
-          quantityBags: Number(line.quantity_bags),
-          qualityStatus: "released",
-          onHand: Number(lot.on_hand_bags),
-          reserved: Number(lot.reserved_bags),
-          referenceType: "sales_return",
-          referenceId: input.returnId,
-          notes: "退货质检放行",
-        });
-      } else {
-        db.prepare(
-          `UPDATE finished_lots SET quality_status = 'rejected', updated_at = ? WHERE id = ?`,
-        ).run(now, String(lot.id));
-        writeFinishedMovement(db, {
-          ownerId,
-          finishedLotId: String(lot.id),
-          movementType: "return_reject",
-          direction: "in",
-          quantityBags: Number(line.quantity_bags),
-          qualityStatus: "rejected",
-          onHand: Number(lot.on_hand_bags),
-          reserved: Number(lot.reserved_bags),
-          referenceType: "sales_return",
-          referenceId: input.returnId,
-          notes: "退货质检不合格",
-        });
-      }
+      const qty = Number(line.quantity_bags);
+      const nextLayers = applyFinishedReturnQc(
+        layersFromFinishedLotRow(lot),
+        qty,
+        input.decision,
+      );
+      if (!nextLayers.ok) return nextLayers;
+      persistFinishedLotLayers(db, String(lot.id), nextLayers.value, now);
+      writeFinishedMovement(db, {
+        ownerId,
+        finishedLotId: String(lot.id),
+        movementType:
+          input.decision === "released" ? "return_release" : "return_reject",
+        direction: "in",
+        quantityBags: qty,
+        qualityStatus: input.decision,
+        onHand: nextLayers.value.onHandBags,
+        reserved: nextLayers.value.reservedBags,
+        referenceType: "sales_return",
+        referenceId: input.returnId,
+        notes:
+          input.decision === "released"
+            ? "退货质检放行（仅移动对应袋数）"
+            : "退货质检不合格（仅移动对应袋数）",
+      });
     }
 
     db.prepare(
@@ -914,27 +955,29 @@ export function releaseFinishedLotQuality(
   finishedLotId: string,
   ownerId = LOCAL_OWNER_ID,
 ): Result<true> {
-  const lot = db
-    .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
-    .get(finishedLotId, ownerId) as Record<string, unknown> | undefined;
-  if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
-  const now = new Date().toISOString();
-  db.prepare(
-    `UPDATE finished_lots SET quality_status = 'released', updated_at = ? WHERE id = ?`,
-  ).run(now, finishedLotId);
-  writeFinishedMovement(db, {
-    ownerId,
-    finishedLotId,
-    movementType: "quality_release",
-    direction: "in",
-    quantityBags: Number(lot.on_hand_bags) || 1,
-    qualityStatus: "released",
-    onHand: Number(lot.on_hand_bags),
-    reserved: Number(lot.reserved_bags ?? 0),
-    referenceType: "finished_lot",
-    referenceId: finishedLotId,
+  return withTransaction(db, () => {
+    const lot = db
+      .prepare(`SELECT * FROM finished_lots WHERE id = ? AND owner_id = ?`)
+      .get(finishedLotId, ownerId) as Record<string, unknown> | undefined;
+    if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
+    const now = new Date().toISOString();
+    const next = applyFinishedQualityReleaseAll(layersFromFinishedLotRow(lot));
+    if (!next.ok) return next;
+    persistFinishedLotLayers(db, finishedLotId, next.value, now);
+    writeFinishedMovement(db, {
+      ownerId,
+      finishedLotId,
+      movementType: "quality_release",
+      direction: "in",
+      quantityBags: next.value.releasedBags || 1,
+      qualityStatus: "released",
+      onHand: next.value.onHandBags,
+      reserved: next.value.reservedBags,
+      referenceType: "finished_lot",
+      referenceId: finishedLotId,
+    });
+    return ok(true);
   });
-  return ok(true);
 }
 
 export function listShipments(
@@ -1034,9 +1077,10 @@ export function ensureDemoCommerceCatalog(
       const id = crypto.randomUUID();
       db.prepare(
         `INSERT INTO finished_lots
-         (id, owner_id, sku_id, lot_code, quality_status, on_hand_bags, reserved_bags,
+         (id, owner_id, sku_id, lot_code, quality_status, on_hand_bags,
+          pending_bags, released_bags, rejected_bags, quarantined_bags, reserved_bags,
           unit_cost_per_bag_minor, currency_code, is_demo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'released', 20, 0, 4500, 'CNY', 1, ?, ?)`,
+         VALUES (?, ?, ?, ?, 'released', 20, 0, 20, 0, 0, 0, 4500, 'CNY', 1, ?, ?)`,
       ).run(
         id,
         ownerId,

@@ -451,6 +451,13 @@ export function runPostRoastBlend(
         .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
         .get(lotId, ownerId) as Record<string, unknown> | undefined;
       if (!lot) return err("NOT_FOUND", `找不到熟豆 Lot ${lotId}`);
+      if (String(lot.quality_status) !== "released") {
+        return err(
+          "QUALITY_BLOCKED",
+          `${lot.lot_code} 未放行，不可用于拼配`,
+          { qualityStatus: lot.quality_status },
+        );
+      }
       const onHand = Number(lot.on_hand_grams);
       if (onHand < line.plannedGrams) {
         return err(
@@ -664,6 +671,11 @@ export function runPackagingProduction(
       .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
       .get(input.roastedLotId, ownerId) as Record<string, unknown> | undefined;
     if (!lot) return err("NOT_FOUND", "找不到熟豆散豆 Lot");
+    if (String(lot.quality_status) !== "released") {
+      return err("QUALITY_BLOCKED", "散豆未放行，不可包装", {
+        qualityStatus: lot.quality_status,
+      });
+    }
     if (Number(lot.on_hand_grams) < coffeeNeeded) {
       return err(
         "INSUFFICIENT_STOCK",
@@ -776,13 +788,15 @@ export function runPackagingProduction(
     db.prepare(
       `INSERT INTO finished_lots
        (id, owner_id, sku_id, lot_code, quality_status, on_hand_bags,
+        pending_bags, released_bags, rejected_bags, quarantined_bags, reserved_bags,
         unit_cost_per_bag_minor, currency_code, production_run_id, is_demo, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, 'CNY', ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, 'pending', ?, ?, 0, 0, 0, 0, ?, 'CNY', ?, ?, ?, ?)`,
     ).run(
       finishedId,
       ownerId,
       String(bom.sku_id),
       finishedCode,
+      input.goodBags,
       input.goodBags,
       unitPerBag,
       runId,

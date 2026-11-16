@@ -12,6 +12,8 @@ import {
   evaluateCompleteness,
   nextBatchCode,
   validateActualInputGrams,
+  validateDropNotAboveActual,
+  validateFinishMassBalance,
   validateReturnGrams,
   validateReturnPreservesActualInput,
   type RoastBatchEventType,
@@ -539,6 +541,7 @@ export function updateRoastWeights(
     actualInputGrams: number;
     dropOutputGrams: number;
     outputMeasurePoint?: string | null;
+    lossReason?: string | null;
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<RoastBatchDetail> {
@@ -573,13 +576,27 @@ export function updateRoastWeights(
       return err("INVALID_INPUT", "下豆重量须为非负整数克");
     }
 
+    const dropOk = validateDropNotAboveActual(
+      input.actualInputGrams,
+      input.dropOutputGrams,
+    );
+    if (!dropOk.ok) return dropOk;
+
+    const lossGrams = input.actualInputGrams - input.dropOutputGrams;
+    if (lossGrams > 0 && !input.lossReason?.trim()) {
+      return err("INVALID_INPUT", "有烘焙损耗时须填写损耗原因");
+    }
+
     db.prepare(
       `UPDATE roast_batches
-       SET actual_input_grams = ?, drop_output_grams = ?, output_measure_point = ?, updated_at = ?
+       SET actual_input_grams = ?, drop_output_grams = ?, loss_grams = ?, loss_reason = ?,
+           output_measure_point = ?, updated_at = ?
        WHERE id = ?`,
     ).run(
       input.actualInputGrams,
       input.dropOutputGrams,
+      lossGrams,
+      lossGrams > 0 ? (input.lossReason?.trim() ?? null) : null,
       input.outputMeasurePoint ?? "drop_hot",
       nowIso(),
       batch.id,
@@ -663,6 +680,14 @@ export function finishRoastBatch(
 
     const now = nowIso();
     if (detail.value.completeness.complete) {
+      const mass = validateFinishMassBalance({
+        netIssuedGrams: detail.value.netIssuedGrams,
+        actualInputGrams: batch.actualInputGrams!,
+        dropOutputGrams: batch.dropOutputGrams!,
+        lossReason: batch.lossReason,
+      });
+      if (!mass.ok) return mass;
+
       if (batch.status === "roasting") {
         const t = assertTransition("roasting", "completed");
         if (!t.ok) return t;
@@ -673,9 +698,13 @@ export function finishRoastBatch(
       const lot = ensureRoastedLot(db, batch, ownerId);
       if (!lot.ok) return lot;
       db.prepare(
-        `UPDATE roast_batches SET status = 'completed', roasted_lot_id = ?, updated_at = ? WHERE id = ?`,
-      ).run(lot.value.id, now, batch.id);
-      writeAudit(db, ownerId, "roast_complete", "roast_batch", batch.id);
+        `UPDATE roast_batches
+         SET status = 'completed', roasted_lot_id = ?, loss_grams = ?, updated_at = ?
+         WHERE id = ?`,
+      ).run(lot.value.id, mass.value.lossGrams, now, batch.id);
+      writeAudit(db, ownerId, "roast_complete", "roast_batch", batch.id, {
+        lossGrams: mass.value.lossGrams,
+      });
     } else {
       const target: RoastBatchStatus = "awaiting_review";
       if (batch.status !== "awaiting_review") {

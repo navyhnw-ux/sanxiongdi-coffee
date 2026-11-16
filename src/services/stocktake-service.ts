@@ -207,8 +207,34 @@ export function postStocktake(
       const lot = db
         .prepare(`SELECT * FROM finished_lots WHERE id = ?`)
         .get(line.finishedLotId) as Record<string, unknown>;
-      const nextOnHand = Number(lot.on_hand_bags) + line.variance;
-      if (nextOnHand < Number(lot.reserved_bags ?? 0)) {
+      const pending = Number(lot.pending_bags ?? 0);
+      const released = Number(lot.released_bags ?? 0);
+      const rejected = Number(lot.rejected_bags ?? 0);
+      const quarantined = Number(lot.quarantined_bags ?? 0);
+      const reserved = Number(lot.reserved_bags ?? 0);
+      let nextPending = pending;
+      let nextReleased = released;
+      const abs = Math.abs(line.variance);
+      if (line.variance > 0) {
+        nextPending = pending + abs;
+      } else {
+        // 盘亏优先扣 released 未预留部分，再扣 pending
+        let remain = abs;
+        const releasable = Math.max(0, released - reserved);
+        const fromReleased = Math.min(releasable, remain);
+        nextReleased = released - fromReleased;
+        remain -= fromReleased;
+        if (remain > pending) {
+          return err(
+            "INSUFFICIENT_STOCK",
+            `盘亏超过可扣减分层（Lot ${lot.lot_code}）`,
+          );
+        }
+        nextPending = pending - remain;
+      }
+      const nextOnHand =
+        nextPending + nextReleased + rejected + quarantined;
+      if (nextOnHand < reserved) {
         return err(
           "INSUFFICIENT_STOCK",
           `盘亏后在库将低于预留（Lot ${lot.lot_code}）`,
@@ -217,9 +243,21 @@ export function postStocktake(
       if (nextOnHand < 0) {
         return err("NEGATIVE_QUANTITY", "盘亏后在库不能为负");
       }
+      const status =
+        nextPending > 0
+          ? "pending"
+          : nextReleased > 0
+            ? "released"
+            : rejected > 0
+              ? "rejected"
+              : quarantined > 0
+                ? "quarantined"
+                : "pending";
       db.prepare(
-        `UPDATE finished_lots SET on_hand_bags = ?, updated_at = ? WHERE id = ?`,
-      ).run(nextOnHand, now, line.finishedLotId);
+        `UPDATE finished_lots
+         SET on_hand_bags = ?, pending_bags = ?, released_bags = ?, quality_status = ?, updated_at = ?
+         WHERE id = ?`,
+      ).run(nextOnHand, nextPending, nextReleased, status, now, line.finishedLotId);
       db.prepare(
         `INSERT INTO finished_lot_movements
          (id, owner_id, finished_lot_id, movement_type, direction, quantity_bags, quality_status,

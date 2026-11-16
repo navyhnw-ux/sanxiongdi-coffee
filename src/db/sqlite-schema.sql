@@ -153,6 +153,8 @@ CREATE TABLE IF NOT EXISTS roast_batches (
   planned_input_grams INTEGER,
   actual_input_grams INTEGER,
   drop_output_grams INTEGER,
+  loss_grams INTEGER,
+  loss_reason TEXT,
   output_measure_point TEXT,
   target_notes TEXT,
   cancel_reason TEXT,
@@ -465,6 +467,10 @@ CREATE TABLE IF NOT EXISTS finished_lots (
   lot_code TEXT NOT NULL,
   quality_status TEXT NOT NULL DEFAULT 'pending',
   on_hand_bags INTEGER NOT NULL DEFAULT 0 CHECK (on_hand_bags >= 0),
+  pending_bags INTEGER NOT NULL DEFAULT 0 CHECK (pending_bags >= 0),
+  released_bags INTEGER NOT NULL DEFAULT 0 CHECK (released_bags >= 0),
+  rejected_bags INTEGER NOT NULL DEFAULT 0 CHECK (rejected_bags >= 0),
+  quarantined_bags INTEGER NOT NULL DEFAULT 0 CHECK (quarantined_bags >= 0),
   reserved_bags INTEGER NOT NULL DEFAULT 0 CHECK (reserved_bags >= 0),
   unit_cost_per_bag_minor INTEGER,
   currency_code TEXT NOT NULL DEFAULT 'CNY',
@@ -473,7 +479,10 @@ CREATE TABLE IF NOT EXISTS finished_lots (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   UNIQUE (owner_id, lot_code),
-  CHECK (reserved_bags <= on_hand_bags)
+  CHECK (reserved_bags <= released_bags),
+  CHECK (
+    pending_bags + released_bags + rejected_bags + quarantined_bags = on_hand_bags
+  )
 );
 
 CREATE TABLE IF NOT EXISTS production_runs (
