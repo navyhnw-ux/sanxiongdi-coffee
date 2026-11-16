@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { studioApi } from "@/db/runtime";
+import { studioApi, studioApiRead } from "@/db/runtime";
 import { generateBatchSuggestions } from "@/services/suggestion-service";
 
 export const runtime = "nodejs";
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ batchId: string }> };
 
 export async function GET(_req: Request, { params }: Params) {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     const { batchId } = await params;
     const result = generateBatchSuggestions(db, batchId, ownerId);
     if (!result.ok) {

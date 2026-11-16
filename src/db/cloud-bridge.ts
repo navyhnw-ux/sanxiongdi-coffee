@@ -1,19 +1,25 @@
 /**
  * 云端快照桥：用用户 JWT 的 Supabase 客户端拉取/写回业务表，
  * 业务逻辑仍跑在内存 SQLite 上（复用既有服务），从而跨设备同步。
- * 禁止 service_role；依赖 RLS（owner_id = auth.uid()）。
+ * 禁止 service_role；依赖 RLS（studio_id + 成员角色）。
  */
 import type { DatabaseSync } from "node:sqlite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ensureDefaultLocation } from "@/db/client";
+import {
+  pickExistingColumns,
+  stampStudioIdOnRows,
+} from "@/lib/studio-access";
 
 type OwnerTable = {
   name: string;
-  /** profiles 用 id = auth.uid() */
+  /** profiles 用 id = auth.uid()；业务表兼容 owner_id 审计字段 */
   ownerCol: "owner_id" | "id";
   booleanCols?: string[];
   /** 只追加：push 时仅 insert，冲突忽略 */
   appendOnly?: boolean;
+  /** 按 studio_id 拉写（profiles 除外） */
+  studioScoped?: boolean;
 };
 
 type ChildTable = {
@@ -25,113 +31,132 @@ type ChildTable = {
 };
 
 const OWNER_TABLES: OwnerTable[] = [
-  { name: "profiles", ownerCol: "id" },
+  { name: "profiles", ownerCol: "id", studioScoped: false },
   {
     name: "suppliers",
     ownerCol: "owner_id",
+    studioScoped: true,
   },
   {
     name: "locations",
     ownerCol: "owner_id",
     booleanCols: ["is_default"],
+    studioScoped: true,
   },
-  { name: "green_bean_profiles", ownerCol: "owner_id" },
-  { name: "green_bean_lots", ownerCol: "owner_id" },
-  { name: "inventory_documents", ownerCol: "owner_id" },
-  { name: "inventory_balances", ownerCol: "owner_id" },
+  { name: "green_bean_profiles", ownerCol: "owner_id", studioScoped: true },
+  { name: "green_bean_lots", ownerCol: "owner_id", studioScoped: true },
+  { name: "inventory_documents", ownerCol: "owner_id", studioScoped: true },
+  { name: "inventory_balances", ownerCol: "owner_id", studioScoped: true },
   {
     name: "inventory_movements",
     ownerCol: "owner_id",
     appendOnly: true,
+    studioScoped: true,
   },
-  { name: "audit_logs", ownerCol: "owner_id", appendOnly: true },
-  { name: "roaster_machines", ownerCol: "owner_id" },
-  { name: "roast_batches", ownerCol: "owner_id" },
-  { name: "roasted_lots", ownerCol: "owner_id" },
+  { name: "audit_logs", ownerCol: "owner_id", appendOnly: true, studioScoped: true },
+  { name: "roaster_machines", ownerCol: "owner_id", studioScoped: true },
+  { name: "roast_batches", ownerCol: "owner_id", studioScoped: true },
+  { name: "roasted_lots", ownerCol: "owner_id", studioScoped: true },
   {
     name: "roast_files",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
-  { name: "curve_analysis_runs", ownerCol: "owner_id" },
+  { name: "curve_analysis_runs", ownerCol: "owner_id", studioScoped: true },
   {
     name: "cupping_templates",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "cupping_sessions",
     ownerCol: "owner_id",
     booleanCols: ["quality_applied", "is_demo"],
+    studioScoped: true,
   },
   {
     name: "roast_experiments",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "products",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
-  { name: "skus", ownerCol: "owner_id" },
+  { name: "skus", ownerCol: "owner_id", studioScoped: true },
   {
     name: "recipes",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
-  { name: "packaging_boms", ownerCol: "owner_id" },
+  { name: "packaging_boms", ownerCol: "owner_id", studioScoped: true },
   {
     name: "packaging_materials",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "finished_lots",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "production_runs",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
-  { name: "cost_entries", ownerCol: "owner_id" },
+  { name: "cost_entries", ownerCol: "owner_id", studioScoped: true },
   {
     name: "customers",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "orders",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
-  { name: "finished_lot_reservations", ownerCol: "owner_id" },
+  { name: "finished_lot_reservations", ownerCol: "owner_id", studioScoped: true },
   {
     name: "shipments",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "sales_returns",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "stocktakes",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
   {
     name: "finished_lot_movements",
     ownerCol: "owner_id",
     appendOnly: true,
+    studioScoped: true,
   },
   {
     name: "suggestion_runs",
     ownerCol: "owner_id",
     booleanCols: ["is_demo"],
+    studioScoped: true,
   },
 ];
 
@@ -165,6 +190,15 @@ const CHILD_TABLES: ChildTable[] = [
   { name: "stocktake_lines", parentTable: "stocktakes", fk: "stocktake_id" },
 ];
 
+/** 业务表云端拉取过滤列：工作室边界用 studio_id，不再用 owner_id=auth.uid()。 */
+export function studioPullFilterColumn(table: {
+  name: string;
+  studioScoped?: boolean;
+}): "studio_id" | "id" | "owner_id" {
+  if (table.name === "profiles" || table.studioScoped === false) return "id";
+  return "studio_id";
+}
+
 function toSqliteValue(
   key: string,
   value: unknown,
@@ -176,7 +210,6 @@ function toSqliteValue(
     return value ? 1 : 0;
   }
   if (typeof value === "object") {
-    // jsonb → TEXT
     return JSON.stringify(value);
   }
   return value;
@@ -213,6 +246,24 @@ function quoteIdent(name: string) {
   return name;
 }
 
+const sqliteColumnCache = new WeakMap<DatabaseSync, Map<string, Set<string>>>();
+
+export function listSqliteColumns(db: DatabaseSync, table: string): Set<string> {
+  let byTable = sqliteColumnCache.get(db);
+  if (!byTable) {
+    byTable = new Map();
+    sqliteColumnCache.set(db, byTable);
+  }
+  const cached = byTable.get(table);
+  if (cached) return cached;
+  const rows = db
+    .prepare(`PRAGMA table_info(${quoteIdent(table)})`)
+    .all() as Array<{ name: string }>;
+  const cols = new Set(rows.map((r) => r.name));
+  byTable.set(table, cols);
+  return cols;
+}
+
 function insertRows(
   db: DatabaseSync,
   table: string,
@@ -220,12 +271,18 @@ function insertRows(
   booleanCols: string[] = [],
 ) {
   if (!rows.length) return;
-  const cols = Object.keys(rows[0]!);
+  const existing = listSqliteColumns(db, table);
+  if (!existing.size) return;
+
+  const prepared = rows.map((row) => pickExistingColumns(row, existing));
+  const cols = Object.keys(prepared[0]!).filter((c) => existing.has(c));
+  if (!cols.length) return;
+
   const placeholders = cols.map(() => "?").join(", ");
   const colList = cols.join(", ");
   const sql = `INSERT OR REPLACE INTO ${quoteIdent(table)} (${colList}) VALUES (${placeholders})`;
   const stmt = db.prepare(sql);
-  for (const row of rows) {
+  for (const row of prepared) {
     const values = cols.map((c) => toSqliteValue(c, row[c], booleanCols));
     stmt.run(
       ...(values as Array<string | number | bigint | null | Uint8Array>),
@@ -251,7 +308,6 @@ async function fetchAll(
     }
     const { data, error } = await q;
     if (error) {
-      // 表尚未 apply 时允许空：父助手 apply 前本地仍可跑
       if (error.code === "PGRST205" || error.message.includes("does not exist")) {
         return rows;
       }
@@ -323,22 +379,28 @@ function readSqliteByOwner(
     .all(ownerId) as Record<string, unknown>[];
 }
 
-export async function pullOwnerData(
+/**
+ * 按工作室 studio_id 拉取共享业务数据；profiles 仍按当前用户 id。
+ */
+export async function pullStudioData(
   supabase: SupabaseClient,
   db: DatabaseSync,
-  ownerId: string,
+  studioId: string,
+  userId: string,
+  dataOwnerId: string,
 ): Promise<void> {
   db.exec("PRAGMA foreign_keys = OFF;");
   try {
     for (const table of OWNER_TABLES) {
+      const column = studioPullFilterColumn(table);
+      const value = column === "id" ? userId : studioId;
       const rows = await fetchAll(supabase, table.name, {
-        column: table.ownerCol,
-        value: ownerId,
+        column,
+        value,
       });
       insertRows(db, table.name, rows, table.booleanCols);
     }
 
-    // 子表：按已拉取的父 id
     for (const child of CHILD_TABLES) {
       const parentIds = (
         db
@@ -347,7 +409,6 @@ export async function pullOwnerData(
       ).map((r) => r.id);
       if (!parentIds.length) continue;
 
-      // .in() 分块
       const rows: Record<string, unknown>[] = [];
       const chunkSize = 200;
       for (let i = 0; i < parentIds.length; i += chunkSize) {
@@ -364,7 +425,7 @@ export async function pullOwnerData(
     db.exec("PRAGMA foreign_keys = ON;");
   }
 
-  ensureDefaultLocation(db, ownerId);
+  ensureDefaultLocation(db, dataOwnerId);
 }
 
 function parentIdsForChild(
@@ -396,13 +457,20 @@ function parentIdsForChild(
   );
 }
 
-export async function pushOwnerData(
+/**
+ * 按工作室写回：业务行盖上 studio_id，本地仍以 dataOwnerId 作为 owner_id 过滤。
+ */
+export async function pushStudioData(
   supabase: SupabaseClient,
   db: DatabaseSync,
-  ownerId: string,
+  studioId: string,
+  dataOwnerId: string,
 ): Promise<void> {
   for (const table of OWNER_TABLES) {
-    const rows = readSqliteByOwner(db, table.name, table.ownerCol, ownerId);
+    let rows = readSqliteByOwner(db, table.name, table.ownerCol, dataOwnerId);
+    if (table.studioScoped !== false && table.name !== "profiles") {
+      rows = stampStudioIdOnRows(rows, studioId);
+    }
     await upsertRows(
       supabase,
       table.name,
@@ -413,11 +481,12 @@ export async function pushOwnerData(
   }
 
   for (const child of CHILD_TABLES) {
-    const parentIds = parentIdsForChild(db, child.parentTable, ownerId);
+    const parentIds = parentIdsForChild(db, child.parentTable, dataOwnerId);
     if (!parentIds.size) continue;
-    const rows = readSqliteTable(db, child.name).filter((r) =>
+    let rows = readSqliteTable(db, child.name).filter((r) =>
       parentIds.has(String(r[child.fk])),
     );
+    rows = stampStudioIdOnRows(rows, studioId);
     await upsertRows(
       supabase,
       child.name,
@@ -426,4 +495,22 @@ export async function pushOwnerData(
       Boolean(child.appendOnly),
     );
   }
+}
+
+/** @deprecated 仅兼容旧调用；请改用 pullStudioData */
+export async function pullOwnerData(
+  supabase: SupabaseClient,
+  db: DatabaseSync,
+  ownerId: string,
+): Promise<void> {
+  await pullStudioData(supabase, db, ownerId, ownerId, ownerId);
+}
+
+/** @deprecated 仅兼容旧调用；请改用 pushStudioData */
+export async function pushOwnerData(
+  supabase: SupabaseClient,
+  db: DatabaseSync,
+  ownerId: string,
+): Promise<void> {
+  await pushStudioData(supabase, db, ownerId, ownerId);
 }

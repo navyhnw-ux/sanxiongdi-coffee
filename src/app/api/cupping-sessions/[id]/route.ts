@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi } from "@/db/runtime";
+import { studioApi, studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import {
   getCuppingSessionDetail,
@@ -10,7 +10,7 @@ import {
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, ctx: Ctx) {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     const { id } = await ctx.params;
     const detail = getCuppingSessionDetail(db, id, ownerId);
     if (!detail) return jsonError("NOT_FOUND", "找不到杯测会话", 404);

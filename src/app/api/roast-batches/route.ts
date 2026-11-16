@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi } from "@/db/runtime";
+import { studioApi, studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import {
   createRoastBatchDraft,
@@ -8,7 +8,7 @@ import {
 } from "@/services/roast-service";
 
 export async function GET() {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     return jsonOk(listRoastBatches(db, ownerId));
 
   });
