@@ -15,6 +15,12 @@
 - 自托管 OFL 字体见 [`src/fonts/README.md`](src/fonts/README.md)（不依赖 Google Fonts CDN）
 - 车间现场 `/production/live` 保持深色（`.floor-dark`）
 
+### r8.2 计划（库存与生产可靠性）
+
+- 全库静态审计与可执行修复清单：[`docs/r8.2-inventory-production-audit.md`](docs/r8.2-inventory-production-audit.md)
+- 优先：事务回滚语义、云同步原子性、`studio_id` 边界、质量门禁与成品分层
+- 版本约定：产品规格 V2.2 · UI 规范 V1.0 · 代码迭代 R8.x
+
 ### Sprint 1
 
 - 供应商、生豆档案、Lot、默认仓位「主仓」
