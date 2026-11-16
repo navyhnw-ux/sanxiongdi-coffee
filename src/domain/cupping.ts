@@ -120,17 +120,25 @@ export function qualityStatusFromDecision(
 
 /**
  * 是否允许将熟豆质量状态改为 next。
- * 不合格/隔离后若要放行，须经过复测路径（简化：允许从任意状态改，但须显式确认）。
+ * 放行（released）须杯测已完成（已提交或本次提交含有效评分）。
  */
 export function canApplyRoastedQualityChange(input: {
   from: QualityStatus;
   to: QualityStatus;
   confirmInventoryQualityChange: boolean;
+  /** 杯测已提交，或本次提交正在完成杯测且已有评分 */
+  cuppingComplete: boolean;
 }): Result<{ from: QualityStatus; to: QualityStatus }> {
   if (!input.confirmInventoryQualityChange) {
     return err(
       "QUALITY_BLOCKED",
       "更改熟豆质量状态须明确确认（confirmInventoryQualityChange）",
+    );
+  }
+  if (input.to === "released" && !input.cuppingComplete) {
+    return err(
+      "QUALITY_BLOCKED",
+      "杯测未完成：须先完成并提交杯测后才能放行熟豆",
     );
   }
   if (input.from === input.to) {

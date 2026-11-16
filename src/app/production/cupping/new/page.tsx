@@ -5,6 +5,9 @@ import {
   listRoastedLotsForCupping,
 } from "@/services/cupping-service";
 import { NewCuppingForm } from "@/components/cupping/new-cupping-form";
+import { buttonVariants } from "@/components/ui/button";
+import { Toolbar } from "@/components/ui/toolbar";
+import { cn } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -14,26 +17,23 @@ export default async function NewCuppingPage() {
     const templates = listActiveTemplateVersions(db, ownerId);
 
     return (
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title="新建杯测"
+          description="选择熟豆批次后自动关联烘焙批次；模板版本决定评分维度。"
+        >
           <Link
             href="/production/cupping"
-            className="text-muted-foreground hover:text-foreground"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
-            ← 杯测列表
+            杯测列表
           </Link>
-        </div>
-        <header>
-          <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-            新建杯测
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            选择熟豆批次后自动关联烘焙批次；模板版本决定评分维度。
-          </p>
-        </header>
+        </Toolbar>
         <NewCuppingForm lots={lots} templates={templates} />
       </div>
     );
-
   });
 }

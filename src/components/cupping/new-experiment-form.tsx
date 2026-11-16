@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Badge } from "@/components/ui/badge";
+import { DemoBadge } from "@/components/ui/demo-badge";
 import { DEMO_LABEL } from "@/data/demo";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 
@@ -143,9 +143,10 @@ export function NewExperimentForm({
         标记为{DEMO_LABEL}
       </label>
       {markDemo ? (
-        <Badge variant="outline" className="w-fit border-warning/40 bg-warning/15 text-warning-foreground">
-          {DEMO_LABEL}：一次只改一个主变量，结果须杯测验证，不输出自动控制建议。
-        </Badge>
+        <div className="flex items-start gap-2 text-sm text-text-secondary">
+          <DemoBadge />
+          <span>一次只改一个主变量；结果须杯测验证，不输出自动控制建议。</span>
+        </div>
       ) : null}
 
       <Button type="button" className="min-h-11 w-fit" disabled={busy || batches.length < 2} onClick={() => void onCreate()}>

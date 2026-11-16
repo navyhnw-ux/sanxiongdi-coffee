@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
-import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { DEMO_LABEL } from "@/data/demo";
+import { Toolbar } from "@/components/ui/toolbar";
 import {
   PRODUCTION_MODE_LABEL,
   RECIPE_VERSION_STATUS_LABEL,
@@ -13,6 +15,7 @@ import {
   listRecipes,
 } from "@/services/recipe-service";
 import type { RecipeVersionStatus } from "@/domain/recipe";
+import { cn } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -20,55 +23,53 @@ export default async function RecipesPage() {
   return withStudioDb(async (db, ownerId) => {
     ensureDemoRecipeCatalog(db, ownerId);
     const rows = listRecipes(db, ownerId);
+    const anyDemo = rows.some(({ recipe }) => recipe.isDemo);
 
     return (
-      <div className="flex flex-col gap-6">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-              配方
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              已发布且被生产引用的版本不可改；修改须新建版本。演示配方已标注。
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/production/blends"
-              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm"
-            >
-              拼配生产
-            </Link>
-            <Link
-              href="/production/packaging"
-              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm"
-            >
-              包装
-            </Link>
-            <Link
-              href="/production/recipes/new"
-              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm text-primary-foreground"
-            >
-              新建配方
-            </Link>
-          </div>
-        </header>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title="配方"
+          description="已发布且被生产引用的版本不可改；修改须新建版本。只读成员不可见本组。"
+        >
+          {anyDemo ? <DemoBadge /> : null}
+          <Link
+            href="/production/blends"
+            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+          >
+            拼配
+          </Link>
+          <Link
+            href="/production/packaging"
+            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+          >
+            包装
+          </Link>
+          <Link
+            href="/production/recipes/new"
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "min-h-11 bg-primary text-text-on-primary hover:bg-primary-hover",
+            )}
+          >
+            新建配方
+          </Link>
+        </Toolbar>
 
         {rows.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-            尚无配方。
-          </p>
+          <EmptyState title="尚无配方" description="创建产品与配方版本后即可用于生产。" />
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="divide-y divide-border border border-border">
             {rows.map(({ recipe, productName, latestVersionLabel, latestStatus }) => (
               <li key={recipe.id}>
                 <Link
                   href={`/production/recipes/${recipe.id}`}
-                  className="flex flex-col gap-2 py-4 transition hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 px-3 py-4 transition hover:bg-bg-subtle sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{recipe.name}</span>
+                      <span className="font-medium text-foreground">
+                        {recipe.name}
+                      </span>
                       {latestStatus ? (
                         <StatusBadge
                           label={
@@ -81,18 +82,12 @@ export default async function RecipesPage() {
                           )}
                         />
                       ) : null}
-                      {recipe.isDemo ? (
-                        <Badge
-                          variant="outline"
-                          className="border-warning/40 bg-warning/15 text-warning-foreground"
-                        >
-                          {DEMO_LABEL}
-                        </Badge>
-                      ) : null}
+                      {recipe.isDemo ? <DemoBadge /> : null}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {recipe.code} · {productName} ·{" "}
-                      {PRODUCTION_MODE_LABEL[recipe.productionMode]}
+                    <p className="text-xs text-text-tertiary">
+                      <span className="tabular-nums">{recipe.code}</span>
+                      {" · "}
+                      {productName} · {PRODUCTION_MODE_LABEL[recipe.productionMode]}
                       {latestVersionLabel ? ` · ${latestVersionLabel}` : ""}
                     </p>
                   </div>
@@ -103,6 +98,5 @@ export default async function RecipesPage() {
         )}
       </div>
     );
-
   });
 }

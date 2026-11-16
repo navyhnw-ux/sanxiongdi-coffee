@@ -154,7 +154,7 @@ export function MembersView() {
   const manage = canManageMembers(role);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
       <Toolbar title="工作室成员" description={studioName}>
         {mode === "local" ? <DemoBadge /> : null}
         {manage ? (
@@ -172,7 +172,10 @@ export function MembersView() {
       </Toolbar>
 
       {error ? (
-        <p className="rounded-md bg-status-hold-bg px-3 py-2 text-sm text-status-hold" role="alert">
+        <p
+          className="rounded-md bg-status-hold-bg px-3 py-2.5 text-sm text-status-hold"
+          role="alert"
+        >
           {error}
         </p>
       ) : null}

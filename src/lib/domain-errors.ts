@@ -15,7 +15,8 @@ export function explainDomainError(
     INVALID_EVENT_ORDER: "事件顺序不合法：Charge / Yellow / FCs / Drop 须按时间递增。",
     NEGATIVE_QUANTITY: "数量不能为负：请核对入库/冲销克数。",
     INSUFFICIENT_STOCK: "库存不足：可用量不够完成本次预留、领料或冲销。",
-    QUALITY_BLOCKED: "质量状态不允许该操作：仅已放行库存可预留/销售分配。",
+    QUALITY_BLOCKED:
+      "质量状态不允许该操作：杯测未完成不可放行熟豆；仅已放行库存可预留/销售分配。",
     CONFLICT: "单据状态冲突：可能已过账或幂等键已被占用。",
     NOT_FOUND: "找不到对应记录：请确认 Lot、仓位或单据仍存在。",
   };

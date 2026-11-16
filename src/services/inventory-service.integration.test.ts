@@ -191,6 +191,19 @@ describe("inventory posting integration", () => {
     expect(released.value.balance.pendingQty).toBe(2000);
     expect(released.value.balance.onHandGrams).toBe(10000);
 
+    // 双击/重试用同一幂等键：只扣/放行一次
+    const retry = releasePendingQuantity(db, {
+      greenBeanLotId: lot.id,
+      locationId: location.id,
+      quantityGrams: 8000,
+      idempotencyKey: "release-8000",
+    });
+    expect(retry.ok).toBe(true);
+    if (!retry.ok) return;
+    expect(retry.warnings.some((w) => w.includes("幂等"))).toBe(true);
+    expect(retry.value.balance.releasedQty).toBe(8000);
+    expect(retry.value.balance.pendingQty).toBe(2000);
+
     const reserved = reserveReleasedQuantity(db, {
       greenBeanLotId: lot.id,
       locationId: location.id,

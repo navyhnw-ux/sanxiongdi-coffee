@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import {
   ensureDemoCommerceCatalog,
   listOrders,
@@ -16,6 +19,7 @@ import { QUALITY_STATUS_LABEL } from "@/components/cupping/cupping-labels";
 import type { QualityStatus } from "@/domain/types";
 import { ROAST_STATUS_LABEL } from "@/lib/roast-labels";
 import type { RoastBatchStatus } from "@/domain/roast-batch";
+import { cn } from "@/lib/utils";
 
 function formatMeta(
   kind: string,
@@ -76,78 +80,75 @@ export default async function TracePage({
 }) {
   return withStudioDb(async (db, ownerId) => {
     const { orderId } = await searchParams;
-    
     ensureDemoCommerceCatalog(db, ownerId);
     const orders = listOrders(db, ownerId);
     const selected = orderId ?? orders[0]?.id;
     const chain = selected ? traceOrderChain(db, selected) : null;
+    const anyDemo = orders.some((o) => o.isDemo);
 
     return (
-      <div className="flex flex-col gap-6">
-        <div className="text-sm">
-          <Link
-            href="/commerce"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            ← 经营
-          </Link>
-        </div>
-        <header>
-          <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-            全链路追溯
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            订单 → 出库 → 成品 → 生产 → 烘焙 → 生豆；退货一并列出。
-          </p>
-        </header>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title="熟豆 / 追溯"
+          description="订单 → 出库 → 成品 → 生产 → 烘焙 → 生豆；退货一并列出。"
+        >
+          {anyDemo ? <DemoBadge /> : null}
+        </Toolbar>
 
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium">选择订单</h2>
-          <ul className="flex flex-col gap-2">
-            {orders.map((o) => (
-              <li key={o.id}>
-                <Link
-                  href={`/commerce/trace?orderId=${o.id}`}
-                  className={`flex min-h-11 items-center justify-between rounded-lg border px-3 text-sm ${
-                    o.id === selected
-                      ? "border-primary bg-primary/10"
-                      : "border-border"
-                  }`}
-                >
-                  <span>{o.code}</span>
-                  <StatusBadge
-                    label={ORDER_STATUS_LABEL[o.status as OrderStatus]}
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section className="flex flex-col gap-2" aria-label="选择订单">
+          <h2 className="text-sm font-semibold text-foreground">选择订单</h2>
+          {orders.length === 0 ? (
+            <EmptyState title="暂无订单" description="创建订单后即可追溯。" />
+          ) : (
+            <ul className="divide-y divide-border border border-border">
+              {orders.map((o) => (
+                <li key={o.id}>
+                  <Link
+                    href={`/commerce/trace?orderId=${o.id}`}
+                    className={cn(
+                      "flex min-h-12 items-center justify-between gap-3 px-3 py-3 text-sm",
+                      o.id === selected ? "bg-primary/10" : "hover:bg-bg-subtle",
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="font-medium tabular-nums text-foreground">
+                        {o.code}
+                      </span>
+                      {o.isDemo ? <DemoBadge /> : null}
+                    </div>
+                    <StatusBadge
+                      label={ORDER_STATUS_LABEL[o.status as OrderStatus]}
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {chain ? (
-          <ol className="flex flex-col gap-0 border-y border-border">
+          <ol className="divide-y divide-border border border-border">
             {chain.map((node, idx) => (
               <li
                 key={`${node.kind}-${node.id}-${idx}`}
-                className="border-b border-border/60 py-3 last:border-0"
+                className="px-3 py-3"
               >
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-tertiary">
                   {KIND_LABEL[node.kind] ?? node.kind}
                 </p>
-                <p className="font-medium">{node.label}</p>
+                <p className="font-medium text-foreground">{node.label}</p>
                 {node.meta ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-text-tertiary">
                     {formatMeta(node.kind, node.meta)}
                   </p>
                 ) : null}
               </li>
             ))}
           </ol>
-        ) : (
-          <p className="text-sm text-muted-foreground">暂无订单可追溯。</p>
-        )}
+        ) : orders.length > 0 ? (
+          <EmptyState title="无法加载链路" description="请重新选择订单。" />
+        ) : null}
       </div>
     );
-
   });
 }

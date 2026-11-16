@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type LotOpt = { id: string; lotCode: string; onHandGrams: number };
 type VersionOpt = {
@@ -33,12 +34,14 @@ export function BlendRunForm({
   const [lotB, setLotB] = useState(lots[1]?.id ?? lots[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const idempotencyKey = useStableIdempotencyKey("blend-ui");
 
   const selected = versions.find((v) => v.id === versionId);
   const need = selected?.ingredientCount ?? 2;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     const lotsPayload =
@@ -57,7 +60,7 @@ export function BlendRunForm({
           title,
           targetInputGrams: Math.round(Number(targetKg) * 1000),
           lots: lotsPayload,
-          idempotencyKey: `blend-ui-${Date.now()}`,
+          idempotencyKey,
         }),
       });
       const json = await res.json();

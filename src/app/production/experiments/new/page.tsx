@@ -2,6 +2,9 @@ import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
 import { listRoastBatches } from "@/services/roast-service";
 import { NewExperimentForm } from "@/components/cupping/new-experiment-form";
+import { buttonVariants } from "@/components/ui/button";
+import { Toolbar } from "@/components/ui/toolbar";
+import { cn } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -18,23 +21,21 @@ export default async function NewExperimentPage({ searchParams }: Props) {
     }));
 
     return (
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title="新建受控实验"
+          description="声明一个主变量变化；其余条件尽量一致，结果用杯测验证。"
+        >
           <Link
             href="/production/experiments"
-            className="text-muted-foreground hover:text-foreground"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
-            ← 实验列表
+            实验列表
           </Link>
-        </div>
-        <header>
-          <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-            新建受控实验
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            声明一个主变量变化；其余条件尽量一致，结果用杯测验证。
-          </p>
-        </header>
+        </Toolbar>
         <NewExperimentForm
           batches={batches}
           initialControlId={q.control}
@@ -42,6 +43,5 @@ export default async function NewExperimentPage({ searchParams }: Props) {
         />
       </div>
     );
-
   });
 }

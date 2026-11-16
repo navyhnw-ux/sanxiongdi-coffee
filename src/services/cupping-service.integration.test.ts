@@ -138,6 +138,30 @@ describe("cupping + quality + experiment integration", () => {
     expect(submitted.value.roastedQualityStatus).toBe("released");
   });
 
+  it("rejects release when cupping has no scores (incomplete)", () => {
+    const { db, roastedLotId } = seedCompletedRoast();
+    ensureDefaultCuppingTemplate(db);
+    const created = createCuppingSession(db, { roastedLotId, isDemo: true });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const incomplete = submitCuppingSession(db, {
+      sessionId: created.value.id,
+      qualityDecision: "released",
+      confirmInventoryQualityChange: true,
+    });
+    expect(incomplete.ok).toBe(false);
+    if (!incomplete.ok) {
+      expect(incomplete.error.code).toBe("INVALID_INPUT");
+      expect(incomplete.error.message).toMatch(/评分/);
+    }
+
+    const lot = db
+      .prepare(`SELECT quality_status FROM roasted_lots WHERE id = ?`)
+      .get(roastedLotId) as { quality_status: string };
+    expect(lot.quality_status).toBe("pending");
+  });
+
   it("compares batches and creates single-variable experiment", () => {
     const a = seedCompletedRoast();
     const b = seedCompletedRoast(a.db, "B");

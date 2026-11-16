@@ -98,7 +98,7 @@ export const demoActivities: DemoActivity[] = [
 export const demoGreenLots: DemoGreenLot[] = [
   {
     id: "lot-1",
-    name: "Ethiopia · Sidama",
+    name: "埃塞俄比亚 · 西达摩",
     supplierLotCode: "ET-SD-2026-08",
     process: "水洗",
     variety: "74110",
@@ -110,7 +110,7 @@ export const demoGreenLots: DemoGreenLot[] = [
   },
   {
     id: "lot-2",
-    name: "Colombia · Huila",
+    name: "哥伦比亚 · 蕙兰",
     supplierLotCode: "CO-HU-2026-11",
     process: "水洗",
     variety: "Caturra",

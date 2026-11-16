@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Search, X } from "lucide-react";
@@ -11,17 +11,46 @@ import {
   mobileMoreIcon,
   mobilePrimaryTabs,
   navGroups,
+  type NavGroup,
 } from "./nav-items";
 import { demoStudio } from "@/data/demo";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
+import {
+  canReadRecipeDetails,
+  type StudioRole,
+} from "@/lib/studio-roles";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
+  const [role, setRole] = useState<StudioRole>("owner");
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/studio/members");
+        const json = await res.json();
+        if (!cancelled && json.ok && json.value?.studio?.role) {
+          setRole(json.value.studio.role as StudioRole);
+        }
+      } catch {
+        // keep default owner for offline preview
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const visibleGroups: NavGroup[] = useMemo(() => {
+    if (canReadRecipeDetails(role)) return navGroups;
+    return navGroups.filter((g) => g.id !== "recipes");
+  }, [role]);
 
   function toggleGroup(id: string) {
     setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -48,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
           aria-label="主导航"
         >
-          {navGroups.map((group) => {
+          {visibleGroups.map((group) => {
             const GroupIcon = group.icon;
             const isOpen = !collapsed[group.id];
             const groupActive = activeGroup?.id === group.id;
@@ -221,7 +250,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <div className="space-y-4 p-4">
-                {navGroups
+                {visibleGroups
                   .filter((g) => !mobilePrimaryTabs.some((t) => t.id === g.id))
                   .map((group) => (
                     <div key={group.id}>

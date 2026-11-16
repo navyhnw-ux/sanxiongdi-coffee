@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatWeightGrams } from "@/lib/format";
 import { calculateAvailableQty } from "@/domain/inventory";
@@ -151,18 +152,13 @@ export function NewRoastWizard({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 md:px-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-2xl tracking-tight text-brand-ink md:text-3xl">
-          新建烘焙
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          分步：选生豆 → 生产设置 → 确认领料 → 开始。确认前不扣库存。
-        </p>
-        <p className="text-xs text-muted-foreground">
-          步骤 {step} / 4
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5 md:px-6">
+      <Toolbar
+        title="新建烘焙"
+        description="分步：选生豆 → 生产设置 → 确认领料 → 开始。确认前不扣库存。"
+      >
+        <StatusBadge label={`步骤 ${step} / 4`} tone="neutral" />
+      </Toolbar>
 
       {error ? (
         <FormAlert tone="danger" title="无法继续">
@@ -174,7 +170,7 @@ export function NewRoastWizard({
         <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
           <h2 className="text-sm font-medium text-foreground">1. 选择生豆</h2>
           {lots.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-text-secondary">
               无可用 Lot。请先在库存完成入库与质量放行。
             </p>
           ) : (
@@ -209,7 +205,7 @@ export function NewRoastWizard({
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <StatusBadge label="已放行可用" tone="ok" />
                   <MetricValue>{formatWeightGrams(avail)}</MetricValue>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-secondary">
                     {selectedLot.originCountry}
                     {selectedLot.processMethod
                       ? ` · ${selectedLot.processMethod}`
@@ -301,13 +297,13 @@ export function NewRoastWizard({
           <h2 className="text-sm font-medium text-foreground">3. 确认领料</h2>
           <dl className="grid gap-2 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Lot</dt>
+              <dt className="text-text-secondary">Lot</dt>
               <dd className="text-right">
                 {selectedLot?.profileName} · {selectedLot?.supplierLotCode}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">计划领料</dt>
+              <dt className="text-text-secondary">计划领料</dt>
               <dd>
                 <MetricValue>
                   {plannedGrams != null ? formatWeightGrams(plannedGrams) : "—"}
@@ -315,13 +311,13 @@ export function NewRoastWizard({
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">当前可用</dt>
+              <dt className="text-text-secondary">当前可用</dt>
               <dd>
                 <MetricValue>{formatWeightGrams(avail)}</MetricValue>
               </dd>
             </div>
           </dl>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-secondary">
             确认后写入领料流水（roast_issue）并扣减可用已放行；实际投豆须另行记录，不可用领料量替代。
           </p>
           <div className="flex flex-wrap gap-2">
@@ -366,7 +362,7 @@ export function NewRoastWizard({
       {step === 4 && (
         <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
           <h2 className="text-sm font-medium text-foreground">4. 开始烘焙</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             将确认领料并把状态改为「烘焙中」。确认后可在批次页记录 Charge / Drop
             与实际重量。
           </p>

@@ -1,27 +1,75 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Sans_SC } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { HideNextDevBadge } from "@/components/dev/hide-next-dev-badge";
 import "./globals.css";
 
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-num-face",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const plexSans = localFont({
+  src: [
+    {
+      path: "../fonts/ibm-plex-sans/ibm-plex-sans-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/ibm-plex-sans/ibm-plex-sans-latin-500-normal.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../fonts/ibm-plex-sans/ibm-plex-sans-latin-600-normal.woff2",
+      weight: "600",
+      style: "normal",
+    },
+  ],
+  variable: "--font-sans-face",
+  display: "swap",
 });
 
-const notoSc = Noto_Sans_SC({
-  variable: "--font-sc-face",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const plexMono = IBM_Plex_Mono({
+const plexMono = localFont({
+  src: [
+    {
+      path: "../fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2",
+      weight: "500",
+      style: "normal",
+    },
+  ],
   variable: "--font-mono-face",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  display: "swap",
+});
+
+const urbanist = localFont({
+  src: [
+    {
+      path: "../fonts/urbanist/urbanist-latin-200-normal.woff2",
+      weight: "200",
+      style: "normal",
+    },
+    {
+      path: "../fonts/urbanist/urbanist-latin-300-normal.woff2",
+      weight: "300",
+      style: "normal",
+    },
+    {
+      path: "../fonts/urbanist/urbanist-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/urbanist/urbanist-latin-500-normal.woff2",
+      weight: "500",
+      style: "normal",
+    },
+  ],
+  variable: "--font-display-face",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -40,7 +88,6 @@ export const viewport: Viewport = {
   themeColor: "#314235",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 
@@ -59,15 +106,17 @@ export default async function RootLayout({
   return (
     <html lang="zh-CN">
       <body
-        className={`${plexSans.variable} ${notoSc.variable} ${plexMono.variable} antialiased`}
+        className={`${plexSans.variable} ${plexMono.variable} ${urbanist.variable} antialiased`}
         style={
           {
             ["--font-sans"]:
-              '"IBM Plex Sans SC", var(--font-sc-face), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+              'var(--font-sans-face), "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
             ["--font-num"]:
-              'var(--font-num-face), "IBM Plex Sans", var(--font-sc-face), system-ui, sans-serif',
+              'var(--font-mono-face), var(--font-sans-face), "PingFang SC", system-ui, sans-serif',
             ["--font-mono"]:
-              'var(--font-mono-face), "IBM Plex Mono", ui-monospace, monospace',
+              'var(--font-mono-face), ui-monospace, monospace',
+            ["--font-display"]:
+              'var(--font-display-face), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
           } as CSSProperties
         }
       >

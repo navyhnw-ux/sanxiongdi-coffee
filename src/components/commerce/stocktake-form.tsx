@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type LotOpt = { id: string; lotCode: string; onHandBags: number };
 type DocOpt = { id: string; label: string };
@@ -31,8 +32,10 @@ export function StocktakeWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const reverseKey = useStableIdempotencyKey("rev-ui");
 
   async function createAndPost() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -80,6 +83,7 @@ export function StocktakeWorkspace({
   }
 
   async function reverseDoc() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -89,7 +93,7 @@ export function StocktakeWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reason: revReason,
-          idempotencyKey: `rev-ui-${Date.now()}`,
+          idempotencyKey: reverseKey,
         }),
       });
       const json = await res.json();
@@ -123,8 +127,8 @@ export function StocktakeWorkspace({
       ) : null}
 
       <section className="flex max-w-xl flex-col gap-3">
-        <h2 className="font-display text-xl text-brand-ink">成品盘点</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="text-sm font-semibold text-foreground">成品盘点</h2>
+        <p className="text-xs text-text-tertiary">
           盘点不能直接覆盖余额；过账后写调整流水。有差异须填原因。
         </p>
         <Field label="成品 Lot">
@@ -172,12 +176,12 @@ export function StocktakeWorkspace({
       </section>
 
       <section className="flex max-w-xl flex-col gap-3">
-        <h2 className="font-display text-xl text-brand-ink">生豆单据冲销</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="text-sm font-semibold text-foreground">生豆单据冲销</h2>
+        <p className="text-xs text-text-tertiary">
           已过账单据不可删除；冲销生成反向流水。
         </p>
         {reversibleDocs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">暂无可冲销的已过账单据。</p>
+          <p className="text-sm text-text-secondary">暂无可冲销的已过账单据。</p>
         ) : (
           <>
             <Field label="单据">

@@ -1,25 +1,26 @@
 import Link from "next/link";
 import { NewRecipeForm } from "@/components/recipe/new-recipe-form";
+import { buttonVariants } from "@/components/ui/button";
+import { Toolbar } from "@/components/ui/toolbar";
+import { cn } from "@/lib/utils";
 
 export default function NewRecipePage() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="text-sm">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <Toolbar
+        title="新建配方"
+        description="先建草稿版本；发布后若已被生产引用则不可改写。"
+      >
         <Link
           href="/production/recipes"
-          className="text-muted-foreground hover:text-foreground"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
         >
-          ← 配方列表
+          配方列表
         </Link>
-      </div>
-      <header>
-        <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-          新建配方
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          先建草稿版本；发布后若已被生产引用则不可改写。
-        </p>
-      </header>
+      </Toolbar>
       <NewRecipeForm />
     </div>
   );

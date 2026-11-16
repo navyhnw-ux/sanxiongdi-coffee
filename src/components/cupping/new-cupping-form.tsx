@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Badge } from "@/components/ui/badge";
+import { DemoBadge } from "@/components/ui/demo-badge";
 import { DEMO_LABEL } from "@/data/demo";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { QUALITY_STATUS_LABEL } from "./cupping-labels";
@@ -147,12 +147,10 @@ export function NewCuppingForm({
       </label>
 
       {markDemo ? (
-        <Badge
-          variant="outline"
-          className="w-fit border-warning/40 bg-warning/15 text-warning-foreground"
-        >
-          {DEMO_LABEL}会话不会冒充正式质检放行记录的业务口径说明：仍会写入本地库，但界面持续标注。
-        </Badge>
+        <div className="flex items-start gap-2 text-sm text-text-secondary">
+          <DemoBadge />
+          <span>界面持续标注，不冒充正式质检放行记录。</span>
+        </div>
       ) : null}
 
       <Button

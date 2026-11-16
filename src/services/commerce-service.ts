@@ -992,8 +992,8 @@ export function ensureDemoCommerceCatalog(
   if (!customer) {
     const created = createCustomer(db, {
       code: "CUS-DEMO",
-      name: "演示客户 · 社区店",
-      contactNote: "演示数据",
+      name: "社区店客户",
+      contactNote: "常购晨间拼配",
       isDemo: true,
     }, ownerId);
     if (!created.ok) throw new Error(created.error.message);

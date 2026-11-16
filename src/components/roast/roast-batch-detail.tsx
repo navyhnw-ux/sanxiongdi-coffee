@@ -11,8 +11,10 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { MetricValue } from "@/components/ui/metric";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatTimeZh, formatWeightGrams } from "@/lib/format";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 import {
   EVENT_LABEL,
   ROAST_STATUS_LABEL,
@@ -37,6 +39,7 @@ export function RoastBatchDetailView({
   const [detail, setDetail] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const returnKey = useStableIdempotencyKey(`return-${initial.batch.id}`);
   const [actualKg, setActualKg] = useState(
     initial.batch.actualInputGrams != null
       ? String(initial.batch.actualInputGrams / 1000)
@@ -51,6 +54,19 @@ export function RoastBatchDetailView({
 
   const { batch, inputs, events, roastedLot, netIssuedGrams, completeness } =
     detail;
+
+  const issuedTotalGrams = inputs.reduce((s, i) => s + i.issuedGrams, 0);
+  const returnedTotalGrams = inputs.reduce((s, i) => s + i.returnedGrams, 0);
+  const actualGrams = batch.actualInputGrams ?? 0;
+  /** 可退上限：须留给实际投豆，保证 实际投豆 + 退料 ≤ 已领 */
+  const maxReturnGrams = Math.max(
+    0,
+    issuedTotalGrams - returnedTotalGrams - actualGrams,
+  );
+  const actualExceedsNet =
+    batch.actualInputGrams != null &&
+    batch.actualInputGrams > 0 &&
+    batch.actualInputGrams > netIssuedGrams;
 
   async function callApi(
     path: string,
@@ -87,44 +103,49 @@ export function RoastBatchDetailView({
     }
   }
 
+  const description = [
+    batch.operatorName,
+    formatTimeZh(batch.createdAt),
+    batch.targetNotes,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-display text-2xl tracking-tight text-brand-ink tabular-nums md:text-3xl">
-            {batch.batchCode}
-          </h1>
-          <StatusBadge
-            label={ROAST_STATUS_LABEL[batch.status]}
-            tone={roastStatusTone(batch.status)}
-          />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {batch.operatorName ? `${batch.operatorName} · ` : ""}
-          {formatTimeZh(batch.createdAt)}
-          {batch.targetNotes ? ` · ${batch.targetNotes}` : ""}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/production/roasts/${batch.id}/curve`}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "min-h-11 w-fit",
-            )}
-          >
-            曲线导入与分析
-          </Link>
-          <Link
-            href={`/production/suggestions/${batch.id}`}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "min-h-11 w-fit",
-            )}
-          >
-            建议引擎（试验）
-          </Link>
-        </div>
-      </header>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
+      <Toolbar title={batch.batchCode} description={description || undefined}>
+        <StatusBadge
+          label={ROAST_STATUS_LABEL[batch.status]}
+          tone={roastStatusTone(batch.status)}
+        />
+        <Link
+          href="/production/roasts"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          批次列表
+        </Link>
+        <Link
+          href={`/production/roasts/${batch.id}/curve`}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          曲线导入与分析
+        </Link>
+        <Link
+          href={`/production/suggestions/${batch.id}`}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          建议引擎
+        </Link>
+      </Toolbar>
 
       {error ? (
         <FormAlert tone="danger" title="操作未完成">
@@ -134,11 +155,11 @@ export function RoastBatchDetailView({
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">净领料</span>
+          <span className="text-xs text-text-tertiary">净领料</span>
           <MetricValue>{formatWeightGrams(netIssuedGrams)}</MetricValue>
         </div>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">计划投豆</span>
+          <span className="text-xs text-text-tertiary">计划投豆</span>
           <MetricValue>
             {batch.plannedInputGrams != null
               ? formatWeightGrams(batch.plannedInputGrams)
@@ -146,7 +167,7 @@ export function RoastBatchDetailView({
           </MetricValue>
         </div>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">实际投豆</span>
+          <span className="text-xs text-text-tertiary">实际投豆</span>
           <MetricValue>
             {batch.actualInputGrams != null
               ? formatWeightGrams(batch.actualInputGrams)
@@ -154,7 +175,7 @@ export function RoastBatchDetailView({
           </MetricValue>
         </div>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-          <span className="text-xs text-muted-foreground">下豆重量</span>
+          <span className="text-xs text-text-tertiary">下豆重量</span>
           <MetricValue>
             {batch.dropOutputGrams != null
               ? formatWeightGrams(batch.dropOutputGrams)
@@ -169,15 +190,21 @@ export function RoastBatchDetailView({
         </p>
       )}
 
+      {actualExceedsNet ? (
+        <FormAlert tone="danger" title="重量不一致">
+          实际投豆已超过净领料。请先下调实际投豆，或确认历史退料是否有误；在修正前不可再退料。
+        </FormAlert>
+      ) : null}
+
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">投入行</h2>
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <h2 className="text-sm font-medium text-text-secondary">投入行</h2>
+        <ul className="divide-y divide-border border border-border">
           {inputs.map((line) => (
             <li
               key={line.id}
               className="flex flex-col gap-1 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="tabular-nums text-muted-foreground">
+              <span className="tabular-nums text-text-tertiary">
                 #{line.lineNo}
               </span>
               <div className="flex flex-wrap gap-3">
@@ -258,8 +285,8 @@ export function RoastBatchDetailView({
         <>
           <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <h2 className="text-sm font-medium">现场事件</h2>
-            <p className="text-xs text-muted-foreground">
-              曲线实时区属 Sprint 3；此处仅记录事件时间戳。
+            <p className="text-xs text-text-tertiary">
+              此处仅记录事件时间戳；完整曲线请打开曲线页。
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {FLOOR_EVENTS.map((ev) => (
@@ -292,7 +319,7 @@ export function RoastBatchDetailView({
                 {events.map((ev) => (
                   <li key={ev.id} className="flex justify-between gap-2">
                     <span>{EVENT_LABEL[ev.eventType] ?? ev.eventType}</span>
-                    <span className="tabular-nums text-muted-foreground">
+                    <span className="tabular-nums text-text-tertiary">
                       {formatTimeZh(ev.occurredAt)}
                     </span>
                   </li>
@@ -303,7 +330,7 @@ export function RoastBatchDetailView({
 
           <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <h2 className="text-sm font-medium">实际投入 / 产出</h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-tertiary">
               实际投豆 ≠ 领料量；下豆口径默认「下豆即刻」。
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -358,15 +385,19 @@ export function RoastBatchDetailView({
             </Button>
           </section>
 
-          {inputs[0] && inputs[0].issuedGrams > inputs[0].returnedGrams && (
+          {inputs[0] && maxReturnGrams > 0 && !actualExceedsNet ? (
             <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
               <h2 className="text-sm font-medium">退料</h2>
-              <Field label="退料量（kg）" hint="须关联原领料单；不可超过可退余额。">
+              <Field
+                label="退料量（kg）"
+                hint={`须关联原领料单；最多可退 ${formatWeightGrams(maxReturnGrams)}（已留出实际投豆）。实际投豆 + 退料不可超过已领料。`}
+              >
                 <Input
                   inputMode="decimal"
                   value={returnKg}
                   onChange={(e) => setReturnKg(e.target.value)}
                   className="min-h-11 tabular-nums"
+                  disabled={!!busy}
                 />
               </Field>
               <Button
@@ -379,14 +410,20 @@ export function RoastBatchDetailView({
                     setError("请输入有效退料量。");
                     return;
                   }
+                  if (g > maxReturnGrams) {
+                    setError(
+                      `退料过多：最多可退 ${formatWeightGrams(maxReturnGrams)}（实际投豆 + 退料不能超过已领料）。`,
+                    );
+                    return;
+                  }
                   void callApi(
                     `/api/roast-batches/${batch.id}/return`,
                     {
                       method: "POST",
                       body: JSON.stringify({
-                        inputLineId: inputs[0].id,
+                        inputLineId: inputs[0]!.id,
                         quantityGrams: g,
-                        idempotencyKey: `return-${batch.id}-${Date.now()}`,
+                        idempotencyKey: returnKey,
                       }),
                     },
                     "return",
@@ -402,7 +439,7 @@ export function RoastBatchDetailView({
                 )}
               </Button>
             </section>
-          )}
+          ) : null}
 
           <Button
             className="min-h-11"

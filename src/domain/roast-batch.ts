@@ -105,6 +105,39 @@ export function validateReturnGrams(
   return ok(undefined);
 }
 
+/**
+ * 退料后仍须满足：实际投豆 ≤ 净领料。
+ * 即 实际投豆 + 累计退料 ≤ 已领料。
+ */
+export function validateReturnPreservesActualInput(
+  returnGrams: number,
+  issuedTotalGrams: number,
+  returnedTotalGrams: number,
+  actualInputGrams: number | null,
+): Result<{ netAfterGrams: number; maxReturnGrams: number }> {
+  if (!Number.isInteger(returnGrams) || returnGrams <= 0) {
+    return err("INVALID_INPUT", "退料数量必须为正整数克");
+  }
+  const reserved =
+    actualInputGrams != null && actualInputGrams > 0 ? actualInputGrams : 0;
+  const maxReturnGrams = Math.max(0, issuedTotalGrams - returnedTotalGrams - reserved);
+  const netAfterGrams = issuedTotalGrams - returnedTotalGrams - returnGrams;
+  if (returnGrams > maxReturnGrams) {
+    return err(
+      "INVALID_INPUT",
+      "退料后净领料将少于实际投豆：实际投豆 + 退料不能超过已领料",
+      {
+        returnGrams,
+        maxReturnGrams,
+        actualInputGrams: reserved,
+        issuedTotalGrams,
+        returnedTotalGrams,
+      },
+    );
+  }
+  return ok({ netAfterGrams, maxReturnGrams });
+}
+
 export type CompletenessInput = {
   hasInputs: boolean;
   actualInputGrams: number | null;

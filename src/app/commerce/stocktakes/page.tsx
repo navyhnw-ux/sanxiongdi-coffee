@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
-import { Badge } from "@/components/ui/badge";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Toolbar } from "@/components/ui/toolbar";
 import { StocktakeWorkspace } from "@/components/commerce/stocktake-form";
-import { DEMO_LABEL } from "@/data/demo";
 import {
   STOCKTAKE_STATUS_LABEL,
   stocktakeStatusTone,
@@ -16,7 +16,6 @@ export const runtime = "nodejs";
 
 export default async function StocktakesPage() {
   return withStudioDb(async (db, ownerId) => {
-    
     ensureDemoCommerceCatalog(db, ownerId);
     const rows = listStocktakes(db, ownerId);
     const lots = (
@@ -53,51 +52,41 @@ export default async function StocktakesPage() {
       label: `${d.document_type} · ${d.idempotency_key}`,
     }));
 
-    return (
-      <div className="flex flex-col gap-6">
-        <div className="text-sm">
-          <Link
-            href="/commerce"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            ← 经营
-          </Link>
-        </div>
-        <header>
-          <h1 className="font-display text-3xl tracking-tight text-brand-ink">
-            盘点与冲销
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            盘点生成调整流水；冲销生成反向流水。均不可直接改余额。
-          </p>
-        </header>
+    const anyDemo = rows.some((s) => s.isDemo);
 
-        <ul className="divide-y divide-border border-y border-border">
-          {rows.map((s) => (
-            <li
-              key={s.id}
-              className="flex flex-wrap items-center gap-2 py-3 text-sm"
-            >
-              <span className="font-medium">{s.code}</span>
-              <StatusBadge
-                label={STOCKTAKE_STATUS_LABEL[s.status as StocktakeStatus]}
-                tone={stocktakeStatusTone(s.status as StocktakeStatus)}
-              />
-              {s.isDemo ? (
-                <Badge
-                  variant="outline"
-                  className="border-warning/40 bg-warning/15 text-warning-foreground"
-                >
-                  {DEMO_LABEL}
-                </Badge>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <Toolbar
+          title="盘点"
+          description="盘点生成调整流水；冲销生成反向流水。均不可直接改余额。"
+        >
+          {anyDemo ? <DemoBadge /> : null}
+        </Toolbar>
+
+        {rows.length === 0 ? (
+          <EmptyState title="尚无盘点单" description="在下方创建盘点或冲销。" />
+        ) : (
+          <ul className="divide-y divide-border border border-border">
+            {rows.map((s) => (
+              <li
+                key={s.id}
+                className="flex flex-wrap items-center gap-2 px-3 py-3 text-sm"
+              >
+                <span className="font-medium tabular-nums text-foreground">
+                  {s.code}
+                </span>
+                <StatusBadge
+                  label={STOCKTAKE_STATUS_LABEL[s.status as StocktakeStatus]}
+                  tone={stocktakeStatusTone(s.status as StocktakeStatus)}
+                />
+                {s.isDemo ? <DemoBadge /> : null}
+              </li>
+            ))}
+          </ul>
+        )}
 
         <StocktakeWorkspace lots={lots} reversibleDocs={reversibleDocs} />
       </div>
     );
-
   });
 }

@@ -19,7 +19,7 @@ export function Field({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="text-xs text-text-tertiary">{hint}</p>
       ) : null}
     </div>
   );

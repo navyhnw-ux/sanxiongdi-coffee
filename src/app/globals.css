@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant landscape (@media (orientation: landscape) and (max-height: 500px));
 
 @theme inline {
   --color-background: var(--background);
@@ -14,12 +15,19 @@
   --color-text-on-primary: var(--text-on-primary);
   --color-border-strong: var(--border-strong);
   --color-primary-hover: var(--primary-hover);
+  --color-brand-brown: var(--brand-brown);
+  --color-brand-brown-bg: var(--brand-brown-bg);
   --color-status-hold: var(--status-hold);
   --color-status-hold-bg: var(--status-hold-bg);
   --color-status-warn: var(--status-warn);
   --color-status-warn-bg: var(--status-warn-bg);
   --color-status-pass: var(--status-pass);
   --color-status-pass-bg: var(--status-pass-bg);
+  --color-status-idle: var(--status-idle);
+  --color-status-idle-bg: var(--status-idle-bg);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-orange-bg: var(--accent-orange-bg);
+  --color-accent-orange-bar: var(--accent-orange-bar);
   --color-curve-bt: var(--curve-bt);
   --color-curve-et: var(--curve-et);
   --color-curve-ror: var(--curve-ror);
@@ -40,7 +48,7 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-num: var(--font-num);
-  --font-display: var(--font-sans);
+  --font-display: var(--font-display-face, var(--font-sans));
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -86,26 +94,30 @@
   --color-status-warning-foreground: var(--status-warn-bg);
   --color-status-danger: var(--status-hold);
   --color-status-danger-foreground: var(--status-hold-bg);
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 8px;
-  --radius-4xl: 8px;
+  --color-edge-main: var(--edge-main);
+  --color-edge-return: var(--edge-return);
+  --color-edge-hold: var(--edge-hold);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 16px;
+  --radius-4xl: 16px;
 }
 
 /*
-  Studio roasting ledger tokens (Cropster-inspired structure, own palette).
-  Components must use these via Tailwind theme / CSS vars — no raw hex in TSX.
+  全局 UI 设计规范 V1.0 — 令牌层
+  组件禁止写死十六进制；车间现场用 .floor-dark 暗色变体。
 */
 :root {
   --mobile-bottom-nav-clearance: calc(
     3.5rem + 1.25rem + env(safe-area-inset-bottom, 0px)
   );
 
-  --background: #faf8f0;
-  --bg-subtle: #f3f0e6;
+  /* 页面背景：暖米白 */
+  --background: #f8f7f1;
+  --bg-subtle: #f1efe8;
   --bg-elevated: #fffcf7;
   --foreground: #241e19;
   --text-secondary: #534b43;
@@ -119,34 +131,57 @@
   --surface: #fffcf7;
   --brand-ink: #241e19;
 
+  /* 主品牌：森林绿 */
   --primary: #314235;
   --primary-hover: #26352a;
   --primary-foreground: #f6f3e9;
-  --secondary: #f3f0e6;
+
+  /* 辅助：咖啡棕 */
+  --brand-brown: #795c46;
+  --brand-brown-bg: #f0e8e0;
+
+  --secondary: #f1efe8;
   --secondary-foreground: #241e19;
-  --muted: #f3f0e6;
+  --muted: #f1efe8;
   --muted-foreground: #534b43;
-  --accent: #f3f0e6;
+  --accent: #f1efe8;
   --accent-foreground: #241e19;
 
-  --border: #d4d0c6;
-  --border-strong: #b8b3a8;
-  --input: #d4d0c6;
+  /* 普通边框 */
+  --border: #e7e3d9;
+  --border-strong: #d4cfc3;
+  --input: #e7e3d9;
   --ring: #314235;
 
-  --status-hold: #b42318;
-  --status-hold-bg: #f8e4e1;
-  --status-warn: #8a5a00;
-  --status-warn-bg: #f3e4c0;
-  --status-pass: #1f6b3a;
+  /* 异常 / 隔离红 — 仅质量异常 */
+  --status-hold: #b7473c;
+  --status-hold-bg: #f8e6e3;
+
+  /* 提醒：烘焙橙（进行中 / 待复测 / 待处理） */
+  --status-warn: #c47a3c;
+  --status-warn-bg: #f6ebe0;
+  --accent-orange: #c47a3c;
+  --accent-orange-bg: #f6ebe0;
+  --accent-orange-bar: #c47a3c;
+
+  /* 正常 / 已放行 */
+  --status-pass: #2a5a3c;
   --status-pass-bg: #dcebd8;
 
-  --destructive: #b42318;
-  --destructive-foreground: #f8e4e1;
-  --success: #1f6b3a;
+  /* 未开始：灰 */
+  --status-idle: #8a847a;
+  --status-idle-bg: #eeebe4;
+
+  --destructive: #b7473c;
+  --destructive-foreground: #f8e6e3;
+  --success: #2a5a3c;
   --success-foreground: #dcebd8;
-  --warning: #8a5a00;
-  --warning-foreground: #f3e4c0;
+  --warning: #c47a3c;
+  --warning-foreground: #f6ebe0;
+
+  --edge-main: #314235;
+  --edge-return: #c47a3c;
+  --edge-hold: #b7473c;
 
   --curve-bt: #1f4e40;
   --curve-et: #9a4e24;
@@ -165,13 +200,13 @@
   --series-5: #7a6a32;
   --series-6: #3e5c4a;
 
-  --chart-1: #1f4e40;
-  --chart-2: #9a4e24;
-  --chart-3: #2f5f7a;
-  --chart-4: #6b5a8a;
-  --chart-5: #7a6a32;
+  --chart-1: #314235;
+  --chart-2: #c47a3c;
+  --chart-3: #795c46;
+  --chart-4: #2a5a3c;
+  --chart-5: #b7473c;
 
-  --radius: 6px;
+  --radius: 8px;
 
   --sidebar: #314235;
   --sidebar-hover: #3c4f40;
@@ -183,6 +218,34 @@
   --sidebar-accent-foreground: #f6f3e9;
   --sidebar-border: #3c4f40;
   --sidebar-ring: #f6f3e9;
+}
+
+/* 车间现场深色诊断变体（仅 /production/live） */
+.floor-dark {
+  --background: #1a221c;
+  --bg-subtle: #222c25;
+  --bg-elevated: #243028;
+  --foreground: #f0ebe3;
+  --text-secondary: #c5bdb0;
+  --text-tertiary: #b0a89c;
+  --text-on-primary: #f6f3e9;
+  --card: #243028;
+  --card-foreground: #f0ebe3;
+  --border: #2e3a32;
+  --border-strong: #3d4a42;
+  --muted: #222c25;
+  --muted-foreground: #c5bdb0;
+  --primary: #4a6350;
+  --primary-hover: #5a7560;
+  --status-hold: #e07068;
+  --status-hold-bg: #3a2826;
+  --status-warn: #d4a06a;
+  --status-warn-bg: #3a3228;
+  --status-pass: #7cb891;
+  --status-pass-bg: #243a2c;
+  --accent-orange: #d4a06a;
+  --accent-orange-bg: #3a3228;
+  --accent-orange-bar: #d4a06a;
 }
 
 @layer base {
@@ -212,10 +275,41 @@
   .font-num {
     font-family: var(--font-num), var(--font-sans);
     font-variant-numeric: tabular-nums;
+    font-weight: 500;
   }
   .font-mono-id {
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
+  .font-display {
+    font-family: var(--font-display), "PingFang SC", "Microsoft YaHei",
+      system-ui, sans-serif;
+  }
+}
+
+.flow-overview .react-flow__attribution {
+  display: none;
+}
+.flow-overview .react-flow__background {
+  background: transparent !important;
+}
+.flow-overview .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(36 30 25 / 0.06);
+  overflow: hidden;
+}
+.flow-overview .react-flow__controls-button {
+  background: var(--bg-elevated);
+  border-bottom-color: var(--border);
+  fill: var(--text-secondary);
+}
+/* 隔离红线置于主流程线之上，配合底衬描边遮蔽交叉段 */
+.flow-overview .react-flow__edge.flow-edge-hold {
+  z-index: 12 !important;
+}
+.flow-overview .react-flow__edge:not(.flow-edge-hold) {
+  z-index: 1;
 }
 
 @keyframes fade-up {

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export default function StudioSettingsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
       <Toolbar title="工作室" description="成员与权限" />
       <ul className="divide-y divide-border border border-border">
         <li>
@@ -29,7 +29,10 @@ export default function StudioSettingsPage() {
       </ul>
       <Link
         href="/welcome"
-        className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-fit rounded-md")}
+        className={cn(
+          buttonVariants({ variant: "outline", size: "lg" }),
+          "min-h-11 w-fit",
+        )}
       >
         打开欢迎页 / 入门清单
       </Link>

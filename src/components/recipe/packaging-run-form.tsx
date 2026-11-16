@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { useStableIdempotencyKey } from "@/lib/idempotency-key";
 
 type BomOpt = {
   id: string;
@@ -34,9 +35,11 @@ export function PackagingRunForm({
   const [lossReason, setLossReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const idempotencyKey = useStableIdempotencyKey("pack-ui");
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     const goodBags = Number(bags);
@@ -54,7 +57,7 @@ export function PackagingRunForm({
           lossGrams: loss,
           lossReason: loss > 0 ? lossReason : null,
           roastedUnitCostPerGramMinor: 14,
-          idempotencyKey: `pack-ui-${Date.now()}`,
+          idempotencyKey,
         }),
       });
       const json = await res.json();

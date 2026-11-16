@@ -9,6 +9,12 @@
 - 设计系统、四级导航、工作台骨架
 - 领域纯函数：可用库存、损耗、阶段指标、RoR
 
+### UI 设计规范 V1.0（r8）
+
+- 令牌与组件约定见 [`docs/design-system.md`](docs/design-system.md)
+- 自托管 OFL 字体见 [`src/fonts/README.md`](src/fonts/README.md)（不依赖 Google Fonts CDN）
+- 车间现场 `/production/live` 保持深色（`.floor-dark`）
+
 ### Sprint 1
 
 - 供应商、生豆档案、Lot、默认仓位「主仓」
@@ -96,6 +102,12 @@ npm run dev
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | 可发布（publishable / anon）密钥 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 兼容旧名；已设 `PUBLISHABLE_KEY` 时可省略 |
 | `SQLITE_PATH` | 可选；离线 SQLite 路径 |
+| `AI_BASE_URL` | 可选；袋标 OCR 的 OpenAI 兼容网关根 URL |
+| `AI_API_KEY` | 可选；AI 网关密钥（勿提交仓库） |
+| `AI_VISION_MODEL` | 可选；默认 `gpt-4o-mini` |
+| `AI_OCR_ALLOW_DEMO` | 可选；无密钥时是否允许演示袋标草稿 |
+
+袋标拍照回填约定见 [`docs/ai-integration.md`](docs/ai-integration.md)。未配置 AI 时开发环境返回标明演示的草稿，不会假装真实识别。
 
 不要设置 `SUPABASE_SERVICE_ROLE_KEY` / `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` 或数据库密码；应用会拒绝 service_role。
 
@@ -117,6 +129,26 @@ npm run typecheck
 npm run build
 ```
 
+## Vercel 部署（构建设置）
+
+| 项 | 值 |
+|----|-----|
+| 框架 | Next.js |
+| Build Command | `npm run build` |
+| Output Directory | （默认，Next.js） |
+| Install Command | `npm install` |
+| Node.js Version | `22.x` |
+| Dev / Preview 端口（本地） | `3847` |
+
+### 需要的环境变量名（只填名称，勿提交值）
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`（可选兼容名）
+- `SQLITE_PATH`（可选；Vercel 无持久磁盘时通常不设，走云端或内存）
+
+不要设置：`SUPABASE_SERVICE_ROLE_KEY`、`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`、数据库密码。
+
 ## UI 规则
 
-见 `.cursorrules` 与 `.cursor/rules/ui-ux-engineering.mdc`。
+见 `.cursorrules`、`DESIGN.md` 与 `.cursor/rules/ui-ux-engineering.mdc`。
