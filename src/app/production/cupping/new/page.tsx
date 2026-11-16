@@ -17,7 +17,7 @@ export default async function NewCuppingPage() {
     const templates = listActiveTemplateVersions(db, ownerId);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="新建杯测"
           description="选择熟豆批次后自动关联烘焙批次；模板版本决定评分维度。"

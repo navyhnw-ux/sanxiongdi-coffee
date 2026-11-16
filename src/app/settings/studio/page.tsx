@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export default function StudioSettingsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar title="工作室" description="成员与权限" />
       <ul className="divide-y divide-border border border-border">
         <li>

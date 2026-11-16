@@ -20,12 +20,12 @@ export function Toolbar({
     >
       <div className="min-w-0 space-y-1">
         {title ? (
-          <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-[22px]">
+          <h1 className="break-words text-xl font-semibold tracking-tight text-foreground md:text-[22px]">
             {title}
           </h1>
         ) : null}
         {description ? (
-          <p className="text-sm text-text-secondary">{description}</p>
+          <p className="break-words text-sm text-text-secondary">{description}</p>
         ) : null}
       </div>
       {children ? (

@@ -15,6 +15,7 @@ import {
   listRecipes,
 } from "@/services/recipe-service";
 import type { RecipeVersionStatus } from "@/domain/recipe";
+import { PAGE_SHELL } from "@/lib/ui-shell";
 import { cn } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -26,21 +27,27 @@ export default async function RecipesPage() {
     const anyDemo = rows.some(({ recipe }) => recipe.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className={PAGE_SHELL}>
         <Toolbar
           title="配方"
-          description="已发布且被生产引用的版本不可改；修改须新建版本。只读成员不可见本组。"
+          description="已发布且被生产引用的版本不可改；修改须新建版本"
         >
           {anyDemo ? <DemoBadge /> : null}
           <Link
             href="/production/blends"
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
             拼配
           </Link>
           <Link
             href="/production/packaging"
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
             包装
           </Link>
@@ -56,45 +63,131 @@ export default async function RecipesPage() {
         </Toolbar>
 
         {rows.length === 0 ? (
-          <EmptyState title="尚无配方" description="创建产品与配方版本后即可用于生产。" />
+          <EmptyState
+            title="尚无配方"
+            description="创建产品与配方版本后即可用于生产。"
+            action={
+              <Link
+                href="/production/recipes/new"
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "mt-2 min-h-11 bg-primary text-text-on-primary hover:bg-primary-hover",
+                )}
+              >
+                新建配方
+              </Link>
+            }
+          />
         ) : (
-          <ul className="divide-y divide-border border border-border">
-            {rows.map(({ recipe, productName, latestVersionLabel, latestStatus }) => (
-              <li key={recipe.id}>
-                <Link
-                  href={`/production/recipes/${recipe.id}`}
-                  className="flex flex-col gap-2 px-3 py-4 transition hover:bg-bg-subtle sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-foreground">
-                        {recipe.name}
-                      </span>
-                      {latestStatus ? (
-                        <StatusBadge
-                          label={
-                            RECIPE_VERSION_STATUS_LABEL[
-                              latestStatus as RecipeVersionStatus
-                            ]
-                          }
-                          tone={recipeVersionStatusTone(
-                            latestStatus as RecipeVersionStatus,
-                          )}
-                        />
-                      ) : null}
-                      {recipe.isDemo ? <DemoBadge /> : null}
-                    </div>
-                    <p className="text-xs text-text-tertiary">
-                      <span className="tabular-nums">{recipe.code}</span>
-                      {" · "}
-                      {productName} · {PRODUCTION_MODE_LABEL[recipe.productionMode]}
-                      {latestVersionLabel ? ` · ${latestVersionLabel}` : ""}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="hidden overflow-x-auto border border-border lg:block">
+              <table className="w-full min-w-[36rem] border-collapse text-sm">
+                <thead className="border-b border-border text-left text-xs text-text-tertiary">
+                  <tr>
+                    <th className="px-3 py-2.5 font-medium">配方</th>
+                    <th className="px-3 py-2.5 font-medium">产品 / 模式</th>
+                    <th className="px-3 py-2.5 font-medium">版本</th>
+                    <th className="px-3 py-2.5 font-medium">状态</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map(
+                    ({
+                      recipe,
+                      productName,
+                      latestVersionLabel,
+                      latestStatus,
+                    }) => (
+                      <tr key={recipe.id} className="hover:bg-bg-subtle/50">
+                        <td className="px-3 py-1.5">
+                          <Link
+                            href={`/production/recipes/${recipe.id}`}
+                            className="inline-flex min-h-11 flex-col justify-center hover:underline"
+                          >
+                            <span className="break-words font-medium">
+                              {recipe.name}
+                            </span>
+                            <span className="font-mono-id text-xs tabular-nums text-text-tertiary">
+                              {recipe.code}
+                              {recipe.isDemo ? " · 演示" : ""}
+                            </span>
+                          </Link>
+                        </td>
+                        <td className="px-3 py-2.5 text-text-secondary">
+                          {productName} ·{" "}
+                          {PRODUCTION_MODE_LABEL[recipe.productionMode]}
+                        </td>
+                        <td className="px-3 py-2.5 text-text-secondary">
+                          {latestVersionLabel ?? "—"}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {latestStatus ? (
+                              <StatusBadge
+                                label={
+                                  RECIPE_VERSION_STATUS_LABEL[
+                                    latestStatus as RecipeVersionStatus
+                                  ]
+                                }
+                                tone={recipeVersionStatusTone(
+                                  latestStatus as RecipeVersionStatus,
+                                )}
+                              />
+                            ) : null}
+                            {recipe.isDemo ? <DemoBadge /> : null}
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="divide-y divide-border border border-border lg:hidden">
+              {rows.map(
+                ({
+                  recipe,
+                  productName,
+                  latestVersionLabel,
+                  latestStatus,
+                }) => (
+                  <li key={recipe.id}>
+                    <Link
+                      href={`/production/recipes/${recipe.id}`}
+                      className="flex min-h-14 flex-col justify-center gap-1.5 px-3 py-3 hover:bg-bg-subtle"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="break-words font-medium">
+                          {recipe.name}
+                        </span>
+                        {latestStatus ? (
+                          <StatusBadge
+                            label={
+                              RECIPE_VERSION_STATUS_LABEL[
+                                latestStatus as RecipeVersionStatus
+                              ]
+                            }
+                            tone={recipeVersionStatusTone(
+                              latestStatus as RecipeVersionStatus,
+                            )}
+                          />
+                        ) : null}
+                        {recipe.isDemo ? <DemoBadge /> : null}
+                      </div>
+                      <p className="break-words text-xs text-text-tertiary">
+                        <span className="tabular-nums">{recipe.code}</span>
+                        {" · "}
+                        {productName} ·{" "}
+                        {PRODUCTION_MODE_LABEL[recipe.productionMode]}
+                        {latestVersionLabel ? ` · ${latestVersionLabel}` : ""}
+                      </p>
+                    </Link>
+                  </li>
+                ),
+              )}
+            </ul>
+          </>
         )}
       </div>
     );

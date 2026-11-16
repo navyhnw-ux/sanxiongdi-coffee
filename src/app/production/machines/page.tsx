@@ -22,7 +22,7 @@ export default async function MachinesPage() {
     }));
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="设备"
           description="HB 直连读取与曲线文件导入。机边只读，不发送控制指令；无真机时用模拟器。"

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export default function NewRecipePage() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar
         title="新建配方"
         description="先建草稿版本；发布后若已被生产引用则不可改写。"

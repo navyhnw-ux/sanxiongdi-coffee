@@ -16,7 +16,7 @@ export default async function SuggestionsHubPage() {
     const batches = listBatchesForSuggestion(db, ownerId);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="建议引擎"
           description="同机历史检索、数据质量诊断与实验建议。结果均为「建议 / 试验」，须经真实批次与杯测评估；不自动下发、不改生产参数。"

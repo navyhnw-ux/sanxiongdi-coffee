@@ -152,7 +152,7 @@ export function NewRoastWizard({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5 md:px-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       <Toolbar
         title="新建烘焙"
         description="分步：选生豆 → 生产设置 → 确认领料 → 开始。确认前不扣库存。"

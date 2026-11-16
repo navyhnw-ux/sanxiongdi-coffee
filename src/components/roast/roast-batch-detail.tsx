@@ -112,7 +112,7 @@ export function RoastBatchDetailView({
     .join(" · ");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
       <Toolbar title={batch.batchCode} description={description || undefined}>
         <StatusBadge
           label={ROAST_STATUS_LABEL[batch.status]}

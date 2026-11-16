@@ -55,7 +55,7 @@ export default async function StocktakesPage() {
     const anyDemo = rows.some((s) => s.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="盘点"
           description="盘点生成调整流水；冲销生成反向流水。均不可直接改余额。"

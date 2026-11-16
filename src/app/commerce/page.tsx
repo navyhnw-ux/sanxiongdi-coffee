@@ -19,7 +19,7 @@ export default async function CommercePage() {
     ];
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="经营"
           description="确认订单后才可预留；出库与预留分离；退货先待检；盘点走调整流水。"

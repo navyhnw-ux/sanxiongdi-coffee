@@ -27,7 +27,7 @@ export default async function NewOrderPage() {
     ).map((s) => ({ id: s.id, code: s.code, name: s.name }));
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="新建订单"
           description="先存草稿；确认后才可预留。"

@@ -12,7 +12,7 @@ export default async function FinishedReconciliationPage() {
     const summary = buildFinishedReconciliation(db, ownerId);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="成品对账"
           description="对照投入、产出、损耗与在库袋数；差异行用预警色标出。可导出 CSV。"

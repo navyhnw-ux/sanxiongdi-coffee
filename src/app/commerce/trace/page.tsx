@@ -87,7 +87,7 @@ export default async function TracePage({
     const anyDemo = orders.some((o) => o.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="熟豆 / 追溯"
           description="订单 → 出库 → 成品 → 生产 → 烘焙 → 生豆；退货一并列出。"
