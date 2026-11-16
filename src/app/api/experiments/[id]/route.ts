@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi, studioApiRead } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk } from "@/lib/api";
 import { getExperimentDetail } from "@/services/experiment-service";
 

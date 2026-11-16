@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi, studioApiRead } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import { listMovements } from "@/services/inventory-service";
 

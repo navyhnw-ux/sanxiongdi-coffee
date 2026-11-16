@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { studioApi, studioApiRead } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { listBatchesForSuggestion } from "@/services/suggestion-service";
 
 export const runtime = "nodejs";

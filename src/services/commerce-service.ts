@@ -16,7 +16,6 @@ import {
   deriveFinishedLotQualityStatus,
   type FinishedLotLayers,
 } from "@/domain/finished-lot-quality";
-import type { QualityStatus } from "@/domain/types";
 import { err, ok, type Result } from "@/domain/result";
 import { withTransaction, type DbHandle } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";

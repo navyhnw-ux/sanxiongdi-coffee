@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi, studioApiRead } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { jsonResult } from "@/lib/api";
 import { getRoastBatchDetail } from "@/services/roast-service";
 
