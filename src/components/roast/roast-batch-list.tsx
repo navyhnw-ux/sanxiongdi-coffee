@@ -2,23 +2,45 @@ import Link from "next/link";
 import type { RoastBatch } from "@/domain/catalog";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MetricValue } from "@/components/ui/metric";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Toolbar } from "@/components/ui/toolbar";
 import { formatTimeZh, formatWeightGrams } from "@/lib/format";
-import { ROAST_STATUS_LABEL, roastStatusTone } from "@/lib/roast-labels";
+import { ROAST_STATUS_LABEL, roastStatusChipTone } from "@/lib/roast-labels";
 import { cn } from "@/lib/utils";
+
+function BatchStatus({ status }: { status: RoastBatch["status"] }) {
+  return (
+    <StatusChip
+      label={ROAST_STATUS_LABEL[status]}
+      tone={roastStatusChipTone(status)}
+    />
+  );
+}
+
+function WeightCell({ grams }: { grams: number | null }) {
+  if (grams == null) {
+    return <span className="text-text-tertiary">—</span>;
+  }
+  return (
+    <span className="tabular-nums">
+      {formatWeightGrams(grams)}
+    </span>
+  );
+}
 
 export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar
         title="烘焙批次"
-        description="草稿 → 就绪 → 烘焙中 → 待补全 / 已完成。领料走库存流水。"
+        description="草稿 → 就绪 → 烘焙中 → 待补全 / 已完成 · 领料走库存流水"
       >
         <Link
           href="/production/live"
-          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
         >
           现场模式
         </Link>
@@ -36,7 +58,7 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
       {batches.length === 0 ? (
         <EmptyState
           title="尚无烘焙批次"
-          description="先确保生豆已放行入库，再新建并确认领料。"
+          description="先确保生豆已放行入库，再新建并确认领料。空列表不等于加载失败。"
           action={
             <Link
               href="/production/roasts/new"
@@ -51,55 +73,47 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
         />
       ) : (
         <>
-          <div className="hidden overflow-hidden border border-border md:block">
-            <table className="w-full border-collapse text-sm">
-              <thead className="bg-bg-subtle text-left text-xs text-text-tertiary">
+          <div className="hidden overflow-x-auto border border-border lg:block">
+            <table className="w-full min-w-[40rem] border-collapse text-sm">
+              <thead className="border-b border-border text-left text-xs text-text-tertiary">
                 <tr>
                   <th className="px-3 py-2.5 font-medium">批次</th>
                   <th className="px-3 py-2.5 font-medium">状态</th>
-                  <th className="px-3 py-2.5 font-medium">计划投豆</th>
-                  <th className="px-3 py-2.5 font-medium">实际投豆</th>
+                  <th className="px-3 py-2.5 font-medium text-right">计划投豆</th>
+                  <th className="px-3 py-2.5 font-medium text-right">实际投豆</th>
+                  <th className="px-3 py-2.5 font-medium text-right">下豆</th>
                   <th className="px-3 py-2.5 font-medium">时间</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {batches.map((batch) => (
-                  <tr
-                    key={batch.id}
-                    className="border-t border-border hover:bg-bg-subtle/80"
-                  >
-                    <td className="px-3 py-3">
+                  <tr key={batch.id} className="hover:bg-bg-subtle/50">
+                    <td className="px-3 py-1.5">
                       <Link
                         href={`/production/roasts/${batch.id}`}
-                        className="font-medium tabular-nums text-foreground hover:underline"
+                        className="font-mono-id inline-flex min-h-11 items-center font-medium tabular-nums text-foreground hover:underline"
                       >
                         {batch.batchCode}
                       </Link>
                       {batch.operatorName ? (
-                        <p className="mt-0.5 text-xs text-text-tertiary">
+                        <p className="-mt-1 mb-1.5 text-xs text-text-tertiary">
                           {batch.operatorName}
                         </p>
                       ) : null}
                     </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge
-                        label={ROAST_STATUS_LABEL[batch.status]}
-                        tone={roastStatusTone(batch.status)}
-                      />
+                    <td className="px-3 py-2.5">
+                      <BatchStatus status={batch.status} />
                     </td>
-                    <td className="px-3 py-3 tabular-nums">
-                      {batch.plannedInputGrams != null
-                        ? formatWeightGrams(batch.plannedInputGrams)
-                        : "—"}
+                    <td className="px-3 py-2.5 text-right">
+                      <WeightCell grams={batch.plannedInputGrams} />
                     </td>
-                    <td className="px-3 py-3">
-                      <MetricValue className="text-sm">
-                        {batch.actualInputGrams != null
-                          ? formatWeightGrams(batch.actualInputGrams)
-                          : "—"}
-                      </MetricValue>
+                    <td className="px-3 py-2.5 text-right">
+                      <WeightCell grams={batch.actualInputGrams} />
                     </td>
-                    <td className="px-3 py-3 text-xs text-text-tertiary">
+                    <td className="px-3 py-2.5 text-right">
+                      <WeightCell grams={batch.dropOutputGrams} />
+                    </td>
+                    <td className="px-3 py-2.5 text-xs tabular-nums text-text-tertiary">
                       {formatTimeZh(batch.createdAt)}
                     </td>
                   </tr>
@@ -108,43 +122,40 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
             </table>
           </div>
 
-          <ul className="divide-y divide-border border border-border md:hidden">
+          <ul className="divide-y divide-border border border-border lg:hidden">
             {batches.map((batch) => (
               <li key={batch.id}>
                 <Link
                   href={`/production/roasts/${batch.id}`}
-                  className="flex flex-col gap-2 px-3 py-4 hover:bg-bg-subtle"
+                  className="flex min-h-14 flex-col justify-center gap-1.5 px-3 py-3 hover:bg-bg-subtle"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium tabular-nums text-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono-id font-medium tabular-nums text-foreground">
                       {batch.batchCode}
                     </span>
-                    <StatusBadge
-                      label={ROAST_STATUS_LABEL[batch.status]}
-                      tone={roastStatusTone(batch.status)}
-                    />
+                    <BatchStatus status={batch.status} />
                   </div>
-                  <p className="text-xs text-text-tertiary">
+                  <p className="text-xs tabular-nums text-text-tertiary">
                     {formatTimeZh(batch.createdAt)}
                     {batch.operatorName ? ` · ${batch.operatorName}` : ""}
                   </p>
-                  <dl className="grid grid-cols-2 gap-2 text-xs">
+                  <dl className="grid grid-cols-3 gap-2 text-xs">
                     <div>
-                      <dt className="text-text-tertiary">计划投豆</dt>
-                      <dd className="mt-0.5 tabular-nums">
-                        {batch.plannedInputGrams != null
-                          ? formatWeightGrams(batch.plannedInputGrams)
-                          : "—"}
+                      <dt className="text-text-tertiary">计划</dt>
+                      <dd className="mt-0.5">
+                        <WeightCell grams={batch.plannedInputGrams} />
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-text-tertiary">实际投豆</dt>
+                      <dt className="text-text-tertiary">实际</dt>
                       <dd className="mt-0.5">
-                        <MetricValue className="text-sm">
-                          {batch.actualInputGrams != null
-                            ? formatWeightGrams(batch.actualInputGrams)
-                            : "—"}
-                        </MetricValue>
+                        <WeightCell grams={batch.actualInputGrams} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-tertiary">下豆</dt>
+                      <dd className="mt-0.5">
+                        <WeightCell grams={batch.dropOutputGrams} />
                       </dd>
                     </div>
                   </dl>

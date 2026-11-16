@@ -14,6 +14,11 @@ import {
   type NavGroup,
 } from "./nav-items";
 import { isPrimaryTabActive } from "@/lib/nav-ia";
+import {
+  ensureActiveGroupOpen,
+  isSidebarGroupOpen,
+  toggleManualOpen,
+} from "@/lib/nav-sidebar";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
@@ -47,7 +52,8 @@ function filterGroupsForRole(groups: NavGroup[], role: StudioRole): NavGroup[] {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  /** 用户手动展开/折叠；未记录时仅展开当前激活一级组 */
+  const [manualOpen, setManualOpen] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
   const [role, setRole] = useState<StudioRole>("owner");
   const [studioCtx, setStudioCtx] = useState<StudioHeaderCtx>({
@@ -55,6 +61,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDemo: true,
   });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
+
+  useEffect(() => {
+    setManualOpen((prev) => ensureActiveGroupOpen(activeGroup?.id, prev));
+  }, [activeGroup?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +123,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   function toggleGroup(id: string) {
-    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+    setManualOpen((prev) => {
+      const currentlyOpen = isSidebarGroupOpen(id, activeGroup?.id, prev);
+      return toggleManualOpen(id, currentlyOpen, prev);
+    });
   }
 
   const MoreIcon = mobileMoreIcon;
@@ -160,7 +173,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {primaryGroups.map((group) => {
             const GroupIcon = group.icon;
             const isWorkbench = group.id === "workbench";
-            const isOpen = isWorkbench ? true : !collapsed[group.id];
+            const isOpen = isSidebarGroupOpen(
+              group.id,
+              activeGroup?.id,
+              manualOpen,
+            );
             const groupActive = activeGroup?.id === group.id;
 
             if (isWorkbench) {
