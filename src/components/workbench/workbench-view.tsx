@@ -18,7 +18,7 @@ import { formatDateZh } from "@/lib/format";
 const SECONDARY_ACTIONS = [
   { href: "/inventory/receipts/new", label: "生豆入库", icon: Leaf },
   { href: "/production/cupping/new", label: "新建杯测", icon: Beaker },
-  { href: "/commerce/orders", label: "订单列表", icon: ShoppingCart },
+  { href: "/commerce/orders/new", label: "新建订单", icon: ShoppingCart },
 ] as const;
 
 function SummaryStrip({
