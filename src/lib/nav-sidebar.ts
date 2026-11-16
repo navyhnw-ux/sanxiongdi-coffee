@@ -1,33 +1,24 @@
 /**
- * 侧栏分组展开：默认仅展开当前激活一级组，避免生产子项撑满首屏。
+ * 侧栏分组展开：激活一级组始终展开；其余默认折叠，允许手动 Peek。
+ * 避免生产子项默认撑满首屏，导致库存/经营被挤出可视区。
  */
 
 export function isSidebarGroupOpen(
   groupId: string,
   activeGroupId: string | undefined,
-  manualOpen: Record<string, boolean>,
+  peekedOpen: Record<string, boolean>,
 ): boolean {
   if (groupId === "workbench") return true;
-  if (Object.prototype.hasOwnProperty.call(manualOpen, groupId)) {
-    return Boolean(manualOpen[groupId]);
-  }
-  return activeGroupId === groupId;
+  if (activeGroupId === groupId) return true;
+  return Boolean(peekedOpen[groupId]);
 }
 
-export function toggleManualOpen(
+/** 仅非激活组可切换 Peek；激活组保持展开 */
+export function togglePeekedOpen(
   groupId: string,
-  currentlyOpen: boolean,
-  prev: Record<string, boolean>,
-): Record<string, boolean> {
-  return { ...prev, [groupId]: !currentlyOpen };
-}
-
-/** 进入某一级路由时强制展开该组（保留用户对其它组的手动开关） */
-export function ensureActiveGroupOpen(
   activeGroupId: string | undefined,
   prev: Record<string, boolean>,
 ): Record<string, boolean> {
-  if (!activeGroupId || activeGroupId === "workbench") return prev;
-  if (prev[activeGroupId] === true) return prev;
-  return { ...prev, [activeGroupId]: true };
+  if (groupId === "workbench" || groupId === activeGroupId) return prev;
+  return { ...prev, [groupId]: !prev[groupId] };
 }

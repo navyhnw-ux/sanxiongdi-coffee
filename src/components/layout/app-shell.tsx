@@ -14,11 +14,7 @@ import {
   type NavGroup,
 } from "./nav-items";
 import { isPrimaryTabActive } from "@/lib/nav-ia";
-import {
-  ensureActiveGroupOpen,
-  isSidebarGroupOpen,
-  toggleManualOpen,
-} from "@/lib/nav-sidebar";
+import { isSidebarGroupOpen, togglePeekedOpen } from "@/lib/nav-sidebar";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
@@ -52,8 +48,8 @@ function filterGroupsForRole(groups: NavGroup[], role: StudioRole): NavGroup[] {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  /** 用户手动展开/折叠；未记录时仅展开当前激活一级组 */
-  const [manualOpen, setManualOpen] = useState<Record<string, boolean>>({});
+  /** 非激活组的手动 Peek；激活组始终展开 */
+  const [peekedOpen, setPeekedOpen] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
   const [role, setRole] = useState<StudioRole>("owner");
   const [studioCtx, setStudioCtx] = useState<StudioHeaderCtx>({
@@ -61,10 +57,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDemo: true,
   });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
-
-  useEffect(() => {
-    setManualOpen((prev) => ensureActiveGroupOpen(activeGroup?.id, prev));
-  }, [activeGroup?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,10 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   function toggleGroup(id: string) {
-    setManualOpen((prev) => {
-      const currentlyOpen = isSidebarGroupOpen(id, activeGroup?.id, prev);
-      return toggleManualOpen(id, currentlyOpen, prev);
-    });
+    setPeekedOpen((prev) => togglePeekedOpen(id, activeGroup?.id, prev));
   }
 
   const MoreIcon = mobileMoreIcon;
@@ -176,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             const isOpen = isSidebarGroupOpen(
               group.id,
               activeGroup?.id,
-              manualOpen,
+              peekedOpen,
             );
             const groupActive = activeGroup?.id === group.id;
 
@@ -223,7 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 </button>
                 {isOpen ? (
-                  <ul className="mt-0.5 space-y-0.5 pl-1">
+                  <ul className="mt-0.5 max-h-[min(40vh,22rem)] space-y-0.5 overflow-y-auto pl-1">
                     {group.items.map((item) => {
                       const active = isNavActive(pathname, item.href);
                       const ItemIcon = item.icon;
