@@ -18,7 +18,10 @@ import {
   type StudioAccess,
   type StudioMemberRow,
 } from "@/lib/studio-access";
-import type { StudioRole } from "@/lib/studio-roles";
+import {
+  canReadRecipeDetails,
+  type StudioRole,
+} from "@/lib/studio-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   shouldUsePostgresRpc,
@@ -52,6 +55,8 @@ export function isForbidden(error: unknown): error is ForbiddenError {
 export type StudioDbOptions = {
   /** 写路径才 push；读路径默认 false，避免整库写回 */
   write?: boolean;
+  /** 配方明细读取：viewer 拒绝（与 RLS 一致） */
+  requireRecipeRead?: boolean;
 };
 
 async function resolveStudioAccess(
@@ -117,6 +122,7 @@ export async function withStudioDb<T>(
   options: StudioDbOptions = {},
 ): Promise<T> {
   const write = options.write ?? false;
+  const requireRecipeRead = options.requireRecipeRead ?? false;
 
   if (!isSupabaseConfigured()) {
     return await fn(getDb(), LOCAL_OWNER_ID);
@@ -133,6 +139,9 @@ export async function withStudioDb<T>(
 
   if (write && !shouldPushAfterRequest({ write: true, role: access.role })) {
     throw new ForbiddenError("当前角色为只读，无法改写业务数据");
+  }
+  if (requireRecipeRead && !canReadRecipeDetails(access.role)) {
+    throw new ForbiddenError("只读角色不可查看配方明细");
   }
 
   const db = openCloudScratchDatabase(user.id);
@@ -188,8 +197,19 @@ export async function studioApiRead(
     db: DatabaseSync,
     ownerId: string,
   ) => Response | Promise<Response>,
+  options: Omit<StudioDbOptions, "write"> = {},
 ): Promise<Response> {
-  return studioApi(handler, { write: false });
+  return studioApi(handler, { write: false, ...options });
+}
+
+/** 配方明细读路径：viewer → 403 */
+export async function studioApiRecipeRead(
+  handler: (
+    db: DatabaseSync,
+    ownerId: string,
+  ) => Response | Promise<Response>,
+): Promise<Response> {
+  return studioApiRead(handler, { requireRecipeRead: true });
 }
 
 /**

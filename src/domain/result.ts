@@ -10,7 +10,10 @@ export type DomainErrorCode =
   | "INSUFFICIENT_STOCK"
   | "QUALITY_BLOCKED"
   | "CONFLICT"
-  | "NOT_FOUND";
+  | "NOT_FOUND"
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "RPC_FAILED";
 
 export type Result<T> =
   | { ok: true; value: T; warnings: string[] }
