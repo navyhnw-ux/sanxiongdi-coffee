@@ -16,8 +16,7 @@ export default function RoastsError({
   }, [error]);
 
   const message =
-    error.message?.trim() ||
-    "无法加载烘焙批次。请检查网络或稍后重试；这不是空列表。";
+    error.message?.trim() || "无法加载烘焙批次，请稍后重试。";
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4">

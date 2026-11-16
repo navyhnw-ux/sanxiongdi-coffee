@@ -28,7 +28,13 @@ function WeightCell({ grams }: { grams: number | null }) {
   );
 }
 
-export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
+export function RoastBatchList({
+  batches,
+  linkToDetail = true,
+}: {
+  batches: RoastBatch[];
+  linkToDetail?: boolean;
+}) {
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar
@@ -58,7 +64,7 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
       {batches.length === 0 ? (
         <EmptyState
           title="尚无烘焙批次"
-          description="先确保生豆已放行入库，再新建并确认领料。空列表不等于加载失败。"
+          description="先完成生豆入库并放行，再新建烘焙并确认领料。"
           action={
             <Link
               href="/production/roasts/new"
@@ -89,12 +95,18 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
                 {batches.map((batch) => (
                   <tr key={batch.id} className="hover:bg-bg-subtle/50">
                     <td className="px-3 py-1.5">
-                      <Link
-                        href={`/production/roasts/${batch.id}`}
-                        className="font-mono-id inline-flex min-h-11 items-center font-medium tabular-nums text-foreground hover:underline"
-                      >
-                        {batch.batchCode}
-                      </Link>
+                      {linkToDetail ? (
+                        <Link
+                          href={`/production/roasts/${batch.id}`}
+                          className="font-mono-id inline-flex min-h-11 items-center font-medium tabular-nums text-foreground hover:underline"
+                        >
+                          {batch.batchCode}
+                        </Link>
+                      ) : (
+                        <span className="font-mono-id inline-flex min-h-11 items-center font-medium tabular-nums text-foreground">
+                          {batch.batchCode}
+                        </span>
+                      )}
                       {batch.operatorName ? (
                         <p className="-mt-1 mb-1.5 text-xs text-text-tertiary">
                           {batch.operatorName}
@@ -123,12 +135,9 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
           </div>
 
           <ul className="divide-y divide-border border border-border lg:hidden">
-            {batches.map((batch) => (
-              <li key={batch.id}>
-                <Link
-                  href={`/production/roasts/${batch.id}`}
-                  className="flex min-h-14 flex-col justify-center gap-1.5 px-3 py-3 hover:bg-bg-subtle"
-                >
+            {batches.map((batch) => {
+              const body = (
+                <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-id font-medium tabular-nums text-foreground">
                       {batch.batchCode}
@@ -159,9 +168,25 @@ export function RoastBatchList({ batches }: { batches: RoastBatch[] }) {
                       </dd>
                     </div>
                   </dl>
-                </Link>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={batch.id}>
+                  {linkToDetail ? (
+                    <Link
+                      href={`/production/roasts/${batch.id}`}
+                      className="flex min-h-14 flex-col justify-center gap-1.5 px-3 py-3 hover:bg-bg-subtle"
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex min-h-14 flex-col justify-center gap-1.5 px-3 py-3">
+                      {body}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
