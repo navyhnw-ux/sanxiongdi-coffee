@@ -1,6 +1,6 @@
 # R8.2 P0-2：库存记账 Postgres 事务 / RPC 方案
 
-> 状态：**设计方案**（本轮只落文档；**不对线上 apply** 任何库存 RPC migration）。
+> 状态：**已实现 migration + 云端网关**（`20261116_r82_inventory_rpc.sql`、`studioLedgerWrite`）；**仍不对线上 apply**。
 > 规格：V2.2 / 审计项 P0-2。
 
 ## 问题

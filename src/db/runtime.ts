@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getDb, openCloudScratchDatabase } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
-import { jsonError } from "@/lib/api";
+import { jsonError, jsonResult } from "@/lib/api";
 import {
   assertNoServiceRoleInEnv,
   isSupabaseConfigured,
@@ -20,6 +20,12 @@ import {
 } from "@/lib/studio-access";
 import type { StudioRole } from "@/lib/studio-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  shouldUsePostgresRpc,
+  type InventoryRpcOp,
+} from "@/domain/inventory-rpc";
+import { invokeInventoryRpc } from "@/lib/inventory-rpc-client";
+import type { Result } from "@/domain/result";
 
 export class UnauthorizedError extends Error {
   constructor(message = "未登录") {
@@ -184,4 +190,65 @@ export async function studioApiRead(
   ) => Response | Promise<Response>,
 ): Promise<Response> {
   return studioApi(handler, { write: false });
+}
+
+/**
+ * 库存关键写路径：
+ * - 云端（有凭据）→ Postgres RPC 为唯一裁决者（不经 SQLite push）
+ * - 本地 → 既有 SQLite 事务服务
+ */
+export async function studioLedgerWrite(
+  op: InventoryRpcOp,
+  buildPayload: (access: {
+    studioId: string;
+    dataOwnerId: string;
+    role: StudioRole;
+  }) => Record<string, unknown>,
+  local: (
+    db: DatabaseSync,
+    ownerId: string,
+  ) => Result<unknown> | Promise<Result<unknown>>,
+  successStatus = 200,
+): Promise<Response> {
+  try {
+    if (!shouldUsePostgresRpc({ supabaseConfigured: isSupabaseConfigured() })) {
+      return studioApi(async (db, ownerId) => {
+        return jsonResult(await local(db, ownerId), successStatus);
+      });
+    }
+
+    assertNoServiceRoleInEnv();
+    const user = await getAuthUser();
+    if (!user) {
+      return jsonError("UNAUTHENTICATED", "请先登录后再访问业务数据", 401);
+    }
+    const supabase = await createServerSupabaseClient();
+    const access = await resolveStudioAccess(supabase, user.id);
+    if (!shouldPushAfterRequest({ write: true, role: access.role })) {
+      return jsonError("FORBIDDEN", "当前角色为只读，无法改写业务数据", 403);
+    }
+    const payload = {
+      ownerId: access.dataOwnerId,
+      ...buildPayload({
+        studioId: access.studioId,
+        dataOwnerId: access.dataOwnerId,
+        role: access.role,
+      }),
+    };
+    const result = await invokeInventoryRpc(
+      supabase,
+      access.studioId,
+      op,
+      payload,
+    );
+    return jsonResult(result, successStatus);
+  } catch (error) {
+    if (isUnauthorized(error)) {
+      return jsonError("UNAUTHENTICATED", error.message, 401);
+    }
+    if (isForbidden(error)) {
+      return jsonError("FORBIDDEN", error.message, 403);
+    }
+    throw error;
+  }
 }

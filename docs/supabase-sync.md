@@ -40,6 +40,7 @@
 | 9 | `supabase/migrations/20261115_rls_initplan_and_fk_indexes.sql` | `rls_initplan_and_fk_indexes` |
 | 10 | `supabase/migrations/20261115_studios_members.sql` | `studios_members` |
 | 11 | `supabase/migrations/20261116_r82_accept_studio_invite.sql` | `r82_accept_studio_invite`（**待用户确认后再 apply**） |
+| 12 | `supabase/migrations/20261116_r82_inventory_rpc.sql` | `r82_inventory_rpc`（**待用户确认后再 apply**） |
 
 第 9 个 migration：将全部 RLS 策略中的 `auth.uid()` 改为 `(select auth.uid())`（initplan），并为 55 个未索引外键 + 缺失的 `owner_id` 前缀索引补齐。已在空库验证「1–9 连跑」与「先 1–8 再 9」两条路径。
 
