@@ -15,7 +15,8 @@
     "test:unit": "vitest run src/domain",
     "test:integration": "vitest run src/services",
     "test:watch": "vitest",
-    "check:migrations": "node scripts/check-migration-drift.mjs"
+    "check:migrations": "node scripts/check-migration-drift.mjs",
+    "check:migrations:remote": "node scripts/check-remote-migration-align.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
