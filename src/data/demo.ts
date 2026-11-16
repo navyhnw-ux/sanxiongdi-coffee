@@ -39,15 +39,21 @@ export type DemoGreenLot = {
   qualityStatus: "pending" | "released" | "quarantined";
 };
 
+/** @deprecated 顶栏请用 /api/studio/sync 上下文；勿再硬编码冒充真实工作室 */
 export const demoStudio = {
-  name: "三兄弟工作室",
+  name: "演示工作室",
   isDemo: true as const,
 };
 
+/**
+ * 工作台样例摘要/待办/活动的唯一运行时来源见
+ * `src/data/workbench-fixture.ts`（DEMO_WORKBENCH_SNAPSHOT）。
+ * 以下常量仅保留类型兼容，数值与 fixture 对齐。
+ */
 export const demoTaskSummary: DemoTaskSummary = {
   pendingRoasts: 2,
-  pendingCuppings: 3,
-  pendingShipments: 4,
+  pendingCuppings: 1,
+  pendingShipments: 1,
 };
 
 export const demoInbox: DemoInboxItem[] = [
@@ -65,7 +71,7 @@ export const demoInbox: DemoInboxItem[] = [
   },
   {
     id: "inbox-3",
-    title: "2 笔订单尚未分配库存",
+    title: "1 笔订单尚未分配库存",
     href: "/commerce/orders",
     severity: "info",
   },
@@ -81,17 +87,17 @@ export const demoActivities: DemoActivity[] = [
   },
   {
     id: "act-2",
-    batchCode: "GR-ET-SD-082",
-    action: "生豆入库过账 +20.00 kg",
-    at: "2026-11-14T02:15:00.000Z",
-    status: "posted",
+    batchCode: "SH-261115-01",
+    action: "创建出库单",
+    at: "2026-11-15T02:10:00.000Z",
+    status: "draft",
   },
   {
     id: "act-3",
-    batchCode: "RB-261114-002",
-    action: "杯测完成，质量放行",
-    at: "2026-11-13T11:20:00.000Z",
-    status: "completed",
+    batchCode: "CS-261115-01",
+    action: "开始杯测会话",
+    at: "2026-11-15T03:00:00.000Z",
+    status: "roasting",
   },
 ];
 

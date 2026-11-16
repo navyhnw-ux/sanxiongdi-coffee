@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   findActiveGroup,
@@ -13,7 +13,7 @@ import {
   navGroups,
   type NavGroup,
 } from "./nav-items";
-import { demoStudio } from "@/data/demo";
+import { isPrimaryTabActive } from "@/lib/nav-ia";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
@@ -22,24 +22,76 @@ import {
   type StudioRole,
 } from "@/lib/studio-roles";
 
+type StudioHeaderCtx = {
+  label: string;
+  isDemo: boolean;
+  href?: string;
+};
+
+const RECIPE_HREFS = new Set([
+  "/production/recipes",
+  "/production/blends",
+  "/production/packaging",
+]);
+
+function filterGroupsForRole(groups: NavGroup[], role: StudioRole): NavGroup[] {
+  if (canReadRecipeDetails(role)) return groups;
+  return groups.map((g) => {
+    if (g.id !== "production") return g;
+    return {
+      ...g,
+      items: g.items.filter((item) => !RECIPE_HREFS.has(item.href)),
+    };
+  });
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
   const [role, setRole] = useState<StudioRole>("owner");
+  const [studioCtx, setStudioCtx] = useState<StudioHeaderCtx>({
+    label: "演示工作室",
+    isDemo: true,
+  });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/studio/members");
-        const json = await res.json();
-        if (!cancelled && json.ok && json.value?.studio?.role) {
-          setRole(json.value.studio.role as StudioRole);
+        const [membersRes, syncRes] = await Promise.all([
+          fetch("/api/studio/members"),
+          fetch("/api/studio/sync"),
+        ]);
+        const membersJson = await membersRes.json();
+        const syncJson = await syncRes.json();
+        if (cancelled) return;
+
+        if (membersJson.ok && membersJson.value?.studio?.role) {
+          setRole(membersJson.value.studio.role as StudioRole);
+        }
+
+        if (syncJson.ok && syncJson.value) {
+          const v = syncJson.value as {
+            mode?: string;
+            studioName?: string | null;
+            studioId?: string | null;
+          };
+          if (v.mode === "local") {
+            setStudioCtx({ label: "演示工作室", isDemo: true });
+          } else if (v.studioName) {
+            setStudioCtx({ label: v.studioName, isDemo: false });
+          } else {
+            setStudioCtx({
+              label: "未选择工作室",
+              isDemo: false,
+              href: "/settings/studio",
+            });
+          }
         }
       } catch {
-        // keep default owner for offline preview
+        // 离线预览保持演示工作室
       }
     })();
     return () => {
@@ -47,10 +99,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const visibleGroups: NavGroup[] = useMemo(() => {
-    if (canReadRecipeDetails(role)) return navGroups;
-    return navGroups.filter((g) => g.id !== "recipes");
-  }, [role]);
+  const visibleGroups = useMemo(
+    () => filterGroupsForRole(navGroups, role),
+    [role],
+  );
+  const primaryGroups = useMemo(
+    () => visibleGroups.filter((g) => !g.secondary),
+    [visibleGroups],
+  );
+  const secondaryGroups = useMemo(
+    () => visibleGroups.filter((g) => g.secondary),
+    [visibleGroups],
+  );
 
   function toggleGroup(id: string) {
     setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -62,6 +122,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (!!activeGroup &&
       !mobilePrimaryTabs.some((g) => g.id === activeGroup.id));
 
+  const studioLine = (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <span className="truncate">
+        {formatDateZh()} ·{" "}
+        {studioCtx.href ? (
+          <Link href={studioCtx.href} className="underline-offset-2 hover:underline">
+            {studioCtx.label}
+          </Link>
+        ) : (
+          studioCtx.label
+        )}
+      </span>
+      {studioCtx.isDemo ? (
+        <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-text-tertiary">
+          演示
+        </span>
+      ) : null}
+    </span>
+  );
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1440px]">
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
@@ -70,24 +150,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             三兄弟咖啡
           </p>
           <p className="mt-0.5 text-xs text-sidebar-foreground/70">
-            烘焙台账 · 曲线台
+            烘焙工作室管理
           </p>
         </div>
         <nav
           className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
           aria-label="主导航"
         >
-          {visibleGroups.map((group) => {
+          {primaryGroups.map((group) => {
             const GroupIcon = group.icon;
-            const isOpen = !collapsed[group.id];
+            const isWorkbench = group.id === "workbench";
+            const isOpen = isWorkbench ? true : !collapsed[group.id];
             const groupActive = activeGroup?.id === group.id;
+
+            if (isWorkbench) {
+              return (
+                <div key={group.id} className="mb-1">
+                  <Link
+                    href={group.href}
+                    className={cn(
+                      "flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors",
+                      groupActive
+                        ? "bg-sidebar-active text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground/85 hover:bg-sidebar-hover",
+                    )}
+                  >
+                    <GroupIcon className="size-3.5 shrink-0" aria-hidden />
+                    {group.label}
+                  </Link>
+                </div>
+              );
+            }
+
             return (
               <div key={group.id} className="mb-1">
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   className={cn(
-                    "flex w-full min-h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
+                    "flex w-full min-h-11 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
                     groupActive
                       ? "bg-sidebar-active text-sidebar-accent-foreground"
                       : "text-sidebar-foreground/75 hover:bg-sidebar-hover",
@@ -114,14 +215,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <Link
                             href={item.href}
                             className={cn(
-                              "flex min-h-9 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+                              "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
                               active
                                 ? "bg-sidebar-active font-medium text-sidebar-accent-foreground"
                                 : "text-sidebar-foreground/80 hover:bg-sidebar-hover hover:text-sidebar-accent-foreground",
                             )}
                           >
                             {ItemIcon ? (
-                              <ItemIcon className="size-3.5 opacity-80" aria-hidden />
+                              <ItemIcon
+                                className="size-3.5 opacity-80"
+                                aria-hidden
+                              />
                             ) : null}
                             {item.label}
                           </Link>
@@ -134,8 +238,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-foreground/65">
-          机边只读 · 不下发控制指令
+        <div className="border-t border-sidebar-border p-2">
+          {secondaryGroups.map((group) => (
+            <div key={group.id}>
+              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-sidebar-foreground/55">
+                {group.label}
+              </p>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isNavActive(pathname, item.href);
+                  return (
+                    <li key={`sec-${item.href}`}>
+                      <Link
+                        href={item.href}
+                        className={cn(
+                          "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+                          active
+                            ? "bg-sidebar-active font-medium text-sidebar-accent-foreground"
+                            : "text-sidebar-foreground/75 hover:bg-sidebar-hover",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+          <p className="mt-2 px-2.5 text-[10px] text-sidebar-foreground/55">
+            机边只读 · 不下发控制指令
+          </p>
         </div>
       </aside>
 
@@ -143,32 +276,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-20 border-b border-border bg-bg-elevated px-4 py-2.5 md:px-6">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 md:hidden">
-              <p className="text-base font-semibold text-foreground">三兄弟咖啡</p>
-              <p className="truncate text-xs text-text-tertiary">
-                {formatDateZh()} · {demoStudio.name}
+              <p className="text-base font-semibold text-foreground">
+                三兄弟咖啡
               </p>
+              <p className="truncate text-xs text-text-tertiary">{studioLine}</p>
             </div>
-            <div className="hidden min-w-0 md:block">
-              <p className="text-sm text-text-secondary">
-                {formatDateZh()} · {demoStudio.name}
-              </p>
+            <div className="hidden min-w-0 text-sm text-text-secondary md:block">
+              {studioLine}
             </div>
             <div className="flex items-center gap-2">
               <OfflineIndicator />
               <AuthStatus />
-              <button
-                type="button"
-                className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-bg-elevated text-text-secondary transition hover:bg-bg-subtle"
-                aria-label="搜索"
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-md border border-border bg-bg-elevated px-3 text-sm text-text-secondary transition hover:bg-bg-subtle"
               >
-                <Search className="size-4" />
-              </button>
-              <div
-                className="flex size-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-text-on-primary"
-                aria-hidden
-              >
-                三
-              </div>
+                账号
+              </Link>
             </div>
           </div>
         </header>
@@ -184,7 +308,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ul className="mx-auto grid max-w-lg grid-cols-5">
             {mobilePrimaryTabs.map((group) => {
               const active =
-                !moreOpen && activeGroup?.id === group.id;
+                !moreOpen &&
+                isPrimaryTabActive(
+                  pathname,
+                  group.id,
+                  group.href,
+                  activeGroup?.id,
+                );
               const Icon = group.icon;
               return (
                 <li key={group.id}>
@@ -242,7 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p className="text-sm font-semibold text-foreground">更多</p>
                 <button
                   type="button"
-                  className="inline-flex size-10 items-center justify-center rounded-md text-text-secondary"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-text-secondary"
                   onClick={() => setMoreOpen(false)}
                   aria-label="关闭"
                 >
@@ -250,8 +380,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <div className="space-y-4 p-4">
-                {visibleGroups
-                  .filter((g) => !mobilePrimaryTabs.some((t) => t.id === g.id))
+                {[...primaryGroups, ...secondaryGroups]
+                  .filter((g) => g.id !== "workbench")
                   .map((group) => (
                     <div key={group.id}>
                       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-tertiary">
@@ -263,7 +393,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <Link
                               href={item.href}
                               onClick={() => setMoreOpen(false)}
-                              className="flex min-h-12 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle"
+                              className="flex min-h-11 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle"
                             >
                               {item.label}
                             </Link>
