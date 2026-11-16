@@ -15,7 +15,7 @@ import {
 export default function UiPreviewListsPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-10">
-      <header className="border border-status-warn/40 bg-accent-orange-bg/50 px-4 py-3">
+      <header className="border border-border bg-status-warn-bg/60 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <DemoBadge />
           <p className="text-sm font-medium text-foreground">{UI_FIXTURE_BANNER}</p>
