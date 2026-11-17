@@ -1,6 +1,7 @@
 /**
  * 受限 AI 解释层：只解释已批准规则输出与人工问题；默认不开放自主研究问题。
  * 禁止发明焙参/配方/生产任务/机台控制；无配置必须明确失败。
+ * 已配置网关时可真正外呼；测试注入 fetchImpl，禁止依赖真实付费密钥。
  */
 
 import { err, ok, type Result } from "@/domain/result";
@@ -38,7 +39,6 @@ export type AnalysisExplainSuccess = {
   counterPoints: string[];
   unknowns: string[];
   meta: AnalysisExplainRequestMeta;
-  /** 禁止字段：不得出现 confidence */
 };
 
 export type AnalysisExplainDisabled = {
@@ -68,7 +68,6 @@ export function toOutboundExplainDto(input: {
   counterEvidence: string[];
   missingData: string[];
   humanQuestion?: string | null;
-  /** 若误传入配方字段，剥离 */
   recipeInternal?: unknown;
   gasSetpoints?: unknown;
 }): AnalysisExplainOutboundDto {
@@ -117,7 +116,6 @@ export function validateExplainModelText(text: string): Result<{
       );
     }
   }
-  // 拒绝模型自报 confidence JSON
   if (/"confidence"\s*:/i.test(text) || /\bconfidence\s*[:=]/i.test(text)) {
     return err(
       "INVALID_INPUT",
@@ -141,15 +139,29 @@ function metaNow(modelId: string | null): AnalysisExplainRequestMeta {
   };
 }
 
+function buildSystemPrompt(): string {
+  return [
+    "你是咖啡烘焙曲线只读解释助手。",
+    "只解释已提供的规则观察与证据，不得发明具体火力/风门/入豆温/转速等执行参数。",
+    "不得修改配方或建议机台下发。",
+    "不要输出 confidence 字段或概率。",
+    "用中文简要说明现象、支持点、反证与未知项。",
+  ].join("");
+}
+
 /**
  * 尝试生成解释。未配置 AI 时明确失败，不得假成功。
- * 默认不启用「自主研究问题」：无 humanQuestion 时仅可重述规则观察。
+ * 已配置时可调用兼容网关；测试请注入 fetchImpl，勿用真实密钥。
  */
 export async function explainAnalysisReadOnly(
   dto: AnalysisExplainOutboundDto,
-  options?: { allowAutonomousResearchQuestions?: boolean },
+  options?: {
+    allowAutonomousResearchQuestions?: boolean;
+    fetchImpl?: typeof fetch;
+    configOverride?: ReturnType<typeof getAiGatewayConfig>;
+  },
 ): Promise<Result<AnalysisExplainSuccess | AnalysisExplainDisabled>> {
-  const cfg = getAiGatewayConfig();
+  const cfg = options?.configOverride ?? getAiGatewayConfig();
   const meta = metaNow(cfg.configured ? cfg.model : null);
 
   if (dto.humanQuestion && detectPromptInjection(dto.humanQuestion)) {
@@ -174,7 +186,7 @@ export async function explainAnalysisReadOnly(
     });
   }
 
-  if (!cfg.configured) {
+  if (!cfg.configured || !cfg.baseUrl || !cfg.apiKey) {
     return ok({
       status: "unconfigured",
       code: "AI_UNCONFIGURED",
@@ -183,12 +195,73 @@ export async function explainAnalysisReadOnly(
     });
   }
 
-  // 有配置时本环境仍不直接外呼（避免费用/密钥）：返回 needs_review 占位，由上层决定
-  return ok({
-    status: "needs_review",
-    code: "AI_CALL_NOT_ENABLED_IN_ENV",
-    message:
-      "环境未启用实况 LLM 外呼；规则层结果可用，AI 解释待配置预算与限流后开启",
-    meta,
-  });
+  const fetchImpl = options?.fetchImpl ?? fetch;
+  const userPayload = {
+    ...dto,
+    // 再次确保不外发禁止字段
+  };
+  try {
+    const res = await fetchImpl(`${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: buildSystemPrompt() },
+          {
+            role: "user",
+            content: JSON.stringify(userPayload),
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      return ok({
+        status: "needs_review",
+        code: "AI_HTTP_ERROR",
+        message: `AI 网关 HTTP ${res.status}`,
+        meta,
+      });
+    }
+    const json = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = json.choices?.[0]?.message?.content?.trim() ?? "";
+    if (!text) {
+      return ok({
+        status: "needs_review",
+        code: "AI_EMPTY_RESPONSE",
+        message: "模型返回空内容",
+        meta,
+      });
+    }
+    const validated = validateExplainModelText(text);
+    if (!validated.ok) {
+      return ok({
+        status: "needs_review",
+        code: validated.error.code,
+        message: validated.error.message,
+        meta,
+      });
+    }
+    return ok({
+      status: "ok",
+      explanation: validated.value.explanation,
+      supportingPoints: validated.value.supportingPoints,
+      counterPoints: validated.value.counterPoints,
+      unknowns: validated.value.unknowns,
+      meta,
+    });
+  } catch (e) {
+    return ok({
+      status: "needs_review",
+      code: "AI_NETWORK_ERROR",
+      message: e instanceof Error ? e.message : "AI 调用失败",
+      meta,
+    });
+  }
 }

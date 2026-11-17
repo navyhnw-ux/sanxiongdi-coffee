@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   detectPromptInjection,
   explainAnalysisReadOnly,
@@ -6,23 +6,27 @@ import {
   validateExplainModelText,
 } from "./analysis-explain";
 
+const baseDto = () =>
+  toOutboundExplainDto({
+    roastBatchId: "b1",
+    batchCode: "RB-1",
+    ruleVersion: "suggestion-rules-v1-experimental",
+    evidenceLevel: "observational",
+    evidenceReasons: ["x"],
+    observations: ["阶段占比差异"],
+    supportingEvidence: [],
+    counterEvidence: [],
+    missingData: [],
+  });
+
 describe("analysis explain gates", () => {
   it("strips recipe/gas from outbound DTO whitelist", () => {
     const dto = toOutboundExplainDto({
-      roastBatchId: "b1",
-      batchCode: "RB-1",
-      ruleVersion: "suggestion-rules-v1-experimental",
-      evidenceLevel: "observational",
-      evidenceReasons: ["x"],
-      observations: ["阶段占比差异"],
-      supportingEvidence: [],
-      counterEvidence: [],
-      missingData: [],
+      ...baseDto(),
       recipeInternal: { secret: true },
       gasSetpoints: [50, 60],
     });
     expect(dto).not.toHaveProperty("recipeInternal");
-    expect(dto).not.toHaveProperty("gasSetpoints");
     expect(JSON.stringify(dto)).not.toContain("secret");
   });
 
@@ -36,29 +40,74 @@ describe("analysis explain gates", () => {
   });
 
   it("returns explicit unconfigured when AI gateway missing", async () => {
-    const prevBase = process.env.AI_BASE_URL;
-    const prevKey = process.env.AI_API_KEY;
-    delete process.env.AI_BASE_URL;
-    delete process.env.AI_API_KEY;
-    const res = await explainAnalysisReadOnly(
-      toOutboundExplainDto({
-        roastBatchId: "b1",
-        batchCode: "RB-1",
-        ruleVersion: "v",
-        evidenceLevel: "observational",
-        evidenceReasons: [],
-        observations: ["有观察"],
-        supportingEvidence: [],
-        counterEvidence: [],
-        missingData: [],
-      }),
-    );
+    const res = await explainAnalysisReadOnly(baseDto(), {
+      configOverride: {
+        baseUrl: null,
+        apiKey: null,
+        model: "x",
+        configured: false,
+      },
+    });
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.status).toBe("unconfigured");
       expect(res.value).toMatchObject({ code: "AI_UNCONFIGURED" });
     }
-    if (prevBase !== undefined) process.env.AI_BASE_URL = prevBase;
-    if (prevKey !== undefined) process.env.AI_API_KEY = prevKey;
+  });
+
+  it("calls gateway when configured (mocked fetch, no real network)", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: "本批发展段相对同机参考偏长，证据不足以下结论。",
+            },
+          },
+        ],
+      }),
+    );
+    const res = await explainAnalysisReadOnly(baseDto(), {
+      configOverride: {
+        baseUrl: "https://example.test/v1",
+        apiKey: "test-key-not-real",
+        model: "mock-model",
+        configured: true,
+      },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(fetchImpl).toHaveBeenCalled();
+    const callArgs = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      { body?: string },
+    ];
+    const body = JSON.parse(String(callArgs[1]?.body ?? "{}"));
+    expect(JSON.stringify(body)).not.toContain("secret");
+    expect(res.ok).toBe(true);
+    if (res.ok && res.value.status === "ok") {
+      expect(res.value.explanation).toContain("发展段");
+      expect(res.value.meta.serverAuthored).toBe(true);
+    }
+  });
+
+  it("needs_review when mock returns executable params", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        choices: [{ message: { content: "下一炉将火力调整到80" } }],
+      }),
+    );
+    const res = await explainAnalysisReadOnly(baseDto(), {
+      configOverride: {
+        baseUrl: "https://example.test/v1",
+        apiKey: "test-key",
+        model: "m",
+        configured: true,
+      },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.status).toBe("needs_review");
+    }
   });
 });

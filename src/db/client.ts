@@ -120,6 +120,13 @@ function ensureRoastBatchLossColumns(db: DatabaseSync) {
   }
 }
 
+/** AI V1.2：同炉实体键（既有库补列；新库已在 schema） */
+function ensureAiV12AnalysisColumns(db: DatabaseSync) {
+  if (!tableHasColumn(db, "roast_batches", "analysis_entity_key")) {
+    db.exec(`ALTER TABLE roast_batches ADD COLUMN analysis_entity_key TEXT`);
+  }
+}
+
 export type DbHandle = DatabaseSync;
 
 export type OpenDatabaseOptions = {
@@ -149,6 +156,7 @@ export function openDatabase(
   ensureFinishedLotReservedColumn(db);
   ensureFinishedLotQualityLayers(db);
   ensureRoastBatchLossColumns(db);
+  ensureAiV12AnalysisColumns(db);
   if (options.seedDefaultLocation !== false) {
     ensureDefaultLocation(db, options.ownerId ?? LOCAL_OWNER_ID);
   }

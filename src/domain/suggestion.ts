@@ -69,6 +69,8 @@ export type BatchFingerprint = {
   batchCode: string;
   /** 烘焙状态：正式历史仅 completed / awaiting_review */
   status: string;
+  /** 同炉重导收敛键；优先于 batchCode 去重 */
+  analysisEntityKey: string | null;
   machineId: string | null;
   plannedInputGrams: number | null;
   actualInputGrams: number | null;

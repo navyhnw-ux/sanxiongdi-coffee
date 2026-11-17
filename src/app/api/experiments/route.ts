@@ -25,6 +25,8 @@ export async function POST(request: Request) {
       treatmentRoastBatchId?: string;
       variables?: ExperimentVariable[];
       isDemo?: boolean;
+      replicateBatchIds?: string[];
+      confounders?: Array<{ name: string; notes?: string | null }>;
     } | null;
 
     if (
@@ -49,6 +51,8 @@ export async function POST(request: Request) {
         treatmentRoastBatchId: body.treatmentRoastBatchId,
         variables: body.variables,
         isDemo: body.isDemo,
+        replicateBatchIds: body.replicateBatchIds,
+        confounders: body.confounders,
       }, ownerId),
       201,
     );

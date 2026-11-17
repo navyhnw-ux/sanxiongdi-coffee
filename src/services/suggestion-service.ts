@@ -34,6 +34,7 @@ import type { CurveValidationReport } from "@/domain/curve-validation";
 import { withTransaction, type DbHandle } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
 import { getLatestCurveRun } from "@/services/curve-service";
+import { persistAnalysisSnapshot } from "@/services/analysis-snapshot-store";
 
 export type SuggestionReport = {
   roastBatchId: string;
@@ -169,6 +170,8 @@ function loadFingerprint(
     batchId: String(batch.id),
     batchCode: String(batch.batch_code),
     status: String(batch.status ?? "unknown"),
+    analysisEntityKey:
+      (batch.analysis_entity_key as string | null) ?? null,
     machineId: (batch.machine_id as string | null) ?? null,
     machineName: (batch.machine_name as string | null) ?? null,
     plannedInputGrams:
@@ -260,6 +263,7 @@ function selectFormalTechnicalPeers(
     eligible.map((p) => ({
       ...p,
       entityKey: sampleEntityKey({
+        entityKey: p.analysisEntityKey,
         batchId: p.batchId,
         machineId: p.machineId,
         batchCode: p.batchCode,
@@ -302,6 +306,7 @@ function omitMachineName(
     batchId: value.batchId,
     batchCode: value.batchCode,
     status: value.status,
+    analysisEntityKey: value.analysisEntityKey,
     machineId: value.machineId,
     plannedInputGrams: value.plannedInputGrams,
     actualInputGrams: value.actualInputGrams,
@@ -413,6 +418,7 @@ export function generateBatchSuggestions(
       return {
         batchId: m.batchId,
         entityKey: sampleEntityKey({
+          entityKey: peer?.analysisEntityKey,
           batchId: m.batchId,
           machineId: m.machineId,
           batchCode: m.batchCode,
@@ -478,6 +484,15 @@ export function persistSuggestionRun(
       JSON.stringify(report),
       report.isDemoContext ? 1 : 0,
       createdAt,
+    );
+    persistAnalysisSnapshot(
+      db,
+      {
+        roastBatchId: report.roastBatchId,
+        suggestionRunId: id,
+        snapshot: report.analysisSnapshot,
+      },
+      ownerId,
     );
     return {
       id,

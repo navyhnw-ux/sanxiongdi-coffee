@@ -13,6 +13,7 @@ import {
 function fp(partial: Partial<BatchFingerprint> & Pick<BatchFingerprint, "batchId" | "batchCode">): BatchFingerprint {
   return {
     status: "completed",
+    analysisEntityKey: null,
     machineId: "m1",
     plannedInputGrams: 5000,
     actualInputGrams: 5000,

@@ -159,6 +159,8 @@ CREATE TABLE IF NOT EXISTS roast_batches (
   target_notes TEXT,
   cancel_reason TEXT,
   roasted_lot_id TEXT,
+  /** 同炉重导/重复导入收敛键（如曲线文件 sha256）；非正式业务主键 */
+  analysis_entity_key TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   UNIQUE (owner_id, batch_code)
@@ -343,6 +345,51 @@ CREATE TABLE IF NOT EXISTS experiment_results (
   outcome TEXT,
   created_at TEXT NOT NULL
 );
+
+-- AI V1.2：多批次 / 混杂 / 反例（本地 SQLite；云端 migration stub 另见 docs）
+CREATE TABLE IF NOT EXISTS experiment_batch_links (
+  id TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES roast_experiments(id) ON DELETE CASCADE,
+  roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id),
+  role TEXT NOT NULL CHECK (role IN ('control', 'treatment', 'replicate', 'counterexample')),
+  notes TEXT,
+  UNIQUE (experiment_id, roast_batch_id, role)
+);
+
+CREATE TABLE IF NOT EXISTS experiment_confounders (
+  id TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES roast_experiments(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS experiment_counterexamples (
+  id TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES roast_experiments(id) ON DELETE CASCADE,
+  summary TEXT NOT NULL,
+  roast_batch_id TEXT REFERENCES roast_batches(id),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS experience_records (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  experiment_id TEXT REFERENCES roast_experiments(id),
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft',
+  reviewer_id TEXT,
+  review_notes TEXT,
+  has_multi_batch_evidence INTEGER NOT NULL DEFAULT 0,
+  has_counter_example_check INTEGER NOT NULL DEFAULT 0,
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS experience_records_owner_idx
+  ON experience_records (owner_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS cupping_sessions_lot_idx
   ON cupping_sessions (roasted_lot_id, created_at DESC);
@@ -746,3 +793,19 @@ CREATE TABLE IF NOT EXISTS suggestion_runs (
 
 CREATE INDEX IF NOT EXISTS suggestion_runs_batch_idx
   ON suggestion_runs (roast_batch_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS analysis_input_snapshots (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  roast_batch_id TEXT NOT NULL REFERENCES roast_batches(id) ON DELETE CASCADE,
+  suggestion_run_id TEXT REFERENCES suggestion_runs(id) ON DELETE SET NULL,
+  purpose TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  stale INTEGER NOT NULL DEFAULT 0,
+  stale_triggers_json TEXT,
+  created_at TEXT NOT NULL,
+  invalidated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS analysis_snapshots_batch_idx
+  ON analysis_input_snapshots (roast_batch_id, created_at DESC);

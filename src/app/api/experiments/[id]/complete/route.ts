@@ -14,6 +14,10 @@ export async function POST(request: Request, ctx: Ctx) {
       outcome?: string | null;
       controlCuppingSessionId?: string | null;
       treatmentCuppingSessionId?: string | null;
+      counterexamples?: Array<{
+        summary: string;
+        roastBatchId?: string | null;
+      }>;
     } | null;
 
     if (!body?.summary) {
@@ -27,6 +31,7 @@ export async function POST(request: Request, ctx: Ctx) {
         outcome: body.outcome,
         controlCuppingSessionId: body.controlCuppingSessionId,
         treatmentCuppingSessionId: body.treatmentCuppingSessionId,
+        counterexamples: body.counterexamples,
       }, ownerId),
     );
 

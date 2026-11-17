@@ -22,6 +22,7 @@ import {
 import { err, ok, type Result } from "@/domain/result";
 import { withTransaction } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
+import { invalidateSnapshotsForBatch } from "@/services/analysis-snapshot-store";
 import {
   issueReleasedStockInTx,
   returnReleasedStockInTx,
@@ -529,6 +530,7 @@ export function recordRoastEvent(
     writeAudit(db, ownerId, "roast_event", "roast_batch", batch.id, {
       eventType: input.eventType,
     });
+    invalidateSnapshotsForBatch(db, batch.id, ["events_revised"], ownerId);
 
     return getRoastBatchDetail(db, batch.id, ownerId);
   });
