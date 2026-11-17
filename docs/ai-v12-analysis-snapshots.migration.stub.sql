@@ -1,0 +1,14 @@
+-- COF-AI-V12：分析快照表（设计落盘，**禁止在本任务自动执行**）
+-- 现状：快照已嵌入 suggestion_runs.report_json（本地 SQLite）。
+-- 本文件仅供日后人工审核后在目标环境应用；与 20261116_r82_* 一样不得由本代理执行。
+
+-- CREATE TABLE IF NOT EXISTS analysis_input_snapshots (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+--   owner_id uuid NOT NULL,
+--   roast_batch_id uuid NOT NULL,
+--   purpose text NOT NULL,
+--   snapshot_json jsonb NOT NULL,
+--   rule_versions jsonb NOT NULL,
+--   created_at timestamptz NOT NULL DEFAULT now()
+-- );
+-- 注释保留：待用户明确授权后再写正式 DDL / RLS。
