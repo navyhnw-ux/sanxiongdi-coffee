@@ -457,6 +457,13 @@ export function saveCuppingDraft(
       }
     }
 
+    invalidateSnapshotsForBatch(
+      db,
+      detail.session.roastBatchId,
+      ["cupping_changed"],
+      ownerId,
+    );
+
     const next = getCuppingSessionDetail(db, input.sessionId, ownerId);
     if (!next) throw new Error("session missing after save");
     return ok(next);

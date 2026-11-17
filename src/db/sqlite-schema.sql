@@ -379,10 +379,14 @@ CREATE TABLE IF NOT EXISTS experience_records (
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft',
+  -- observational_archive | verified_knowledge
+  knowledge_kind TEXT NOT NULL DEFAULT 'observational_archive',
   reviewer_id TEXT,
   review_notes TEXT,
   has_multi_batch_evidence INTEGER NOT NULL DEFAULT 0,
   has_counter_example_check INTEGER NOT NULL DEFAULT 0,
+  evidence_snapshot_json TEXT,
+  promotion_rule_version TEXT,
   is_demo INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

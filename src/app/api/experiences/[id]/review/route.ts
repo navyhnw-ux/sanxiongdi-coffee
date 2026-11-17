@@ -14,6 +14,8 @@ export async function POST(req: Request, ctx: Ctx) {
   const body = (await req.json()) as {
     action: "submit" | "approve" | "reject";
     reviewerId?: string;
+    /** owner | manager；本地默认 owner（单租户） */
+    reviewerRole?: "owner" | "manager" | "roaster" | "viewer";
     reviewNotes?: string | null;
   };
 
@@ -33,6 +35,7 @@ export async function POST(req: Request, ctx: Ctx) {
       {
         experienceId: id,
         reviewerId: body.reviewerId.trim(),
+        reviewerRole: body.reviewerRole ?? "owner",
         approve: body.action === "approve",
         reviewNotes: body.reviewNotes,
       },

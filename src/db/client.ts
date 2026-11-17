@@ -127,6 +127,21 @@ function ensureAiV12AnalysisColumns(db: DatabaseSync) {
   }
 }
 
+/** AI V1.2：经验晋升证据快照与知识语义（既有库补列） */
+function ensureExperienceEvidenceColumns(db: DatabaseSync) {
+  if (!tableHasColumn(db, "experience_records", "knowledge_kind")) {
+    db.exec(
+      `ALTER TABLE experience_records ADD COLUMN knowledge_kind TEXT NOT NULL DEFAULT 'observational_archive'`,
+    );
+  }
+  if (!tableHasColumn(db, "experience_records", "evidence_snapshot_json")) {
+    db.exec(`ALTER TABLE experience_records ADD COLUMN evidence_snapshot_json TEXT`);
+  }
+  if (!tableHasColumn(db, "experience_records", "promotion_rule_version")) {
+    db.exec(`ALTER TABLE experience_records ADD COLUMN promotion_rule_version TEXT`);
+  }
+}
+
 export type DbHandle = DatabaseSync;
 
 export type OpenDatabaseOptions = {
@@ -157,6 +172,7 @@ export function openDatabase(
   ensureFinishedLotQualityLayers(db);
   ensureRoastBatchLossColumns(db);
   ensureAiV12AnalysisColumns(db);
+  ensureExperienceEvidenceColumns(db);
   if (options.seedDefaultLocation !== false) {
     ensureDefaultLocation(db, options.ownerId ?? LOCAL_OWNER_ID);
   }

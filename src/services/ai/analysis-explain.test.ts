@@ -28,6 +28,8 @@ describe("analysis explain gates", () => {
     });
     expect(dto).not.toHaveProperty("recipeInternal");
     expect(JSON.stringify(dto)).not.toContain("secret");
+    expect(dto.roastBatchId).toBe("b1");
+    expect(dto.evidenceLevel).toBe("observational");
   });
 
   it("rejects prompt injection and model confidence / roast params", () => {
@@ -49,13 +51,12 @@ describe("analysis explain gates", () => {
       },
     });
     expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.status).toBe("unconfigured");
-      expect(res.value).toMatchObject({ code: "AI_UNCONFIGURED" });
-    }
+    if (!res.ok) throw new Error("expected ok wrapper");
+    expect(res.value.status).toBe("unconfigured");
+    expect(res.value).toMatchObject({ code: "AI_UNCONFIGURED" });
   });
 
-  it("calls gateway when configured (mocked fetch, no real network)", async () => {
+  it("asserts gateway success: status ok + explanation + evidence binding + whitelist body", async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({
         choices: [
@@ -67,7 +68,8 @@ describe("analysis explain gates", () => {
         ],
       }),
     );
-    const res = await explainAnalysisReadOnly(baseDto(), {
+    const dto = baseDto();
+    const res = await explainAnalysisReadOnly(dto, {
       configOverride: {
         baseUrl: "https://example.test/v1",
         apiKey: "test-key-not-real",
@@ -82,12 +84,22 @@ describe("analysis explain gates", () => {
       { body?: string },
     ];
     const body = JSON.parse(String(callArgs[1]?.body ?? "{}"));
-    expect(JSON.stringify(body)).not.toContain("secret");
+    const userContent = String(body.messages?.[1]?.content ?? "");
+    expect(userContent).toContain(dto.roastBatchId);
+    expect(userContent).toContain(dto.evidenceLevel);
+    expect(userContent).not.toContain("secret");
+    expect(JSON.stringify(body)).not.toContain("gasSetpoints");
+
     expect(res.ok).toBe(true);
-    if (res.ok && res.value.status === "ok") {
-      expect(res.value.explanation).toContain("发展段");
-      expect(res.value.meta.serverAuthored).toBe(true);
+    if (!res.ok) throw new Error("expected ok wrapper");
+    expect(res.value.status).toBe("ok");
+    if (res.value.status !== "ok") {
+      throw new Error(`expected status ok, got ${res.value.status}`);
     }
+    expect(res.value.explanation).toContain("发展段");
+    expect(res.value.meta.serverAuthored).toBe(true);
+    expect(res.value.meta.modelId).toBe("mock-model");
+    expect(res.value.meta.promptVersion).toBeTruthy();
   });
 
   it("needs_review when mock returns executable params", async () => {
@@ -106,8 +118,51 @@ describe("analysis explain gates", () => {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.status).toBe("needs_review");
+    if (!res.ok) throw new Error("expected ok wrapper");
+    expect(res.value.status).toBe("needs_review");
+    if (res.value.status !== "needs_review") {
+      throw new Error(`expected needs_review, got ${res.value.status}`);
+    }
+    expect(res.value.code).toBe("FORBIDDEN");
+    expect(res.value.message).toMatch(/焙参|控制/);
+  });
+
+  it("needs_review on empty model content and HTTP failure", async () => {
+    const empty = await explainAnalysisReadOnly(baseDto(), {
+      configOverride: {
+        baseUrl: "https://example.test/v1",
+        apiKey: "k",
+        model: "m",
+        configured: true,
+      },
+      fetchImpl: (async () =>
+        Response.json({
+          choices: [{ message: { content: "   " } }],
+        })) as unknown as typeof fetch,
+    });
+    expect(empty.ok).toBe(true);
+    if (!empty.ok) throw new Error("expected ok wrapper");
+    expect(empty.value.status).toBe("needs_review");
+    if (empty.value.status === "needs_review") {
+      expect(empty.value.code).toBe("AI_EMPTY_RESPONSE");
+    }
+
+    const httpFail = await explainAnalysisReadOnly(baseDto(), {
+      configOverride: {
+        baseUrl: "https://example.test/v1",
+        apiKey: "k",
+        model: "m",
+        configured: true,
+      },
+      fetchImpl: (async () =>
+        new Response("boom", { status: 503 })) as unknown as typeof fetch,
+    });
+    expect(httpFail.ok).toBe(true);
+    if (!httpFail.ok) throw new Error("expected ok wrapper");
+    expect(httpFail.value.status).toBe("needs_review");
+    if (httpFail.value.status === "needs_review") {
+      expect(httpFail.value.code).toBe("AI_HTTP_ERROR");
+      expect(httpFail.value.message).toContain("503");
     }
   });
 });
