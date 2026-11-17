@@ -53,6 +53,10 @@ export type SuggestionSampleGate = {
   chargeWeightToleranceRatio: number;
 };
 
+/**
+ * 试验性保守门槛（非行业标准、非统计证明）。
+ * 未达门槛时只给历史与 L0–L2，并明确降级提示；不得据此宣称 L3 科学成立。
+ */
 export const DEFAULT_SUGGESTION_SAMPLE_GATE: SuggestionSampleGate = {
   minSameMachineBatchesForL3: 3,
   minCuppingSessionsForL3: 2,
@@ -63,6 +67,8 @@ export const DEFAULT_SUGGESTION_SAMPLE_GATE: SuggestionSampleGate = {
 export type BatchFingerprint = {
   batchId: string;
   batchCode: string;
+  /** 烘焙状态：正式历史仅 completed / awaiting_review */
+  status: string;
   machineId: string | null;
   plannedInputGrams: number | null;
   actualInputGrams: number | null;
@@ -555,7 +561,7 @@ export function buildRecommendations(input: {
         level: "L2",
         title: "样本未达可验证实验门槛",
         observation:
-          "当前仅显示历史检索与候选假设，不输出可验证实验幅度，亦不显示模型预测。",
+          "当前仅显示历史检索与候选假设，不输出可验证实验幅度，亦不显示模型预测。门槛为试验性保守默认，不是行业标准或独立样本证明。",
         supportingEvidence: [],
         counterEvidence: gateEval.reasons.map((r) => ({
           kind: "sample_gate",
@@ -564,7 +570,10 @@ export function buildRecommendations(input: {
         missingData: gateEval.reasons,
         comparability: "partial",
         hypothesis: "需更多同机批次与杯测后再开放 L3 实验设计。",
-        risks: ["硬编码伪行业样本标准会被误当成科学结论"],
+        risks: [
+          "硬编码伪行业样本标准会被误当成科学结论",
+          "去重后的批次数不等于统计独立样本",
+        ],
       }),
     );
     return out;

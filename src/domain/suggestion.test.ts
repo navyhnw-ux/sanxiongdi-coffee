@@ -12,6 +12,7 @@ import {
 
 function fp(partial: Partial<BatchFingerprint> & Pick<BatchFingerprint, "batchId" | "batchCode">): BatchFingerprint {
   return {
+    status: "completed",
     machineId: "m1",
     plannedInputGrams: 5000,
     actualInputGrams: 5000,
@@ -36,7 +37,7 @@ function fp(partial: Partial<BatchFingerprint> & Pick<BatchFingerprint, "batchId
     cuppingSessionCount: 1,
     cuppingScorerCount: 1,
     meanCuppingTotal: 82,
-    isDemo: true,
+    isDemo: false,
     ...partial,
   };
 }
