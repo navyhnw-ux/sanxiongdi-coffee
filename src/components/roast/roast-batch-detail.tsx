@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -8,6 +8,8 @@ import type { RoastBatchDetail } from "@/services/roast-service";
 import { RoastCurveReplay } from "@/components/roast/roast-curve-replay";
 import type { CurveReplay } from "@/lib/load-efficiency";
 import { canTransition } from "@/domain/roast-batch";
+import { multiLineIssueRefusal } from "@/domain/efficiency";
+import { useStudioAccess } from "@/lib/use-studio-access";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -45,7 +47,10 @@ export function RoastBatchDetailView({
   curve: CurveReplay | null;
 }) {
   const router = useRouter();
+  const access = useStudioAccess();
+  const lock = useRef(false);
   const [detail, setDetail] = useState(initial);
+  const [eventUncertain, setEventUncertain] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const returnKey = useStableIdempotencyKey(`return-${initial.batch.id}`);
@@ -79,13 +84,29 @@ export function RoastBatchDetailView({
     batch.actualInputGrams > 0 &&
     batch.actualInputGrams > netIssuedGrams;
 
+  async function readAuthoritative(): Promise<RoastBatchDetail | null> {
+    try {
+      const res = await fetch(`/api/roast-batches/${initial.batch.id}`);
+      const json = await res.json();
+      if (!res.ok || !json.ok) return null;
+      const next = json.value as RoastBatchDetail;
+      setDetail(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }
+
   async function callApi(
     path: string,
     init?: RequestInit,
     label = "working",
   ): Promise<boolean> {
+    if (lock.current || !access.canWrite) return false;
+    lock.current = true;
     setError(null);
     setBusy(label);
+    const eventCall = label.startsWith("ev-");
     try {
       const res = await fetch(path, {
         ...init,
@@ -96,20 +117,36 @@ export function RoastBatchDetailView({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(
-          res.status >= 500
-            ? explainHttpFailure(res.status, json.error?.message)
-            : explainDomainError(json.error?.code, json.error?.message),
-        );
+        const fresh = await readAuthoritative();
+        if (!fresh) {
+          if (eventCall) setEventUncertain(true);
+          setError("请求失败，且无法重新读取批次。请刷新页面。事件写入不幂等，不要连点同一事件。");
+        } else {
+          setError(
+            res.status >= 500
+              ? explainHttpFailure(res.status, json.error?.message)
+              : explainDomainError(json.error?.code, json.error?.message),
+          );
+        }
         return false;
       }
       setDetail(json.value as RoastBatchDetail);
+      setEventUncertain(false);
       router.refresh();
       return true;
     } catch {
-      setError(explainHttpFailure(500));
+      const fresh = await readAuthoritative();
+      if (!fresh) {
+        if (eventCall) setEventUncertain(true);
+        setError("网络中断，无法确认是否已写入。请刷新页面后再看已有记录，不要连点。");
+      } else if (eventCall) {
+        setError("网络中断后已重新读取批次。若按钮显示已记，说明写入成功，不要再点。");
+      } else {
+        setError("网络中断。已重新读取批次，请按当前状态继续。");
+      }
       return false;
     } finally {
+      lock.current = false;
       setBusy(null);
     }
   }
@@ -170,6 +207,16 @@ export function RoastBatchDetailView({
       {error ? (
         <FormAlert tone="danger" title="操作未完成">
           {error}
+        </FormAlert>
+      ) : null}
+      {batch.status === "draft" && multiLineIssueRefusal(inputs.length) ? (
+        <FormAlert tone="warning" title="不能确认领料" >
+          {multiLineIssueRefusal(inputs.length)}
+        </FormAlert>
+      ) : null}
+      {access.ready && !access.canWrite ? (
+        <FormAlert tone="info" title="只读">
+          当前角色不能领料、记事件、改重量或结束批次。本地接口仍不校验角色，云端权限这次没有验证。
         </FormAlert>
       ) : null}
 
@@ -262,11 +309,11 @@ export function RoastBatchDetailView({
         </ul>
       </section>
 
-      {batch.status === "draft" && (
+      {batch.status === "draft" && !multiLineIssueRefusal(inputs.length) ? (
         <div className="flex flex-wrap gap-2">
           <Button
             className="min-h-11"
-            disabled={!!busy}
+            disabled={!!busy || !access.canWrite}
             onClick={() =>
               void callApi(
                 `/api/roast-batches/${batch.id}/issue`,
@@ -289,12 +336,12 @@ export function RoastBatchDetailView({
             )}
           </Button>
         </div>
-      )}
+      ) : null}
 
       {batch.status === "ready" && (
         <Button
           className="min-h-11"
-          disabled={!!busy}
+          disabled={!!busy || !access.canWrite}
           onClick={() =>
             void callApi(`/api/roast-batches/${batch.id}/start`, {
               method: "POST",
@@ -326,7 +373,7 @@ export function RoastBatchDetailView({
                   key={ev}
                   variant={ev === "charge" ? "outline" : "default"}
                   className="min-h-11"
-                  disabled={!!busy || already}
+                  disabled={!!busy || already || eventUncertain || !access.canWrite}
                   onClick={() =>
                     void callApi(
                       `/api/roast-batches/${batch.id}/events`,
@@ -369,16 +416,18 @@ export function RoastBatchDetailView({
               结束后若记录完整会生成熟豆批次；若缺重量则进入待补全，此时仍可在这里保存。完成后服务不再接受改重。实际投豆不能超过净领料。
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="实际投豆（kg）">
+              <Field label="实际投豆（kg）" htmlFor="actual-kg">
                 <Input
+                  id="actual-kg"
                   inputMode="decimal"
                   value={actualKg}
                   onChange={(e) => setActualKg(e.target.value)}
                   className="min-h-11 tabular-nums"
                 />
               </Field>
-              <Field label="下豆重量（kg）">
+              <Field label="下豆重量（kg）" htmlFor="drop-kg">
                 <Input
+                  id="drop-kg"
                   inputMode="decimal"
                   value={dropKg}
                   onChange={(e) => setDropKg(e.target.value)}
@@ -388,7 +437,7 @@ export function RoastBatchDetailView({
             </div>
             <Button
               className="min-h-11 w-fit"
-              disabled={!!busy}
+              disabled={!!busy || !access.canWrite}
               onClick={() => {
                 const a = Math.round(Number(actualKg) * 1000);
                 const d = Math.round(Number(dropKg) * 1000);
@@ -438,7 +487,7 @@ export function RoastBatchDetailView({
               <Button
                 variant="outline"
                 className="min-h-11 w-fit"
-                disabled={!!busy}
+                disabled={!!busy || !access.canWrite}
                 onClick={() => {
                   const g = Math.round(Number(returnKg) * 1000);
                   if (!Number.isFinite(g) || g <= 0) {
@@ -478,7 +527,7 @@ export function RoastBatchDetailView({
 
           <Button
             className="min-h-11"
-            disabled={!!busy}
+            disabled={!!busy || !access.canWrite}
             onClick={() =>
               void callApi(`/api/roast-batches/${batch.id}/finish`, {
                 method: "POST",
@@ -534,7 +583,7 @@ export function RoastBatchDetailView({
                 <Button
                   variant="destructive"
                   className="min-h-11"
-                  disabled={!!busy}
+                  disabled={!!busy || !access.canWrite}
                   onClick={() =>
                     void callApi(
                       `/api/roast-batches/${batch.id}/cancel`,
@@ -568,7 +617,7 @@ export function RoastBatchDetailView({
             <Button
               variant="outline"
               className="min-h-11 w-fit"
-              disabled={!!busy}
+              disabled={!!busy || !access.canWrite}
               onClick={() => setCancelArmed(true)}
             >
               取消这批

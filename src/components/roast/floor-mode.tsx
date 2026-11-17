@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -43,6 +43,8 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const eventLock = useRef(false);
+  const [eventUncertain, setEventUncertain] = useState(false);
 
   const active = batches.find((b) => b.id === activeId) ?? null;
 
@@ -81,7 +83,8 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
   }, [refresh]);
 
   async function postEvent(type: string) {
-    if (!active) return;
+    if (!active || eventLock.current || eventUncertain) return;
+    eventLock.current = true;
     setBusy(type);
     setError(null);
     setMessage(null);
@@ -93,17 +96,38 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(
-          explainDomainError(json.error?.code, json.error?.message) ||
-            explainHttpFailure(res.status),
-        );
+        const fresh = await fetch(`/api/roast-batches/${active.id}`).then((item) => item.json()).catch(() => null);
+        if (!fresh?.ok) {
+          setEventUncertain(true);
+          setError("事件请求失败，且无法重新读取。事件服务不幂等，请刷新后再看，不要连点。");
+        } else {
+          setError(
+            explainDomainError(json.error?.code, json.error?.message) ||
+              explainHttpFailure(res.status),
+          );
+        }
         return;
       }
-      setMessage(`已记录「${EVENTS.find((e) => e.type === type)?.label ?? type}」`);
+      setMessage(`已记录「${EVENTS.find((e) => e.type === type)?.label ?? type}」。再点不会被服务层去重。`);
       await refresh();
     } catch {
-      setError("网络不可用，事件未写入");
+      try {
+        const res = await fetch(`/api/roast-batches/${active.id}`);
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error("unread");
+        const recorded = Array.isArray(json.value?.events)
+          && json.value.events.some((event: { eventType?: string }) => event.eventType === type);
+        setError(
+          recorded
+            ? "网络中断，但批次里已经有这次事件。不要再点。"
+            : "网络中断后已重新读取，这次事件不在批次里。确认后再记一次。",
+        );
+      } catch {
+        setEventUncertain(true);
+        setError("网络中断，无法确认事件是否已写入。请刷新页面，不要连点。");
+      }
     } finally {
+      eventLock.current = false;
       setBusy(null);
     }
   }
@@ -307,6 +331,7 @@ export function FloorMode({ initialBatches }: { initialBatches: FloorBatch[] }) 
                       type="button"
                       disabled={
                         Boolean(busy) ||
+                        eventUncertain ||
                         active.status === "draft" ||
                         active.status === "ready"
                       }

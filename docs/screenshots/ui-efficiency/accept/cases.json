@@ -1,0 +1,77 @@
+[
+  {
+    "name": "seed",
+    "ok": true,
+    "detail": "{\"乙豆\":{\"name\":\"乙豆\",\"on_hand\":8000,\"released\":8000},\"甲豆\":{\"name\":\"甲豆\",\"on_hand\":7000,\"released\":7000}}"
+  },
+  {
+    "name": "dual-ui-issue-disabled",
+    "ok": true,
+    "detail": "button"
+  },
+  {
+    "name": "dual-draft-stock-unchanged",
+    "ok": true,
+    "detail": "{\"乙豆\":{\"name\":\"乙豆\",\"on_hand\":8000,\"released\":8000},\"甲豆\":{\"name\":\"甲豆\",\"on_hand\":7000,\"released\":7000}}"
+  },
+  {
+    "name": "dual-api-issue-refused",
+    "ok": true,
+    "detail": "409 多行领料在后面的行失败时，已成功的行不会回滚。本轮停用多行领料。请分成单行批次；草稿仍可保存，且不扣库存。"
+  },
+  {
+    "name": "single-issue-lot-a",
+    "ok": true,
+    "detail": "{\"乙豆\":{\"name\":\"乙豆\",\"on_hand\":8000,\"released\":8000},\"甲豆\":{\"name\":\"甲豆\",\"on_hand\":6000,\"released\":6000}}"
+  },
+  {
+    "name": "finish-without-weight",
+    "ok": true,
+    "detail": "awaiting"
+  },
+  {
+    "name": "finish-with-weight",
+    "ok": true,
+    "detail": "roasted=2"
+  },
+  {
+    "name": "curve-import",
+    "ok": true,
+    "detail": "201"
+  },
+  {
+    "name": "curve-visible",
+    "ok": true,
+    "detail": "replay"
+  },
+  {
+    "name": "offline-keeps-draft",
+    "ok": true,
+    "detail": "{\"version\":1,\"savedAt\":\"2026-11-17T17:36:38.526Z\",\"operatorName\":\"\",\"machineId\":\"390ff407-c9f6-40fb-9218-6f7196ef1a07\",\"targetNotes\":\"\",\"lines\":[{\"greenBeanLotId\":\"7f3a1bc7-6188-45"
+  },
+  {
+    "name": "restore-after-reload",
+    "ok": true,
+    "detail": "0.3"
+  },
+  {
+    "name": "dropped-response-one-batch",
+    "ok": true,
+    "detail": "10 -> 11"
+  },
+  {
+    "name": "retry-adopts-existing",
+    "ok": true,
+    "detail": "count=11"
+  },
+  {
+    "name": "viewer-button-disabled",
+    "ok": true,
+    "detail": "create"
+  },
+  {
+    "name": "viewer-api-not-forbidden",
+    "ok": true,
+    "detail": "status=404（本地接口不返回 403）"
+  }
+]

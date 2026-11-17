@@ -1,0 +1,141 @@
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 20ms
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ Compiled successfully in 762ms
+  Running TypeScript ...
+  Finished TypeScript in 2.1s ...
+  Collecting page data using 3 workers ...
+(node:42669) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:42668) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:42662) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  Generating static pages using 3 workers (0/70) ...
+  Generating static pages using 3 workers (17/70) 
+  Generating static pages using 3 workers (34/70) 
+  Generating static pages using 3 workers (52/70) 
+✓ Generating static pages using 3 workers (70/70) in 270ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/ai/label-ocr
+├ ƒ /api/batch-compare
+├ ƒ /api/cupping-sessions
+├ ƒ /api/cupping-sessions/[id]
+├ ƒ /api/cupping-sessions/[id]/submit
+├ ƒ /api/cupping-templates
+├ ƒ /api/curve-fixtures/artisan-demo
+├ ƒ /api/customers
+├ ƒ /api/experiments
+├ ƒ /api/experiments/[id]
+├ ƒ /api/experiments/[id]/complete
+├ ƒ /api/goods-receipts
+├ ƒ /api/goods-receipts/[id]/post
+├ ƒ /api/goods-receipts/[id]/reverse
+├ ƒ /api/green-bean-lots
+├ ƒ /api/green-bean-lots/[id]
+├ ƒ /api/green-bean-profiles
+├ ƒ /api/inventory/documents/[id]/reverse
+├ ƒ /api/inventory/movements
+├ ƒ /api/inventory/release
+├ ƒ /api/locations
+├ ƒ /api/machines
+├ ƒ /api/orders
+├ ƒ /api/orders/[id]
+├ ƒ /api/orders/[id]/cancel
+├ ƒ /api/orders/[id]/confirm
+├ ƒ /api/orders/[id]/reserve
+├ ƒ /api/production-runs
+├ ƒ /api/production-runs/blend-post
+├ ƒ /api/production-runs/packaging
+├ ƒ /api/recipes
+├ ƒ /api/recipes/[id]
+├ ƒ /api/recipes/versions/[id]/publish
+├ ƒ /api/returns
+├ ƒ /api/returns/[id]/resolve
+├ ƒ /api/roast-batches
+├ ƒ /api/roast-batches/[id]
+├ ƒ /api/roast-batches/[id]/cancel
+├ ƒ /api/roast-batches/[id]/curve
+├ ƒ /api/roast-batches/[id]/curve/import
+├ ƒ /api/roast-batches/[id]/curve/live/[runId]
+├ ƒ /api/roast-batches/[id]/curve/live/start
+├ ƒ /api/roast-batches/[id]/curve/preview
+├ ƒ /api/roast-batches/[id]/events
+├ ƒ /api/roast-batches/[id]/finish
+├ ƒ /api/roast-batches/[id]/issue
+├ ƒ /api/roast-batches/[id]/return
+├ ƒ /api/roast-batches/[id]/start
+├ ƒ /api/roast-batches/[id]/weights
+├ ƒ /api/roasted-lots
+├ ƒ /api/roaster-machines
+├ ƒ /api/shipments
+├ ƒ /api/stocktakes
+├ ƒ /api/stocktakes/[id]/post
+├ ƒ /api/studio/invites
+├ ƒ /api/studio/invites/accept
+├ ƒ /api/studio/members
+├ ƒ /api/studio/sync
+├ ƒ /api/suggestions
+├ ƒ /api/suggestions/[batchId]
+├ ƒ /api/suppliers
+├ ƒ /api/trace/orders/[id]
+├ ƒ /auth/callback
+├ ƒ /auth/logout
+├ ƒ /commerce
+├ ƒ /commerce/orders
+├ ƒ /commerce/orders/[id]
+├ ƒ /commerce/orders/new
+├ ƒ /commerce/returns
+├ ƒ /commerce/shipments
+├ ƒ /commerce/stocktakes
+├ ƒ /commerce/trace
+├ ƒ /inventory
+├ ƒ /inventory/green-lots/[id]
+├ ƒ /inventory/movements
+├ ƒ /inventory/receipts/new
+├ ƒ /invite/accept
+├ ƒ /login
+├ ƒ /production
+├ ƒ /production/blends
+├ ƒ /production/compare
+├ ƒ /production/cupping
+├ ƒ /production/cupping/[id]
+├ ƒ /production/cupping/compare
+├ ƒ /production/cupping/new
+├ ƒ /production/experiments
+├ ƒ /production/experiments/[id]
+├ ƒ /production/experiments/new
+├ ƒ /production/flow
+├ ƒ /production/live
+├ ƒ /production/machines
+├ ƒ /production/packaging
+├ ƒ /production/recipes
+├ ƒ /production/recipes/[id]
+├ ƒ /production/recipes/new
+├ ƒ /production/roasts
+├ ƒ /production/roasts/[id]
+├ ƒ /production/roasts/[id]/curve
+├ ƒ /production/roasts/new
+├ ƒ /production/suggestions
+├ ƒ /production/suggestions/[batchId]
+├ ƒ /settings/studio
+├ ƒ /settings/studio/members
+├ ƒ /settings/sync
+└ ƒ /welcome
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand
+

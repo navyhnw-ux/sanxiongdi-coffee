@@ -27,6 +27,12 @@ export function canWriteBusiness(role: StudioRole | null | undefined) {
   return role === "owner" || role === "manager" || role === "roaster";
 }
 
+/**
+ * 本地批次 API 不读取工作室角色。只读限制目前只在界面。
+ * 云端 RLS 不在此常量范围内，也不能把界面禁用当成接口已拒绝。
+ */
+export const LOCAL_ROAST_API_ENFORCES_ROLE = false;
+
 export function canEditRecipes(role: StudioRole | null | undefined) {
   return role === "owner" || role === "manager";
 }

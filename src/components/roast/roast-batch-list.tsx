@@ -28,6 +28,7 @@ import { Toolbar } from "@/components/ui/toolbar";
 import { formatTimeZh, formatWeightGrams } from "@/lib/format";
 import { ROAST_STATUS_LABEL, roastStatusTone } from "@/lib/roast-labels";
 import { canReadRecipeDetails, type StudioRole } from "@/lib/studio-roles";
+import { useStudioAccess } from "@/lib/use-studio-access";
 import { cn } from "@/lib/utils";
 
 const STATUSES: Array<RoastBatchStatus | "all" | "incomplete"> = [
@@ -141,6 +142,7 @@ export function RoastBatchList({
   initialQuery: RoastListQuery;
 }) {
   const router = useRouter();
+  const access = useStudioAccess();
   const [query, setQuery] = useState(initialQuery);
   const columnRaw = useSyncExternalStore(
     (onChange) => {
@@ -239,15 +241,25 @@ export function RoastBatchList({
         >
           现场模式
         </Link>
-        <Link
-          href="/production/roasts/new"
-          className={cn(
-            buttonVariants({ size: "lg" }),
-            "min-h-11 bg-primary text-text-on-primary hover:bg-primary-hover",
-          )}
-        >
-          新建烘焙
-        </Link>
+        {access.canWrite ? (
+          <Link
+            href="/production/roasts/new"
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "min-h-11 bg-primary text-text-on-primary hover:bg-primary-hover",
+            )}
+          >
+            新建烘焙
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className={cn(buttonVariants({ size: "lg" }), "min-h-11")}
+          >
+            新建烘焙
+          </button>
+        )}
       </Toolbar>
 
       <div className="grid gap-3 md:grid-cols-4">
@@ -407,14 +419,15 @@ export function RoastBatchList({
             比较所选曲线
           </button>
         )}
-        {single ? (
+        {access.canWrite && single ? (
           <Link
             href={`/production/roasts/new?copy=${single}`}
             className={cn(buttonVariants({ size: "lg" }), "mt-5 min-h-11")}
           >
             复制所选计划
           </Link>
-        ) : newest ? (
+        ) : null}
+        {access.canWrite && !single && newest ? (
           <Link
             href={`/production/roasts/new?copy=${newest.id}`}
             className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-5 min-h-11")}

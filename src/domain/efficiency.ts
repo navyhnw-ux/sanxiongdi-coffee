@@ -505,6 +505,17 @@ export function planRoastLines(
   });
 }
 
+/**
+ * 多行领料失败时，现有事务会提交已经成功的行（返回错误结果仍会 COMMIT）。
+ * 这是核心边界：调用方在入口拒绝，不修改 confirmRoastIssue。
+ */
+export function multiLineIssueRefusal(lineCount: number): string | null {
+  if (lineCount > 1) {
+    return "多行领料在后面的行失败时，已成功的行不会回滚。本轮停用多行领料。请分成单行批次；草稿仍可保存，且不扣库存。";
+  }
+  return null;
+}
+
 export const LOCAL_ROAST_DRAFT_KEY = "sx_roast_quick_draft_v1";
 export const ROAST_COLUMN_PREFS_KEY = "sx_roast_columns_v1";
 

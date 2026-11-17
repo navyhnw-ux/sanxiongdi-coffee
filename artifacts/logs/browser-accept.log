@@ -1,0 +1,17 @@
+(node:40500) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS seed {"乙豆":{"name":"乙豆","on_hand":8000,"released":8000},"甲豆":{"name":"甲豆","on_hand":7000,"released":7000}}
+PASS dual-ui-issue-disabled button
+PASS dual-draft-stock-unchanged {"乙豆":{"name":"乙豆","on_hand":8000,"released":8000},"甲豆":{"name":"甲豆","on_hand":7000,"released":7000}}
+PASS dual-api-issue-refused 409 多行领料在后面的行失败时，已成功的行不会回滚。本轮停用多行领料。请分成单行批次；草稿仍可保存，且不扣库存。
+PASS single-issue-lot-a {"乙豆":{"name":"乙豆","on_hand":8000,"released":8000},"甲豆":{"name":"甲豆","on_hand":6000,"released":6000}}
+PASS finish-without-weight awaiting
+PASS finish-with-weight roasted=2
+PASS curve-import 201
+PASS curve-visible replay
+PASS offline-keeps-draft {"version":1,"savedAt":"2026-11-17T17:36:38.526Z","operatorName":"","machineId":"390ff407-c9f6-40fb-9218-6f7196ef1a07","targetNotes":"","lines":[{"greenBeanLotId":"7f3a1bc7-6188-45
+PASS restore-after-reload 0.3
+PASS dropped-response-one-batch 10 -> 11
+PASS retry-adopts-existing count=11
+PASS viewer-button-disabled create
+PASS viewer-api-not-forbidden status=404（本地接口不返回 403）

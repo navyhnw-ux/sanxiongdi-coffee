@@ -66,6 +66,29 @@
 - 没有云端并发、RLS 和同步回写验证。配置了云端凭据时，首页会和其他业务页一样走现有的拉取/写回，这次环境没有凭据，没有执行。
 - 全库搜索、扫码、经营分析和 P1/P2 库存重做没有做。顶栏搜索按钮保持禁用。
 
+## 第二轮补验收
+
+本地接口在多行领料上确认了核心缺陷，入口已停用，函数体没有改。
+
+直接调用现有 `confirmRoastIssue`：
+
+- 两行都够库存时，甲豆、乙豆各自按计划克数扣减，合计等于两行之和，批次变为就绪。
+- 第二行库存不足时，第一行已经落账（5000 g 扣掉 3000 g 变成 2000 g），第二行不动，批次仍是草稿。原因是现有事务在返回错误结果时仍会提交，只有抛出异常才回滚。本轮没有改这个事务。
+
+因此新建页和批次页停用多行「确认领料 / 领料并开始」。草稿仍可保存两行，且不扣库存。领料 API 在多行时直接返回 409，不调用领料函数。浏览器里：双行草稿后甲豆、乙豆克数不变；再 POST 领料得到 409，克数仍不变。单行领料把甲豆正好减少 1000 g，乙豆不变。
+
+断网和丢响应（浏览器离线，以及请求已到达服务器后丢弃响应）：
+
+- 离线点击创建后，本机暂存仍在；重新联网并刷新，恢复出 0.3 kg。
+- 创建响应被丢弃时，列表只多一条批次；再次点击创建会接上这一条，不会再插一条。
+- 入豆请求在服务器已写入后丢弃响应：事件从 12 条变成 13 条，按钮变为「入豆已记」，再点一次仍然是 13 条。结果不明时按钮锁定，并要求刷新，不把失败说成「未写入」。
+
+无曲线批次：记入豆、转黄、一爆、下豆后结束，状态是待补全；再保存出豆重量并结束，生成熟豆批次。页面在导入前显示「没有可靠曲线」。导入演示曲线文件后出现温度和「演示数据」，不再显示那句空态。
+
+只读：界面上「创建台账草稿」禁用。对不存在批次调用领料接口返回 404，不是 403。`LOCAL_ROAST_API_ENFORCES_ROLE` 为 false。云端 RLS 和同步没有测。
+
+日志退出码都是 0：`artifacts/logs/vitest.exit`、`eslint.exit`、`tsc.exit`、`build.exit`。测试 126 项。浏览器记录在 `artifacts/logs/browser-accept.log` 和 `browser-event-abort.log`。
+
 ## 以后和另一条 AI 分支一起看的文件
 
 `src/app/page.tsx`、`src/components/workbench/workbench-view.tsx`、`src/components/layout/app-shell.tsx`、`src/components/roast/new-roast-wizard.tsx`、`src/components/roast/roast-batch-detail.tsx`、`src/components/roast/roast-batch-list.tsx`、`src/components/curve/curve-overlay-panel.tsx`、`src/app/production/roasts/page.tsx`、`src/app/production/roasts/new/page.tsx`、`src/app/production/roasts/[id]/page.tsx`、`src/app/production/compare/page.tsx`、`src/lib/roast-labels.ts`、`src/components/ui/form-alert.tsx`，以及新增的 `src/domain/efficiency.ts`、`src/lib/load-efficiency.ts`、`src/components/roast/roast-curve-replay.tsx`、`src/app/api/roast-batches/[id]/cancel/route.ts`。

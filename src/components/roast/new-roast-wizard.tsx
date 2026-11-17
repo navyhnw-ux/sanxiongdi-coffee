@@ -7,12 +7,14 @@ import { Loader2 } from "lucide-react";
 import type { GreenLotListItem, Location, RoasterMachine } from "@/domain/catalog";
 import {
   LOCAL_ROAST_DRAFT_KEY,
+  multiLineIssueRefusal,
   parseLocalRoastDraft,
   planRoastLines,
   serializeLocalRoastDraft,
   type CopySafeRoastDraft,
   type PlannedRoastLine,
 } from "@/domain/efficiency";
+import { useStudioAccess } from "@/lib/use-studio-access";
 import { calculateAvailableQty } from "@/domain/inventory";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -84,6 +86,7 @@ export function NewRoastWizard({
   copyNote: string | null;
 }) {
   const router = useRouter();
+  const access = useStudioAccess();
   const defaultLocation = locations.find((location) => location.isDefault) ?? locations[0];
   const [lines, setLines] = useState<LineDraft[]>(() => {
     if (prefill?.lines.length) {
@@ -113,6 +116,7 @@ export function NewRoastWizard({
   const [phase, setPhase] = useState<"idle" | "creating" | "issuing" | "starting">("idle");
   const [batchId, setBatchId] = useState<string | null>(null);
   const [ackStock, setAckStock] = useState(false);
+  const [submitBlocked, setSubmitBlocked] = useState(false);
   const [localNote, setLocalNote] = useState<string | null>(null);
   const storedRaw = useSyncExternalStore(
     (onChange) => {
@@ -131,6 +135,7 @@ export function NewRoastWizard({
     }
   }, [storedRaw]);
   const lock = useRef(false);
+  const adoptedId = useRef<string | null>(null);
 
   const snapshots = useMemo(
     () =>
@@ -161,7 +166,22 @@ export function NewRoastWizard({
   }, [lines]);
 
   const plan = plannedLines ? planRoastLines(plannedLines, snapshots) : null;
+  const multiLineBlock = multiLineIssueRefusal(lines.length);
   const busy = phase !== "idle";
+  const writesOff = !access.canWrite || submitBlocked;
+
+  async function listBatchIds(): Promise<Set<string> | null> {
+    try {
+      const res = await fetch("/api/roast-batches");
+      const json = await readJson(res);
+      if (!res.ok || !json?.ok || !Array.isArray(json.value)) return null;
+      return new Set(
+        (json.value as Array<{ id: string }>).map((batch) => batch.id),
+      );
+    } catch {
+      return null;
+    }
+  }
 
   function persistLocal(nextLines: PlannedRoastLine[]) {
     const draft = serializeLocalRoastDraft({
@@ -224,11 +244,17 @@ export function NewRoastWizard({
       setError("领料会扣已放行可用量。请先勾选确认。草稿本身不扣库存。");
       return;
     }
+    if ((mode === "issue" || mode === "start") && multiLineBlock) {
+      setError(multiLineBlock);
+      return;
+    }
+    if (writesOff) return;
     lock.current = true;
     setError(null);
     persistLocal(plan.value.lines);
+    const idsBefore = await listBatchIds();
     try {
-      let id = batchId;
+      let id = batchId ?? adoptedId.current;
       if (!id) {
         setPhase("creating");
         const res = await fetch("/api/roast-batches", {
@@ -244,6 +270,24 @@ export function NewRoastWizard({
         });
         const json = await readJson(res);
         if (!res.ok || !json?.ok) {
+          const idsAfter = await listBatchIds();
+          if (!idsBefore || !idsAfter) {
+            setSubmitBlocked(true);
+            setError("创建结果不明。请打开批次列表核对，不要再次创建。");
+            return;
+          }
+          const fresh = [...idsAfter].filter((item) => !idsBefore.has(item));
+          if (fresh.length === 1) {
+            adoptedId.current = fresh[0] ?? null;
+            setBatchId(fresh[0] ?? null);
+            setError("服务器已经有这条草稿，已接上，不会再创建一批。");
+            return;
+          }
+          if (fresh.length > 1) {
+            setSubmitBlocked(true);
+            setError("列表里有多条新批次。请先打开列表核对，不要继续创建。");
+            return;
+          }
           setError(
             res.status >= 500
               ? explainHttpFailure(res.status, json?.error?.message)
@@ -252,6 +296,7 @@ export function NewRoastWizard({
           return;
         }
         id = json.value.batch.id as string;
+        adoptedId.current = id;
         setBatchId(id);
         if (mode === "draft") {
           window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
@@ -271,6 +316,25 @@ export function NewRoastWizard({
       });
       const issueJson = await readJson(issueRes);
       if (!issueRes.ok || !issueJson?.ok) {
+        let reconciled = false;
+        try {
+          const detailRes = await fetch(`/api/roast-batches/${id}`);
+          const detailJson = await readJson(detailRes);
+          reconciled = Boolean(detailRes.ok && detailJson?.ok);
+          if (reconciled && detailJson.value?.batch?.status !== "draft") {
+            window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
+            window.dispatchEvent(new Event("sx-roast-draft"));
+            router.push(`/production/roasts/${id}`);
+            return;
+          }
+        } catch {
+          reconciled = false;
+        }
+        if (!reconciled) {
+          setSubmitBlocked(true);
+          setError("领料结果不明。请刷新该批次后再看，不要连点。同一领料键在已成功时不会再扣一次，但现在无法确认。");
+          return;
+        }
         setError(
           issueRes.status >= 500
             ? explainHttpFailure(issueRes.status, issueJson?.error?.message)
@@ -297,9 +361,21 @@ export function NewRoastWizard({
       window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
       router.push(`/production/roasts/${id}`);
     } catch {
-      setError(
-        "网络中断。本机暂存还在，库存不会因为这次失败而改变。若草稿已经创建，再次提交会沿用同一批，领料使用固定幂等键。",
-      );
+      const idsAfter = await listBatchIds();
+      if (!idsBefore || !idsAfter) {
+        setSubmitBlocked(true);
+        setError("网络中断，无法核对批次列表。本机暂存还在。请刷新列表，不要再次创建或领料。");
+      } else {
+        const fresh = [...idsAfter].filter((item) => !idsBefore.has(item));
+        if (fresh.length === 1 && !(batchId ?? adoptedId.current)) {
+          adoptedId.current = fresh[0] ?? null;
+          setBatchId(fresh[0] ?? null);
+          setError("网络中断。列表里已有新建草稿，已接上，不会再创建一批。");
+        } else {
+          setSubmitBlocked(true);
+          setError("网络中断。本机暂存还在。请刷新后从批次列表继续，不要连点创建。");
+        }
+      }
     } finally {
       lock.current = false;
       setPhase("idle");
@@ -473,6 +549,17 @@ export function NewRoastWizard({
         </Button>
       </div>
 
+      {multiLineBlock ? (
+        <FormAlert tone="warning" title="多行领料已停用">
+          {multiLineBlock}
+        </FormAlert>
+      ) : null}
+      {!access.canWrite ? (
+        <FormAlert tone="info" title="只读">
+          当前角色不能创建、领料或开始烘焙。本地接口本身仍不校验角色，云端权限这次没有验证。
+        </FormAlert>
+      ) : null}
+
       {plan && !plan.ok ? (
         <FormAlert tone="danger" title="库存或计划不合格">
           {plan.error.message}
@@ -550,7 +637,7 @@ export function NewRoastWizard({
         <Button
           type="button"
           className="min-h-11"
-          disabled={busy || !plan?.ok}
+          disabled={busy || !plan?.ok || writesOff}
           onClick={() => void submit("draft")}
         >
           {phase === "creating" ? <Loader2 className="animate-spin" /> : null}
@@ -560,7 +647,7 @@ export function NewRoastWizard({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || !plan?.ok || !ackStock}
+          disabled={busy || !plan?.ok || !ackStock || writesOff || Boolean(multiLineBlock)}
           onClick={() => void submit("issue")}
         >
           {phase === "issuing" ? <Loader2 className="animate-spin" /> : null}
@@ -570,7 +657,7 @@ export function NewRoastWizard({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || !plan?.ok || !ackStock}
+          disabled={busy || !plan?.ok || !ackStock || writesOff || Boolean(multiLineBlock)}
           onClick={() => void submit("start")}
         >
           {phase === "starting" ? <Loader2 className="animate-spin" /> : null}

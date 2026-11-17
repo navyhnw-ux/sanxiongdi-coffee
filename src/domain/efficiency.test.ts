@@ -9,6 +9,7 @@ import {
   parseColumnPrefs,
   parseLocalRoastDraft,
   parseRoastListQuery,
+  multiLineIssueRefusal,
   planRoastLines,
   roastRowsToCsv,
   serializeColumnPrefs,
@@ -191,6 +192,13 @@ describe("planRoastLines", () => {
       stock,
     );
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("multi-line issue guard", () => {
+  it("blocks more than one line and leaves a single line to the existing transaction", () => {
+    expect(multiLineIssueRefusal(2)).toContain("不会回滚");
+    expect(multiLineIssueRefusal(1)).toBeNull();
   });
 });
 
