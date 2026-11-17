@@ -14,6 +14,20 @@ import {
   type SuggestionSampleGate,
   DEFAULT_SUGGESTION_SAMPLE_GATE,
 } from "@/domain/suggestion";
+import {
+  buildAnalysisInputSnapshot,
+  type AnalysisInputSnapshot,
+} from "@/domain/analysis-snapshot";
+import {
+  assignEvidenceLevel,
+  type EvidenceLevelResult,
+} from "@/domain/evidence-level";
+import {
+  dedupeSampleEntities,
+  evaluateSampleEligibility,
+  SAMPLE_ELIGIBILITY_RULE_VERSION,
+  sampleEntityKey,
+} from "@/domain/sample-eligibility";
 import { err, ok, type Result } from "@/domain/result";
 import type { PhaseMetrics } from "@/domain/types";
 import type { CurveValidationReport } from "@/domain/curve-validation";
@@ -35,9 +49,18 @@ export type SuggestionReport = {
   recommendations: RoastRecommendation[];
   sampleGate: ReturnType<typeof evaluateSampleGate>;
   openness: ReturnType<typeof summarizeSuggestionOpenness>;
+  /** 规则写入的证据等级（非模型 confidence） */
+  evidenceLevel: EvidenceLevelResult;
+  /** 本次分析输入快照（可复算追溯） */
+  analysisSnapshot: AnalysisInputSnapshot;
   /** 试验能力：永不自动写生产参数 */
   autoApplyForbidden: true;
   isDemoContext: boolean;
+  /** AI 解释默认未启用自主研究；无配置时前端应明示 */
+  aiExplain: {
+    autonomousResearchEnabled: false;
+    requiresConfiguration: true;
+  };
 };
 
 export type SuggestionRunRecord = {
@@ -145,6 +168,7 @@ function loadFingerprint(
   return ok({
     batchId: String(batch.id),
     batchCode: String(batch.batch_code),
+    status: String(batch.status ?? "unknown"),
     machineId: (batch.machine_id as string | null) ?? null,
     machineName: (batch.machine_name as string | null) ?? null,
     plannedInputGrams:
@@ -173,6 +197,7 @@ function loadFingerprint(
   });
 }
 
+/** 正式历史候选：仅已完成/待复核；演示与未完成在资格层再排除 */
 function listPeerBatchIds(
   db: DatabaseSync,
   ownerId: string,
@@ -185,7 +210,7 @@ function listPeerBatchIds(
         .prepare(
           `SELECT id FROM roast_batches
            WHERE owner_id = ? AND id != ?
-             AND status IN ('completed', 'awaiting_review', 'roasting')
+             AND status IN ('completed', 'awaiting_review')
            ORDER BY created_at DESC
            LIMIT 40`,
         )
@@ -197,12 +222,50 @@ function listPeerBatchIds(
       .prepare(
         `SELECT id FROM roast_batches
          WHERE owner_id = ? AND machine_id = ? AND id != ?
-           AND status IN ('completed', 'awaiting_review', 'roasting')
+           AND status IN ('completed', 'awaiting_review')
          ORDER BY created_at DESC
          LIMIT 40`,
       )
       .all(ownerId, machineId, subjectId) as Array<{ id: string }>
   ).map((r) => r.id);
+}
+
+function toEligibilityInput(fp: BatchFingerprint) {
+  return {
+    batchId: fp.batchId,
+    status: fp.status,
+    isDemo: fp.isDemo,
+    hasCurve: fp.hasCurve,
+    qualityLabel: fp.qualityLabel,
+    machineId: fp.machineId,
+    hasChargeAndDrop:
+      fp.eventTypes.includes("charge") && fp.eventTypes.includes("drop"),
+    cuppingSessionCount: fp.cuppingSessionCount,
+  };
+}
+
+function selectFormalTechnicalPeers(
+  subject: BatchFingerprint,
+  peers: BatchFingerprint[],
+): BatchFingerprint[] {
+  const eligible = peers.filter((p) => {
+    const e = evaluateSampleEligibility(
+      toEligibilityInput(p),
+      "technical_comparison",
+    );
+    return e.eligible;
+  });
+  return dedupeSampleEntities(
+    subject.batchId,
+    eligible.map((p) => ({
+      ...p,
+      entityKey: sampleEntityKey({
+        batchId: p.batchId,
+        machineId: p.machineId,
+        batchCode: p.batchCode,
+      }),
+    })),
+  );
 }
 
 export function findSimilarBatches(
@@ -214,12 +277,7 @@ export function findSimilarBatches(
   const subjectRes = loadFingerprint(db, roastBatchId, ownerId);
   if (!subjectRes.ok) return subjectRes;
   const subject = omitMachineName(subjectRes.value);
-  const peerIds = listPeerBatchIds(db, ownerId, subject.machineId, roastBatchId);
-  const peers: BatchFingerprint[] = [];
-  for (const id of peerIds) {
-    const peer = loadFingerprint(db, id, ownerId);
-    if (peer.ok) peers.push(omitMachineName(peer.value));
-  }
+  const peers = loadPeers(db, ownerId, subject);
   return ok({
     subject,
     similar: rankSimilarBatches(subject, peers, { gate }),
@@ -243,6 +301,7 @@ function omitMachineName(
   return {
     batchId: value.batchId,
     batchCode: value.batchCode,
+    status: value.status,
     machineId: value.machineId,
     plannedInputGrams: value.plannedInputGrams,
     actualInputGrams: value.actualInputGrams,
@@ -261,6 +320,25 @@ function omitMachineName(
   };
 }
 
+function loadPeers(
+  db: DbHandle,
+  ownerId: string,
+  subject: BatchFingerprint,
+): BatchFingerprint[] {
+  const peerIds = listPeerBatchIds(
+    db,
+    ownerId,
+    subject.machineId,
+    subject.batchId,
+  );
+  const peers: BatchFingerprint[] = [];
+  for (const id of peerIds) {
+    const peer = loadFingerprint(db, id, ownerId);
+    if (peer.ok) peers.push(omitMachineName(peer.value));
+  }
+  return selectFormalTechnicalPeers(subject, peers);
+}
+
 export function generateBatchSuggestions(
   db: DbHandle,
   roastBatchId: string,
@@ -273,13 +351,7 @@ export function generateBatchSuggestions(
   const machineName = subjectRes.value.machineName;
   const subject = omitMachineName(subjectRes.value);
 
-  const peerIds = listPeerBatchIds(db, ownerId, subject.machineId, roastBatchId);
-  const peers: BatchFingerprint[] = [];
-  for (const id of peerIds) {
-    const peer = loadFingerprint(db, id, ownerId);
-    if (peer.ok) peers.push(omitMachineName(peer.value));
-  }
-
+  const peers = loadPeers(db, ownerId, subject);
   const similar = rankSimilarBatches(subject, peers, { gate });
   const recommendations = buildRecommendations({ subject, similar, gate });
   const sampleGate = evaluateSampleGate(subject, similar, gate);
@@ -287,6 +359,73 @@ export function generateBatchSuggestions(
     recommendations.map((r) => r.level),
   );
   const dataQuality = diagnoseSuggestionDataQuality(subject);
+
+  const subjectEligibility = evaluateSampleEligibility(
+    toEligibilityInput(subject),
+    "technical_comparison",
+  );
+  const sensoryPeers = peers.filter(
+    (p) =>
+      evaluateSampleEligibility(toEligibilityInput(p), "sensory_association")
+        .eligible,
+  );
+  const evidenceLevel = assignEvidenceLevel({
+    formalTechnicalPeerCount: similar.length,
+    sensoryPeerCount: sensoryPeers.length,
+    hasBlockingDataQuality: dataQuality.blocking,
+    unverifiedL3GatePasses: sampleGate.passesL3,
+  });
+
+  const curve = getLatestCurveRun(db, roastBatchId, ownerId);
+  const analysisSnapshot = buildAnalysisInputSnapshot({
+    roastBatchId: subject.batchId,
+    purpose: "technical_comparison",
+    curve: {
+      roastBatchId: subject.batchId,
+      curveRunId: curve?.id ?? null,
+      sourceFileName: null,
+      sourceFileSha256: null,
+      sampleCount: curve?.samples.length ?? 0,
+      qualityLabel: subject.qualityLabel,
+      algorithmVersions: {
+        phaseMetrics: subject.phaseMetrics?.algorithmVersion,
+      },
+    },
+    events: subject.eventTypes.map((type) => ({
+      type,
+      tSeconds: 0,
+      temperatureC: null,
+      source: "imported" as const,
+    })),
+    historyCandidates: similar.map((m) => {
+      const peer = peers.find((p) => p.batchId === m.batchId);
+      const elig = evaluateSampleEligibility(
+        toEligibilityInput(
+          peer ?? {
+            ...subject,
+            batchId: m.batchId,
+            batchCode: m.batchCode,
+            isDemo: m.isDemo,
+          },
+        ),
+        "technical_comparison",
+      );
+      return {
+        batchId: m.batchId,
+        entityKey: sampleEntityKey({
+          batchId: m.batchId,
+          machineId: m.machineId,
+          batchCode: m.batchCode,
+        }),
+        eligibility: elig,
+      };
+    }),
+    subjectEligibility,
+    ruleVersions: {
+      suggestion: SUGGESTION_RULE_VERSION,
+      sampleEligibility: SAMPLE_ELIGIBILITY_RULE_VERSION,
+    },
+  });
 
   const report: SuggestionReport = {
     roastBatchId: subject.batchId,
@@ -302,8 +441,14 @@ export function generateBatchSuggestions(
     recommendations,
     sampleGate,
     openness,
+    evidenceLevel,
+    analysisSnapshot,
     autoApplyForbidden: true,
     isDemoContext: subject.isDemo || similar.some((s) => s.isDemo),
+    aiExplain: {
+      autonomousResearchEnabled: false,
+      requiresConfiguration: true,
+    },
   };
 
   if (options?.persist) {

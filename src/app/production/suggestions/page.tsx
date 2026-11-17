@@ -26,7 +26,9 @@ export default async function SuggestionsHubPage() {
         </Toolbar>
 
         <FormAlert tone="info" title="使用边界">
-          禁止跨机迁移温度/火力数字、固定 DTR 目标、仅凭杯测词汇推断唯一病因、自动写入下一批参数。
+          正式历史排除演示/未完成批次；去重后批次数≠独立样本证明。证据等级由规则写入（非模型
+          confidence）。AI 未配置时解释失败明示；禁止发明焙参、改配方或机台下发。L3
+          门槛为试验性保守默认，非行业标准。
         </FormAlert>
 
         {batches.length === 0 ? (

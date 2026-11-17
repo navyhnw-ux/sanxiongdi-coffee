@@ -145,17 +145,39 @@ export function SuggestionReportView({
           )}
         </ul>
         <p className="text-xs text-text-tertiary">
-          样本门槛：同机可比{" "}
+          样本门槛（试验性保守，非行业标准）：同机可比{" "}
           <MetricValue size="sm">{report.sampleGate.sameMachineCount}</MetricValue>{" "}
           / 杯测约{" "}
           <MetricValue size="sm">{report.sampleGate.cuppingSessionTotal}</MetricValue>{" "}
-          / 独立批{" "}
+          / 去重后批次数{" "}
           <MetricValue size="sm">
             {report.sampleGate.independentBatchCount}
           </MetricValue>
           {report.sampleGate.passesL3
-            ? " · 已达 L3 门槛（仍须人工确认）"
+            ? " · 已达试验 L3 门槛（仍须人工确认；≠统计独立证明）"
             : " · 未达 L3，仅历史与假设"}
+        </p>
+        {report.evidenceLevel ? (
+          <div className="rounded-lg border border-border bg-bg-subtle px-3 py-2 text-sm text-text-secondary">
+            <p>
+              证据等级（规则写入，非概率）：{" "}
+              <span className="font-medium text-foreground">
+                {report.evidenceLevel.level}
+              </span>{" "}
+              · {report.evidenceLevel.ruleVersion}
+            </p>
+            <ul className="mt-1 space-y-0.5 text-xs text-text-tertiary">
+              {report.evidenceLevel.reasons.map((r) => (
+                <li key={r}>· {r}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p className="text-xs text-text-tertiary">
+          AI 解释：未配置则明示失败；自主研究问题默认关闭；不发明焙参/配方/机台指令。
+          {report.aiExplain?.requiresConfiguration
+            ? " 当前需服务端 AI 配置后才可调用解释。"
+            : null}
         </p>
       </section>
 
