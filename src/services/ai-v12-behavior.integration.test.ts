@@ -360,6 +360,7 @@ describe("AI V1.2 behavior", () => {
 
     const submitted = submitExperienceForReview(db, archived.value.id);
     expect(submitted.ok).toBe(true);
+    if (!submitted.ok) return;
 
     const approved = reviewExperiencePromotion(db, {
       experienceId: archived.value.id,
@@ -373,7 +374,6 @@ describe("AI V1.2 behavior", () => {
     expect(approved.error.code).toBe("FORBIDDEN");
     expect(approved.error.message).toMatch(/杯测|曲线/);
 
-    const still = submitted.value;
     const reloaded = db
       .prepare(`SELECT status, knowledge_kind FROM experience_records WHERE id = ?`)
       .get(archived.value.id) as {
@@ -382,7 +382,7 @@ describe("AI V1.2 behavior", () => {
     };
     expect(reloaded.status).toBe("pending_review");
     expect(reloaded.knowledge_kind).toBe("observational_archive");
-    expect(still.status).toBe("pending_review");
+    expect(submitted.value.status).toBe("pending_review");
   });
 
   it("promotes approved_knowledge only with non-demo cupping+curve evidence snapshot", () => {
