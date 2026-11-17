@@ -91,6 +91,10 @@
 
 日志退出码都是 0：`artifacts/logs/vitest.exit`、`eslint.exit`、`tsc.exit`、`build.exit`。测试 126 项。浏览器记录在 `artifacts/logs/browser-accept.log` 和 `browser-event-abort.log`。
 
+## 首页 390 宽
+
+交互记录里的 `scrollWidth 552 > 390` 来自待办说明。那一行用了不换行，外层格子又按内容的最小宽度撑开，整页被拉宽。壳层和首页格子改为可以缩到视口内，长说明在行内截断，数字和按钮文案在格子里换行。没有用挡住整页滚动的办法。修后 390 与 1440 都是 `document.scrollWidth <= innerWidth`。四枚快捷按钮高度 44，点中的是按钮本身。把待办和数字换成超长字符串后，页面宽度仍不超过视口。
+
 ## 收尾边界
 
 领料 HTTP 在调用 `confirmRoastIssue` 之前拒绝多行，返回 409。隔离库里真实的双行草稿（两仓都够 10000 g）被拒绝后，两笔在手仍是 10000 g，状态仍是草稿。单行 1000 g 仍走原来的领料，在手变为 9000 g。`confirmRoastIssue` 和 `withTransaction` 没有改。直接调用核心函数时，第二行不足仍会留下第一行。

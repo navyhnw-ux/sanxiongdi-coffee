@@ -1,65 +1,65 @@
 
  RUN  v3.2.4 /workspace
 
-(node:46740) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:50333) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:46733) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:50334) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:46734) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:50340) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
- ✓ src/services/roast-service.integration.test.ts (5 tests) 34ms
- ✓ src/app/api/roast-batches/http-guard.integration.test.ts (3 tests) 199ms
-(node:46795) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+ ✓ src/services/roast-service.integration.test.ts (5 tests) 46ms
+ ✓ src/app/api/roast-batches/http-guard.integration.test.ts (3 tests) 201ms
+(node:50394) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
- ✓ src/services/inventory-service.integration.test.ts (6 tests) 32ms
- ✓ src/services/suggestion-service.integration.test.ts (1 test) 45ms
-(node:46815) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+ ✓ src/services/inventory-service.integration.test.ts (6 tests) 38ms
+ ✓ src/services/suggestion-service.integration.test.ts (1 test) 48ms
+(node:50415) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:46829) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:50435) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:46842) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:50443) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
- ✓ src/services/cupping-service.integration.test.ts (3 tests) 28ms
- ✓ src/services/curve-live.integration.test.ts (2 tests) 31ms
- ✓ src/services/commerce-service.integration.test.ts (3 tests) 25ms
-(node:46875) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+ ✓ src/services/cupping-service.integration.test.ts (3 tests) 26ms
+ ✓ src/services/recipe-service.integration.test.ts (2 tests) 25ms
+ ✓ src/services/curve-live.integration.test.ts (2 tests) 30ms
+(node:50477) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:46882) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:50490) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
- ✓ src/services/recipe-service.integration.test.ts (2 tests) 28ms
- ✓ src/services/curve-service.integration.test.ts (1 test) 26ms
- ✓ src/domain/cropster-xls-parser.test.ts (2 tests) 17ms
-(node:46935) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+ ✓ src/domain/efficiency.test.ts (17 tests) 20ms
+ ✓ src/services/commerce-service.integration.test.ts (3 tests) 23ms
+ ✓ src/services/curve-service.integration.test.ts (1 test) 23ms
+ ✓ src/domain/artisan-csv-parser.test.ts (2 tests) 17ms
+(node:50564) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
  ✓ src/services/multi-lot-issue.integration.test.ts (2 tests) 16ms
- ✓ src/domain/ror.test.ts (5 tests) 15ms
- ✓ src/domain/efficiency.test.ts (17 tests) 21ms
- ✓ src/domain/artisan-csv-parser.test.ts (2 tests) 17ms
-(node:47002) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+ ✓ src/domain/cropster-xls-parser.test.ts (2 tests) 18ms
+ ✓ src/domain/ror.test.ts (5 tests) 17ms
+(node:50617) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
- ✓ src/domain/hb-tc4.test.ts (5 tests) 4ms
- ✓ src/domain/suggestion.test.ts (5 tests) 4ms
- ✓ src/services/efficiency-ui.integration.test.ts (1 test) 13ms
- ✓ src/domain/inventory.test.ts (5 tests) 4ms
- ✓ src/lib/invite-token.test.ts (2 tests) 3ms
- ✓ src/domain/recipe.test.ts (6 tests) 5ms
- ✓ src/domain/roast-batch.test.ts (8 tests) 4ms
- ✓ src/domain/experiment.test.ts (3 tests) 3ms
- ✓ src/domain/roast-metrics.test.ts (6 tests) 4ms
- ✓ src/domain/inventory-posting.test.ts (7 tests) 4ms
- ✓ src/components/flow/hold-path-geometry.test.ts (4 tests) 4ms
- ✓ src/domain/order.test.ts (5 tests) 3ms
- ✓ src/lib/studio-roles.test.ts (3 tests) 3ms
+ ✓ src/domain/recipe.test.ts (6 tests) 3ms
+ ✓ src/domain/roast-batch.test.ts (8 tests) 3ms
+ ✓ src/services/efficiency-ui.integration.test.ts (1 test) 12ms
  ✓ src/services/ai/label-ocr.test.ts (3 tests) 4ms
- ✓ src/domain/curve-validation.test.ts (1 test) 2ms
+ ✓ src/domain/hb-tc4.test.ts (5 tests) 4ms
+ ✓ src/domain/inventory.test.ts (5 tests) 3ms
+ ✓ src/domain/suggestion.test.ts (5 tests) 5ms
+ ✓ src/domain/roast-metrics.test.ts (6 tests) 4ms
+ ✓ src/domain/inventory-posting.test.ts (7 tests) 3ms
+ ✓ src/lib/supabase/env.test.ts (3 tests) 2ms
+ ✓ src/components/flow/hold-path-geometry.test.ts (4 tests) 3ms
+ ✓ src/lib/studio-roles.test.ts (3 tests) 2ms
+ ✓ src/lib/invite-token.test.ts (2 tests) 3ms
+ ✓ src/domain/experiment.test.ts (3 tests) 2ms
+ ✓ src/domain/order.test.ts (5 tests) 4ms
+ ✓ src/domain/curve-validation.test.ts (1 test) 3ms
  ✓ src/domain/cupping.test.ts (3 tests) 3ms
- ✓ src/lib/domain-errors.test.ts (3 tests) 2ms
- ✓ src/lib/supabase/env.test.ts (3 tests) 3ms
+ ✓ src/lib/domain-errors.test.ts (3 tests) 3ms
  ✓ src/domain/event-detection.test.ts (1 test) 2ms
  ✓ src/domain/machine-registry.test.ts (1 test) 2ms
 
  Test Files  34 passed (34)
       Tests  129 passed (129)
-   Start at  17:41:45
-   Duration  2.92s (transform 683ms, setup 0ms, collect 2.15s, tests 611ms, environment 5ms, prepare 1.86s)
+   Start at  17:48:56
+   Duration  2.79s (transform 742ms, setup 0ms, collect 2.23s, tests 618ms, environment 5ms, prepare 1.75s)
 

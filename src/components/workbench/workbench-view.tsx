@@ -26,17 +26,17 @@ function Count({
 }) {
   const body = (
     <>
-      <dt className="text-xs text-text-secondary">{label}</dt>
-      <dd className="font-num text-2xl tabular-nums text-foreground">{value}</dd>
+      <dt className="break-words text-xs text-text-secondary">{label}</dt>
+      <dd className="min-w-0 break-all font-num text-2xl tabular-nums text-foreground">{value}</dd>
     </>
   );
   if (!href) {
-    return <div className="flex min-h-11 flex-col justify-center px-3 py-2">{body}</div>;
+    return <div className="flex min-h-11 min-w-0 flex-col justify-center px-3 py-2">{body}</div>;
   }
   return (
     <Link
       href={href}
-      className="flex min-h-11 flex-col justify-center px-3 py-2 hover:bg-bg-subtle"
+      className="flex min-h-11 min-w-0 flex-col justify-center px-3 py-2 hover:bg-bg-subtle"
     >
       {body}
     </Link>
@@ -98,14 +98,14 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4">
           {QUICK.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "min-h-11 justify-start gap-2 bg-primary text-text-on-primary hover:bg-primary-hover",
+                "min-h-11 min-w-0 max-w-full justify-start gap-2 whitespace-normal bg-primary text-text-on-primary hover:bg-primary-hover",
               )}
             >
               <item.icon className="size-4" />
@@ -138,7 +138,7 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
       ) : null}
 
       {model.counts ? (
-        <dl className="grid grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x">
+        <dl className="grid min-w-0 grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x [&>*]:min-w-0">
           <Count
             label="今日新建批次"
             value={String(model.counts.roastToday)}

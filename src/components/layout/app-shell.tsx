@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       !mobilePrimaryTabs.some((g) => g.id === activeGroup.id));
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1440px]">
+    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1440px]">
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
         <div className="border-b border-sidebar-border px-4 py-5">
           <p className="text-lg font-semibold tracking-tight text-sidebar-primary">
@@ -144,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 border-b border-border bg-bg-elevated px-4 py-2.5 md:px-6">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center justify-between gap-3">
             <div className="min-w-0 md:hidden">
               <p className="text-base font-semibold text-foreground">三兄弟咖啡</p>
               <p className="truncate text-xs text-text-tertiary">
@@ -178,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] md:px-6 md:pt-6 md:pb-6">
+        <main className="min-w-0 flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] md:px-6 md:pt-6 md:pb-6">
           {children}
         </main>
 
