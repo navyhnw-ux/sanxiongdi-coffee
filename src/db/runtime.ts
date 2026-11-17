@@ -23,6 +23,18 @@ export function isUnauthorized(error: unknown): error is UnauthorizedError {
   return error instanceof UnauthorizedError;
 }
 
+/** 新写入入口在没有可信身份时拒绝。抛出后不把本次请求写回云端。 */
+export class WriteForbiddenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WriteForbiddenError";
+  }
+}
+
+export function isWriteForbidden(error: unknown): error is WriteForbiddenError {
+  return error instanceof WriteForbiddenError;
+}
+
 /**
  * 统一数据入口：
  * - 无 Supabase 凭据 → 本地 SQLite + LOCAL_OWNER_ID（CI / 离线预览）
@@ -67,6 +79,9 @@ export async function studioApi(
   } catch (error) {
     if (isUnauthorized(error)) {
       return jsonError("UNAUTHENTICATED", error.message, 401);
+    }
+    if (isWriteForbidden(error)) {
+      return jsonError("FORBIDDEN", error.message, 403);
     }
     throw error;
   }

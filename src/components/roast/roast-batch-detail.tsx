@@ -40,11 +40,14 @@ export function RoastBatchDetailView({
   lotLabels,
   peers,
   curve,
+  cancelAvailable,
 }: {
   initial: RoastBatchDetail;
   lotLabels: Record<string, string>;
   peers: Array<{ id: string; batchCode: string }>;
   curve: CurveReplay | null;
+  /** 服务端判断有无可信登录。缺省视为不可用。 */
+  cancelAvailable?: boolean;
 }) {
   const router = useRouter();
   const access = useStudioAccess();
@@ -564,13 +567,20 @@ export function RoastBatchDetailView({
       {canTransition(batch.status, "cancelled") ? (
         <section className="flex flex-col gap-3 border border-border p-4">
           <h2 className="text-sm font-medium">取消批次</h2>
-          <p className="text-sm text-text-secondary">
-            取消不会自动退料，也不会把已消耗的生豆加回库存。净领料必须已经是 0，否则现有取消会被拒绝。
-            当前净领料 {formatWeightGrams(netIssuedGrams)}。
-          </p>
-          {netIssuedGrams > 0 ? (
+          {!cancelAvailable ? (
+            <p className="text-sm text-text-secondary">
+              此开发版没有可信登录身份，取消入口已关闭。直接调用也会被拒绝，不会改批次，也不会退料。
+            </p>
+          ) : (
+            <p className="text-sm text-text-secondary">
+              取消不会自动退料，也不会把已消耗的生豆加回库存。净领料必须已经是 0，否则现有取消会被拒绝。
+              当前净领料 {formatWeightGrams(netIssuedGrams)}。只读角色会被服务端拒绝。
+            </p>
+          )}
+          {cancelAvailable && netIssuedGrams > 0 ? (
             <p className="text-sm text-status-warn">请先退回全部未消耗领料，再取消。</p>
-          ) : cancelArmed ? (
+          ) : null}
+          {cancelAvailable && netIssuedGrams === 0 && cancelArmed ? (
             <>
               <Field label="取消原因">
                 <Input
@@ -613,7 +623,8 @@ export function RoastBatchDetailView({
                 </Button>
               </div>
             </>
-          ) : (
+          ) : null}
+          {cancelAvailable && netIssuedGrams === 0 && !cancelArmed ? (
             <Button
               variant="outline"
               className="min-h-11 w-fit"
@@ -622,7 +633,7 @@ export function RoastBatchDetailView({
             >
               取消这批
             </Button>
-          )}
+          ) : null}
         </section>
       ) : null}
     </div>

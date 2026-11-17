@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { withStudioDb } from "@/db/runtime";
 import { RoastBatchDetailView } from "@/components/roast/roast-batch-detail";
 import { loadCurveReplay } from "@/lib/load-efficiency";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { listGreenLotsWithBalances } from "@/services/catalog-service";
 import {
   getRoastBatchDetail,
@@ -32,6 +33,7 @@ export default async function RoastDetailPage({ params }: Params) {
         lotLabels={lotLabels}
         peers={peers}
         curve={loadCurveReplay(db, id, ownerId)}
+        cancelAvailable={isSupabaseConfigured()}
       />
     );
   });

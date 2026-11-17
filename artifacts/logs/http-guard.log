@@ -1,0 +1,14 @@
+
+ RUN  v3.2.4 /workspace
+
+(node:46105) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/app/api/roast-batches/http-guard.integration.test.ts > issue HTTP guard > rejects a real multi-line batch with 409 before the issue service runs 12ms
+ ✓ src/app/api/roast-batches/http-guard.integration.test.ts > issue HTTP guard > still issues a single line through the existing service 6ms
+ ✓ src/app/api/roast-batches/http-guard.integration.test.ts > cancel HTTP fail closed > does not cancel a real draft when the caller claims to be owner or viewer 2ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  17:41:34
+   Duration  465ms (transform 151ms, setup 0ms, collect 138ms, tests 170ms, environment 0ms, prepare 43ms)
+
