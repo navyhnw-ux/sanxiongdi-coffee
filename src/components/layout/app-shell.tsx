@@ -13,7 +13,6 @@ import {
   navGroups,
   type NavGroup,
 } from "./nav-items";
-import { demoStudio } from "@/data/demo";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
@@ -27,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
   const [role, setRole] = useState<StudioRole>("owner");
+  const [studioLabel, setStudioLabel] = useState("离线台账");
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
 
   useEffect(() => {
@@ -37,6 +37,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const json = await res.json();
         if (!cancelled && json.ok && json.value?.studio?.role) {
           setRole(json.value.studio.role as StudioRole);
+        }
+        if (!cancelled && json.ok && json.value?.mode === "cloud" && json.value?.studio?.name) {
+          setStudioLabel(String(json.value.studio.name));
         }
       } catch {
         // keep default owner for offline preview
@@ -145,12 +148,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0 md:hidden">
               <p className="text-base font-semibold text-foreground">三兄弟咖啡</p>
               <p className="truncate text-xs text-text-tertiary">
-                {formatDateZh()} · {demoStudio.name}
+                {formatDateZh()} · {studioLabel}
               </p>
             </div>
             <div className="hidden min-w-0 md:block">
               <p className="text-sm text-text-secondary">
-                {formatDateZh()} · {demoStudio.name}
+                {formatDateZh()} · {studioLabel}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -158,8 +161,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <AuthStatus />
               <button
                 type="button"
-                className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-bg-elevated text-text-secondary transition hover:bg-bg-subtle"
-                aria-label="搜索"
+                disabled
+                title="本轮没有全库搜索"
+                className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-bg-elevated text-text-tertiary"
+                aria-label="搜索未启用"
               >
                 <Search className="size-4" />
               </button>

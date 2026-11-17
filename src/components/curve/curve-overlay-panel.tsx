@@ -56,9 +56,18 @@ function metricKey(kind: "bt" | "et" | "ror", idx: number) {
   return `${kind}${idx}`;
 }
 
-export function CurveOverlayPanel({ batches }: { batches: BatchOption[] }) {
+export function CurveOverlayPanel({
+  batches,
+  initialSelected = [],
+}: {
+  batches: BatchOption[];
+  initialSelected?: string[];
+}) {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const known = new Set(batches.map((batch) => batch.id));
+  const [selected, setSelected] = useState<string[]>(
+    initialSelected.filter((id) => known.has(id)),
+  );
   const [series, setSeries] = useState<Series[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

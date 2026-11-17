@@ -23,7 +23,7 @@ export function FormAlert({
         tone === "danger" &&
           "border-status-danger/30 bg-status-danger/10 text-status-danger",
         tone === "warning" &&
-          "border-status-warning/40 bg-status-warning/15 text-warning-foreground",
+          "border-status-warning/40 bg-status-warn-bg text-foreground",
         tone === "ok" &&
           "border-status-ok/30 bg-status-ok/10 text-status-ok",
         tone === "info" && "border-border bg-bg-subtle text-foreground",

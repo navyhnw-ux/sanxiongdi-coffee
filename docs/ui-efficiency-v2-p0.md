@@ -1,0 +1,71 @@
+# 烘焙效率界面 P0（本地交付）
+
+基线：`3ba847f`（r8.1，`main`）。工作分支：`cursor/ui-efficiency-v2-p0`。未推送、未开 PR、未合并、未部署、未写云端数据库。
+
+## 备份
+
+- 改前完整历史包：`artifacts/baseline/r8.1-3ba847f.bundle`
+- 已用 `git bundle verify`，并 `git clone --mirror` 到临时目录，解析出的 HEAD 为 `3ba847f320bdad555f1afc262bb1c54494032015`
+- 改前工作树干净，没有未提交改动需要另打补丁
+
+## 改了什么
+
+- 工作台改读现有台账。没有记录时是空态，并写明下一步。离线时标明本机台账。已标演示的杯测/订单不进统计。
+- 烘焙批次列表：关键字、日期、状态、生豆、配方、机台、排序、列记忆（`sx_roast_columns_v1`）、多选后打开现有曲线叠加、导出当前结果、复制计划。
+- 批次页收成工作台：已导入/已采集曲线回放、读数、失重率和发展时间比例（现有函数）、转黄/一爆/下豆。出豆重量仍走现有保存接口。结束后完整记录仍由现有结束流程生成熟豆批次。
+- 新建改成一页。本机暂存和台账草稿都不扣库存。确认领料、开始、取消只调用已有状态转换。取消是新的 HTTP 入口，函数体未改；净领料不为 0 时服务会拒绝，页面先说明不会自动退料。
+
+## 改前到改后（只计实际走通的点击）
+
+改前新建是四步向导，这次没有对旧向导补记点击数。
+
+| 场景 | 实测 |
+| --- | --- |
+| 首页「进行中」到烘焙中的批次工作台 | 2 次（点进行中，再点批次） |
+| 列表筛选后比较两条曲线 | 4 次（关键字、两条勾选、比较） |
+| 计划 80kg | 创建按钮禁用，没有提交 |
+| 本机暂存后创建 0.2kg 草稿 | 3 次（改重量、保存到本机、创建）。保存没有请求批次接口；创建后状态是草稿，没有领料请求 |
+| 复制最近一批计划 | 1 次。页面写明未复制出豆量、事件和领料 |
+| 关掉「失重率」列并刷新 | 表头不再出现该列，设置仍在 localStorage |
+| 手机「新建烘焙」 | 1 次进入新建页。工作台按钮高 44px；创建按钮滚入视区后不被底栏挡住 |
+
+入豆在第一次验收里点过 1 次，之后按钮变成「入豆已记」，再次进入没有再提交。转黄在夹具里原本已有记录，按钮是锁定的。
+
+## 验收命令
+
+在本机、无云端凭据时：
+
+- `npx vitest run`：120 项通过
+- `npx eslint .` 通过
+- `npx tsc --noEmit` 通过
+- `npx next build` 通过
+
+界面用隔离 SQLite（`scripts/seed-ui-efficiency-fixture.ts`，曲线文件 `isDemo: true`）和另一个空库。截图在 `docs/screenshots/ui-efficiency/`。生产页面不再引用 `workbench-demo.ts`。
+
+## 没有改的库存核心和结构
+
+相对 `3ba847f`，这些文件没有 diff：
+
+- `src/db/sqlite-schema.sql`
+- `src/services/inventory-service.ts`
+- `src/services/roast-service.ts`
+- `src/domain/inventory.ts`
+- `src/domain/inventory-posting.ts`
+- `src/domain/roast-batch.ts`
+- `src/domain/roast-metrics.ts`
+
+失重率仍是 `calculateRoastLossRate`，发展时间比例仍是曲线上的 `calculatePhaseMetrics` / 已存的 `phaseMetrics`。没有手填温度，没有模拟实时曲线，没有机台控制指令。
+
+## 没做，或只做了受限说明
+
+- 批次没有配方字段。列上是「未绑定」。只读角色不显示该列。没有新配方 schema。
+- 烘焙流程不创建预留。页面只显示已有的在手、已放行、已预留和可用。
+- 多行领料提交走现有 `createRoastBatchDraft` / `confirmRoastIssue`。浏览器验收只提交了单行；不足拒绝和草稿不扣库存有单测和集成测试。
+- 事件服务不幂等。按钮锁定不能代替底层去重。
+- 断网分支写了失败文案和本机暂存，这次没有拔网验证。
+- 没有云端并发、RLS 和同步回写验证。配置了云端凭据时，首页会和其他业务页一样走现有的拉取/写回，这次环境没有凭据，没有执行。
+- 全库搜索、扫码、经营分析和 P1/P2 库存重做没有做。顶栏搜索按钮保持禁用。
+
+## 以后和另一条 AI 分支一起看的文件
+
+`src/app/page.tsx`、`src/components/workbench/workbench-view.tsx`、`src/components/layout/app-shell.tsx`、`src/components/roast/new-roast-wizard.tsx`、`src/components/roast/roast-batch-detail.tsx`、`src/components/roast/roast-batch-list.tsx`、`src/components/curve/curve-overlay-panel.tsx`、`src/app/production/roasts/page.tsx`、`src/app/production/roasts/new/page.tsx`、`src/app/production/roasts/[id]/page.tsx`、`src/app/production/compare/page.tsx`、`src/lib/roast-labels.ts`、`src/components/ui/form-alert.tsx`，以及新增的 `src/domain/efficiency.ts`、`src/lib/load-efficiency.ts`、`src/components/roast/roast-curve-replay.tsx`、`src/app/api/roast-batches/[id]/cancel/route.ts`。

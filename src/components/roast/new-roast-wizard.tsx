@@ -1,248 +1,505 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { GreenLotListItem, Location, RoasterMachine } from "@/domain/catalog";
-import { Button } from "@/components/ui/button";
+import {
+  LOCAL_ROAST_DRAFT_KEY,
+  parseLocalRoastDraft,
+  planRoastLines,
+  serializeLocalRoastDraft,
+  type CopySafeRoastDraft,
+  type PlannedRoastLine,
+} from "@/domain/efficiency";
+import { calculateAvailableQty } from "@/domain/inventory";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
-import { MetricValue } from "@/components/ui/metric";
 import { NativeSelect } from "@/components/ui/native-select";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatWeightGrams } from "@/lib/format";
-import { calculateAvailableQty } from "@/domain/inventory";
+import { cn } from "@/lib/utils";
 
-type Step = 1 | 2 | 3 | 4;
+type LineDraft = {
+  key: string;
+  lotId: string;
+  locationId: string;
+  kg: string;
+};
 
-function availableGrams(lot: GreenLotListItem, locationId: string) {
-  const bal = lot.balances.find((b) => b.locationId === locationId);
-  if (!bal) return 0;
-  const avail = calculateAvailableQty(bal.releasedQty, bal.reservedQty);
-  return avail.ok ? avail.value : 0;
+type SubmitMode = "draft" | "issue" | "start";
+
+function newKey() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function kgToGrams(kg: string): number | null {
+  const value = Number(kg);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const grams = Math.round(value * 1000);
+  if (!Number.isInteger(grams) || grams <= 0) return null;
+  return grams;
+}
+
+function stockOf(lot: GreenLotListItem | undefined, locationId: string) {
+  const balance = lot?.balances.find((item) => item.locationId === locationId);
+  if (!balance) {
+    return { onHand: 0, released: 0, reserved: 0, available: 0, broken: false };
+  }
+  const available = calculateAvailableQty(balance.releasedQty, balance.reservedQty);
+  if (!available.ok) {
+    return {
+      onHand: balance.onHandGrams,
+      released: balance.releasedQty,
+      reserved: balance.reservedQty,
+      available: 0,
+      broken: true,
+    };
+  }
+  return {
+    onHand: balance.onHandGrams,
+    released: balance.releasedQty,
+    reserved: balance.reservedQty,
+    available: available.value,
+    broken: false,
+  };
 }
 
 export function NewRoastWizard({
   lots,
   locations,
   machines,
+  prefill,
+  copyNote,
 }: {
   lots: GreenLotListItem[];
   locations: Location[];
   machines: RoasterMachine[];
+  prefill: CopySafeRoastDraft | null;
+  copyNote: string | null;
 }) {
   const router = useRouter();
-  const defaultLocation = locations.find((l) => l.isDefault) ?? locations[0];
-  const [step, setStep] = useState<Step>(1);
-  const [lotId, setLotId] = useState(lots[0]?.id ?? "");
-  const [locationId, setLocationId] = useState(defaultLocation?.id ?? "");
-  const [machineId, setMachineId] = useState(machines[0]?.id ?? "");
-  const [operatorName, setOperatorName] = useState("");
-  const [plannedKg, setPlannedKg] = useState("5");
-  const [targetNotes, setTargetNotes] = useState("");
+  const defaultLocation = locations.find((location) => location.isDefault) ?? locations[0];
+  const [lines, setLines] = useState<LineDraft[]>(() => {
+    if (prefill?.lines.length) {
+      return prefill.lines.map((line) => ({
+        key: newKey(),
+        lotId: line.greenBeanLotId,
+        locationId: line.locationId,
+        kg: String(line.plannedGrams / 1000),
+      }));
+    }
+    return [
+      {
+        key: newKey(),
+        lotId: lots[0]?.id ?? "",
+        locationId: defaultLocation?.id ?? "",
+        kg: "5",
+      },
+    ];
+  });
+  const [machineId, setMachineId] = useState(
+    prefill?.machineId ?? machines[0]?.id ?? "",
+  );
+  const [operatorName, setOperatorName] = useState(prefill?.operatorName ?? "");
+  const [targetNotes, setTargetNotes] = useState(prefill?.targetNotes ?? "");
+  const [advanced, setAdvanced] = useState(Boolean(prefill?.operatorName || prefill?.targetNotes));
   const [error, setError] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"idle" | "creating" | "issuing" | "starting">(
-    "idle",
+  const [phase, setPhase] = useState<"idle" | "creating" | "issuing" | "starting">("idle");
+  const [batchId, setBatchId] = useState<string | null>(null);
+  const [ackStock, setAckStock] = useState(false);
+  const [localNote, setLocalNote] = useState<string | null>(null);
+  const storedRaw = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("sx-roast-draft", onChange);
+      return () => window.removeEventListener("sx-roast-draft", onChange);
+    },
+    () => window.localStorage.getItem(LOCAL_ROAST_DRAFT_KEY) ?? "",
+    () => "",
+  );
+  const storedDraft = useMemo(() => {
+    if (!storedRaw) return null;
+    try {
+      return parseLocalRoastDraft(JSON.parse(storedRaw));
+    } catch {
+      return null;
+    }
+  }, [storedRaw]);
+  const lock = useRef(false);
+
+  const snapshots = useMemo(
+    () =>
+      lots.flatMap((lot) =>
+        lot.balances.map((balance) => ({
+          greenBeanLotId: lot.id,
+          locationId: balance.locationId,
+          onHandGrams: balance.onHandGrams,
+          releasedQty: balance.releasedQty,
+          reservedQty: balance.reservedQty,
+        })),
+      ),
+    [lots],
   );
 
-  const selectedLot = lots.find((l) => l.id === lotId);
-  const plannedGrams = useMemo(() => {
-    const kg = Number(plannedKg);
-    if (!Number.isFinite(kg) || kg <= 0) return null;
-    return Math.round(kg * 1000);
-  }, [plannedKg]);
+  const plannedLines = useMemo(() => {
+    const next: PlannedRoastLine[] = [];
+    for (const line of lines) {
+      const grams = kgToGrams(line.kg);
+      if (!line.lotId || !line.locationId || grams == null) return null;
+      next.push({
+        greenBeanLotId: line.lotId,
+        locationId: line.locationId,
+        plannedGrams: grams,
+      });
+    }
+    return next;
+  }, [lines]);
 
-  const avail = selectedLot && locationId ? availableGrams(selectedLot, locationId) : 0;
+  const plan = plannedLines ? planRoastLines(plannedLines, snapshots) : null;
   const busy = phase !== "idle";
 
-  async function createDraft() {
-    if (plannedGrams == null || !lotId || !locationId) {
-      setError("请选择 Lot、仓位并填写有效计划投豆量（kg）。");
-      return null;
-    }
-    if (plannedGrams > avail) {
-      setError(
-        `可用已放行不足：可用 ${formatWeightGrams(avail)}，计划 ${formatWeightGrams(plannedGrams)}。请先放行库存或减少领料。`,
-      );
-      return null;
-    }
-    setPhase("creating");
-    const res = await fetch("/api/roast-batches", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        machineId: machineId || null,
-        operatorName: operatorName || null,
-        plannedInputGrams: plannedGrams,
-        targetNotes: targetNotes || null,
-        lines: [
-          {
-            greenBeanLotId: lotId,
-            locationId,
-            plannedGrams,
-          },
-        ],
-      }),
+  function persistLocal(nextLines: PlannedRoastLine[]) {
+    const draft = serializeLocalRoastDraft({
+      version: 1,
+      savedAt: new Date().toISOString(),
+      operatorName,
+      machineId,
+      targetNotes,
+      lines: nextLines,
     });
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      setPhase("idle");
-      setError(
-        res.status >= 500
-          ? explainHttpFailure(res.status, json.error?.message)
-          : explainDomainError(json.error?.code, json.error?.message),
-      );
-      return null;
-    }
-    setPhase("idle");
-    return json.value as { batch: { id: string } };
+    window.localStorage.setItem(LOCAL_ROAST_DRAFT_KEY, draft);
+    window.dispatchEvent(new Event("sx-roast-draft"));
+    setLocalNote("已存到本机。这份暂存不创建批次，也不扣库存。");
   }
 
-  async function onConfirmIssueAndMaybeStart(start: boolean) {
-    setError(null);
-    const draft = await createDraft();
-    if (!draft) return;
-
-    setPhase("issuing");
-    const issueRes = await fetch(`/api/roast-batches/${draft.batch.id}/issue`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        idempotencyKey: `ui-issue-${draft.batch.id}`,
-      }),
-    });
-    const issueJson = await issueRes.json();
-    if (!issueRes.ok || !issueJson.ok) {
-      setPhase("idle");
-      setError(
-        explainDomainError(issueJson.error?.code, issueJson.error?.message),
-      );
-      router.push(`/production/roasts/${draft.batch.id}`);
+  function restoreLocal() {
+    const raw = window.localStorage.getItem(LOCAL_ROAST_DRAFT_KEY);
+    if (!raw) return;
+    let parsed = null;
+    try {
+      parsed = parseLocalRoastDraft(JSON.parse(raw));
+    } catch {
+      parsed = null;
+    }
+    if (!parsed) {
+      setError("本机暂存无法读取，或里面夹带了不能恢复的库存字段。");
       return;
     }
-
-    if (start) {
-      setPhase("starting");
-      const startRes = await fetch(`/api/roast-batches/${draft.batch.id}/start`, {
-        method: "POST",
-      });
-      const startJson = await startRes.json();
-      if (!startRes.ok || !startJson.ok) {
-        setPhase("idle");
-        setError(
-          explainDomainError(startJson.error?.code, startJson.error?.message),
-        );
-        router.push(`/production/roasts/${draft.batch.id}`);
-        return;
-      }
-    }
-
-    setPhase("idle");
-    router.push(`/production/roasts/${draft.batch.id}`);
+    setLines(
+      parsed.lines.map((line) => ({
+        key: newKey(),
+        lotId: line.greenBeanLotId,
+        locationId: line.locationId,
+        kg: String(line.plannedGrams / 1000),
+      })),
+    );
+    setMachineId(parsed.machineId);
+    setOperatorName(parsed.operatorName);
+    setTargetNotes(parsed.targetNotes);
+    setAdvanced(true);
+    setError(null);
+    setLocalNote("已恢复本机暂存。库存没有变化。");
   }
 
-  async function onSaveDraftOnly() {
+  async function readJson(res: Response) {
+    try {
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async function submit(mode: SubmitMode) {
+    if (lock.current) return;
+    if (!plannedLines || !plan || !plan.ok) {
+      setError(plan && !plan.ok ? plan.error.message : "请把每一行的生豆、仓位和重量填完整。");
+      return;
+    }
+    if ((mode === "issue" || mode === "start") && !ackStock) {
+      setError("领料会扣已放行可用量。请先勾选确认。草稿本身不扣库存。");
+      return;
+    }
+    lock.current = true;
     setError(null);
-    const draft = await createDraft();
-    if (!draft) return;
-    router.push(`/production/roasts/${draft.batch.id}`);
+    persistLocal(plan.value.lines);
+    try {
+      let id = batchId;
+      if (!id) {
+        setPhase("creating");
+        const res = await fetch("/api/roast-batches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            machineId: machineId || null,
+            operatorName: operatorName || null,
+            plannedInputGrams: plan.value.plannedInputGrams,
+            targetNotes: targetNotes || null,
+            lines: plan.value.lines,
+          }),
+        });
+        const json = await readJson(res);
+        if (!res.ok || !json?.ok) {
+          setError(
+            res.status >= 500
+              ? explainHttpFailure(res.status, json?.error?.message)
+              : explainDomainError(json?.error?.code, json?.error?.message),
+          );
+          return;
+        }
+        id = json.value.batch.id as string;
+        setBatchId(id);
+        if (mode === "draft") {
+          window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
+          router.push(`/production/roasts/${id}`);
+          return;
+        }
+      }
+      if (mode === "draft") {
+        router.push(`/production/roasts/${id}`);
+        return;
+      }
+      setPhase("issuing");
+      const issueRes = await fetch(`/api/roast-batches/${id}/issue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idempotencyKey: `quick-issue-${id}` }),
+      });
+      const issueJson = await readJson(issueRes);
+      if (!issueRes.ok || !issueJson?.ok) {
+        setError(
+          issueRes.status >= 500
+            ? explainHttpFailure(issueRes.status, issueJson?.error?.message)
+            : explainDomainError(issueJson?.error?.code, issueJson?.error?.message),
+        );
+        return;
+      }
+      if (mode === "issue") {
+        window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
+        router.push(`/production/roasts/${id}`);
+        return;
+      }
+      setPhase("starting");
+      const startRes = await fetch(`/api/roast-batches/${id}/start`, { method: "POST" });
+      const startJson = await readJson(startRes);
+      if (!startRes.ok || !startJson?.ok) {
+        setError(
+          startRes.status >= 500
+            ? explainHttpFailure(startRes.status, startJson?.error?.message)
+            : explainDomainError(startJson?.error?.code, startJson?.error?.message),
+        );
+        return;
+      }
+      window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
+      router.push(`/production/roasts/${id}`);
+    } catch {
+      setError(
+        "网络中断。本机暂存还在，库存不会因为这次失败而改变。若草稿已经创建，再次提交会沿用同一批，领料使用固定幂等键。",
+      );
+    } finally {
+      lock.current = false;
+      setPhase("idle");
+    }
+  }
+
+  if (lots.length === 0 || locations.length === 0) {
+    return (
+      <EmptyState
+        title="还不能新建烘焙"
+        description="需要至少一个生豆批次和一个仓位。请先做采购入库并放行。本页不会凭空造库存。"
+        action={
+          <Link
+            href="/inventory/receipts/new"
+            className={cn(buttonVariants({ size: "lg" }), "mt-2 min-h-11")}
+          >
+            去采购入库
+          </Link>
+        }
+      />
+    );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5 md:px-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="roast-quick">
       <Toolbar
         title="新建烘焙"
-        description="分步：选生豆 → 生产设置 → 确认领料 → 开始。确认前不扣库存。"
+        description="一页写完计划。保存到本机或创建草稿都不扣库存。确认领料才扣已放行可用量，库存不足会被拒绝。"
       >
-        <StatusBadge label={`步骤 ${step} / 4`} tone="neutral" />
+        <Link
+          href="/production/roasts"
+          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+        >
+          返回列表
+        </Link>
       </Toolbar>
 
+      {copyNote ? (
+        <FormAlert tone="info" title="复制计划">
+          {copyNote}
+        </FormAlert>
+      ) : null}
+      {localNote ? (
+        <FormAlert tone="info" title="本机暂存">
+          {localNote}
+        </FormAlert>
+      ) : null}
       {error ? (
-        <FormAlert tone="danger" title="无法继续">
+        <FormAlert tone="danger" title="还不能提交">
           {error}
         </FormAlert>
       ) : null}
+      {storedDraft ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="min-h-11" type="button" onClick={restoreLocal}>
+            恢复本机暂存
+          </Button>
+          <button
+            type="button"
+            className="min-h-11 px-2 text-sm text-text-secondary underline"
+            onClick={() => {
+              window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
+              window.dispatchEvent(new Event("sx-roast-draft"));
+            }}
+          >
+            丢弃本机暂存
+          </button>
+        </div>
+      ) : null}
 
-      {step === 1 && (
-        <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
-          <h2 className="text-sm font-medium text-foreground">1. 选择生豆</h2>
-          {lots.length === 0 ? (
-            <p className="text-sm text-text-secondary">
-              无可用 Lot。请先在库存完成入库与质量放行。
-            </p>
-          ) : (
-            <>
-              <Field label="生豆 Lot">
+      <p className="text-sm text-text-secondary">
+        不创建预留单据。可用 = 已放行 − 已预留。多行领料走现有同一事务；本页不补新的库存核心。
+      </p>
+
+      <div className="flex flex-col gap-3">
+        {lines.map((line, index) => {
+          const lot = lots.find((item) => item.id === line.lotId);
+          const stock = stockOf(lot, line.locationId);
+          return (
+            <div key={line.key} className="grid gap-3 border border-border p-3 md:grid-cols-3">
+              <Field label={`生豆 ${index + 1}`}>
                 <NativeSelect
-                  value={lotId}
-                  onChange={(e) => setLotId(e.target.value)}
-                  className="min-h-11"
+                  value={line.lotId}
+                  onChange={(event) =>
+                    setLines((current) =>
+                      current.map((item) =>
+                        item.key === line.key ? { ...item, lotId: event.target.value } : item,
+                      ),
+                    )
+                  }
                 >
-                  {lots.map((lot) => (
-                    <option key={lot.id} value={lot.id}>
-                      {lot.profileName} · {lot.supplierLotCode}
+                  {lots.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.profileName} · {item.supplierLotCode}
                     </option>
                   ))}
                 </NativeSelect>
               </Field>
               <Field label="仓位">
                 <NativeSelect
-                  value={locationId}
-                  onChange={(e) => setLocationId(e.target.value)}
-                  className="min-h-11"
+                  value={line.locationId}
+                  onChange={(event) =>
+                    setLines((current) =>
+                      current.map((item) =>
+                        item.key === line.key
+                          ? { ...item, locationId: event.target.value }
+                          : item,
+                      ),
+                    )
+                  }
                 >
-                  {locations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
+                  {locations.map((location) => (
+                    <option key={location.id} value={location.id}>
+                      {location.name}
                     </option>
                   ))}
                 </NativeSelect>
               </Field>
-              {selectedLot && (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <StatusBadge label="已放行可用" tone="ok" />
-                  <MetricValue>{formatWeightGrams(avail)}</MetricValue>
-                  <span className="text-xs text-text-secondary">
-                    {selectedLot.originCountry}
-                    {selectedLot.processMethod
-                      ? ` · ${selectedLot.processMethod}`
-                      : ""}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={!lotId || lots.length === 0}
-              onClick={() => setStep(2)}
-            >
-              下一步
-            </Button>
-          </div>
-        </section>
+              <Field label="计划（kg）" htmlFor={`plan-kg-${line.key}`}>
+                <Input
+                  id={`plan-kg-${line.key}`}
+                  inputMode="decimal"
+                  value={line.kg}
+                  onChange={(event) =>
+                    setLines((current) =>
+                      current.map((item) =>
+                        item.key === line.key ? { ...item, kg: event.target.value } : item,
+                      ),
+                    )
+                  }
+                  className="min-h-11 tabular-nums"
+                />
+              </Field>
+              <p className="text-xs tabular-nums text-text-secondary md:col-span-3">
+                在手 {formatWeightGrams(stock.onHand)} · 已放行 {formatWeightGrams(stock.released)} · 已预留{" "}
+                {formatWeightGrams(stock.reserved)} · 可用{" "}
+                {stock.broken ? "无法计算" : formatWeightGrams(stock.available)}
+              </p>
+              {lines.length > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 md:col-span-3"
+                  onClick={() =>
+                    setLines((current) => current.filter((item) => item.key !== line.key))
+                  }
+                >
+                  移除此行
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-fit"
+          onClick={() =>
+            setLines((current) => [
+              ...current,
+              {
+                key: newKey(),
+                lotId: lots[0]?.id ?? "",
+                locationId: defaultLocation?.id ?? "",
+                kg: "",
+              },
+            ])
+          }
+        >
+          再加一行生豆
+        </Button>
+      </div>
+
+      {plan && !plan.ok ? (
+        <FormAlert tone="danger" title="库存或计划不合格">
+          {plan.error.message}
+        </FormAlert>
+      ) : plan && plan.ok ? (
+        <p className="text-sm tabular-nums text-foreground">
+          计划合计 {formatWeightGrams(plan.value.plannedInputGrams)}。创建草稿不会扣这批可用量。
+        </p>
+      ) : (
+        <p className="text-sm text-status-warn">每一行都需要大于 0 的计划重量。</p>
       )}
 
-      {step === 2 && (
-        <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
-          <h2 className="text-sm font-medium text-foreground">2. 生产设置</h2>
-          <Field label="烘焙机">
+      <details
+        className="border border-border p-3"
+        open={advanced}
+        onToggle={(event) => setAdvanced((event.target as HTMLDetailsElement).open)}
+      >
+        <summary className="min-h-11 cursor-pointer text-sm font-medium">机台与备注</summary>
+        <div className="mt-3 grid gap-3">
+          <Field label="机台">
             <NativeSelect
               value={machineId}
-              onChange={(e) => setMachineId(e.target.value)}
-              className="min-h-11"
+              onChange={(event) => setMachineId(event.target.value)}
             >
-              {machines.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                  {m.capacityGrams
-                    ? `（容量 ${formatWeightGrams(m.capacityGrams)}）`
-                    : ""}
+              {machines.map((machine) => (
+                <option key={machine.id} value={machine.id}>
+                  {machine.name}
                 </option>
               ))}
             </NativeSelect>
@@ -250,164 +507,81 @@ export function NewRoastWizard({
           <Field label="操作者">
             <Input
               value={operatorName}
-              onChange={(e) => setOperatorName(e.target.value)}
-              placeholder="可选"
+              onChange={(event) => setOperatorName(event.target.value)}
               className="min-h-11"
             />
           </Field>
-          <Field label="计划投豆量（kg）" hint="内部按整数克过账；确认领料前不扣库存。">
-            <Input
-              inputMode="decimal"
-              value={plannedKg}
-              onChange={(e) => setPlannedKg(e.target.value)}
-              className="min-h-11 tabular-nums"
-            />
-          </Field>
-          <Field label="目标风味 / 用途">
+          <Field label="备注">
             <Input
               value={targetNotes}
-              onChange={(e) => setTargetNotes(e.target.value)}
-              placeholder="可选备注"
+              onChange={(event) => setTargetNotes(event.target.value)}
               className="min-h-11"
             />
           </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setStep(1)}
-            >
-              上一步
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={plannedGrams == null}
-              onClick={() => setStep(3)}
-            >
-              下一步
-            </Button>
-          </div>
-        </section>
-      )}
+        </div>
+      </details>
 
-      {step === 3 && (
-        <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
-          <h2 className="text-sm font-medium text-foreground">3. 确认领料</h2>
-          <dl className="grid gap-2 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-text-secondary">Lot</dt>
-              <dd className="text-right">
-                {selectedLot?.profileName} · {selectedLot?.supplierLotCode}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-text-secondary">计划领料</dt>
-              <dd>
-                <MetricValue>
-                  {plannedGrams != null ? formatWeightGrams(plannedGrams) : "—"}
-                </MetricValue>
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-text-secondary">当前可用</dt>
-              <dd>
-                <MetricValue>{formatWeightGrams(avail)}</MetricValue>
-              </dd>
-            </div>
-          </dl>
-          <p className="text-xs text-text-secondary">
-            确认后写入领料流水（roast_issue）并扣减可用已放行；实际投豆须另行记录，不可用领料量替代。
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => setStep(2)}
-            >
-              上一步
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => void onSaveDraftOnly()}
-            >
-              {phase === "creating" ? (
-                <>
-                  <Loader2 className="animate-spin" /> 保存中
-                </>
-              ) : (
-                "仅保存草稿"
-              )}
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => {
-                setStep(4);
-              }}
-            >
-              下一步（开始烘焙）
-            </Button>
-          </div>
-        </section>
-      )}
+      <label className="flex min-h-11 items-start gap-2 text-sm text-foreground">
+        <input
+          type="checkbox"
+          className="mt-1 size-4"
+          checked={ackStock}
+          onChange={(event) => setAckStock(event.target.checked)}
+        />
+        <span>我了解：确认领料会扣已放行可用库存，不会自动预留；库存不足时整单拒绝。</span>
+      </label>
 
-      {step === 4 && (
-        <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
-          <h2 className="text-sm font-medium text-foreground">4. 开始烘焙</h2>
-          <p className="text-sm text-text-secondary">
-            将确认领料并把状态改为「烘焙中」。确认后可在批次页记录 Charge / Drop
-            与实际重量。
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => setStep(3)}
-            >
-              上一步
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => void onConfirmIssueAndMaybeStart(false)}
-            >
-              {phase === "issuing" || phase === "creating" ? (
-                <>
-                  <Loader2 className="animate-spin" /> 领料中
-                </>
-              ) : (
-                "确认领料（就绪）"
-              )}
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => void onConfirmIssueAndMaybeStart(true)}
-            >
-              {busy ? (
-                <>
-                  <Loader2 className="animate-spin" /> 处理中
-                </>
-              ) : (
-                "确认领料并开始"
-              )}
-            </Button>
-          </div>
-        </section>
-      )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy || !plan?.ok}
+          onClick={() => {
+            if (!plan?.ok) {
+              setError("请先填好可暂存的计划行。");
+              return;
+            }
+            persistLocal(plan.value.lines);
+          }}
+        >
+          保存到本机
+        </Button>
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={busy || !plan?.ok}
+          onClick={() => void submit("draft")}
+        >
+          {phase === "creating" ? <Loader2 className="animate-spin" /> : null}
+          创建台账草稿
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy || !plan?.ok || !ackStock}
+          onClick={() => void submit("issue")}
+        >
+          {phase === "issuing" ? <Loader2 className="animate-spin" /> : null}
+          创建并确认领料
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy || !plan?.ok || !ackStock}
+          onClick={() => void submit("start")}
+        >
+          {phase === "starting" ? <Loader2 className="animate-spin" /> : null}
+          领料并开始
+        </Button>
+      </div>
+      {batchId ? (
+        <p className="text-sm text-text-secondary">
+          草稿已建立。再次领料会使用同一幂等键，不会把已成功的领料扣第二次。
+        </p>
+      ) : null}
     </div>
   );
 }

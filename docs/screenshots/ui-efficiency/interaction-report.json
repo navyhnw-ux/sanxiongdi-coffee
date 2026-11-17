@@ -1,0 +1,88 @@
+{
+  "clicks": [
+    {
+      "flow": "home-to-roasting",
+      "label": "进行中",
+      "n": 1
+    },
+    {
+      "flow": "home-to-roasting",
+      "label": "打开批次",
+      "n": 2
+    },
+    {
+      "flow": "record-charge",
+      "label": "入豆已锁定，未再提交",
+      "n": 1
+    },
+    {
+      "flow": "filter",
+      "label": "输入关键字",
+      "n": 1
+    },
+    {
+      "flow": "compare",
+      "label": "选择第1条",
+      "n": 1
+    },
+    {
+      "flow": "compare",
+      "label": "选择第2条",
+      "n": 2
+    },
+    {
+      "flow": "compare",
+      "label": "比较所选曲线",
+      "n": 3
+    },
+    {
+      "flow": "refuse-stock",
+      "label": "填写超额",
+      "n": 1
+    },
+    {
+      "flow": "draft",
+      "label": "改回小计划",
+      "n": 1
+    },
+    {
+      "flow": "draft",
+      "label": "保存到本机",
+      "n": 2
+    },
+    {
+      "flow": "draft",
+      "label": "创建台账草稿",
+      "n": 3
+    },
+    {
+      "flow": "copy",
+      "label": "复制最近一批计划",
+      "n": 1
+    },
+    {
+      "flow": "mobile-new",
+      "label": "新建烘焙",
+      "n": 1
+    },
+    {
+      "flow": "mobile-workspace",
+      "label": "打开批次",
+      "n": 1
+    }
+  ],
+  "failures": [
+    "home-390.png horizontal overflow 552>390"
+  ],
+  "heights": [
+    {
+      "name": "新建烘焙-1440",
+      "height": 36
+    },
+    {
+      "name": "新建烘焙-390",
+      "height": 44
+    }
+  ],
+  "consoleErrors": []
+}

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { RoastBatchDetail } from "@/services/roast-service";
+import { RoastCurveReplay } from "@/components/roast/roast-curve-replay";
+import type { CurveReplay } from "@/lib/load-efficiency";
+import { canTransition } from "@/domain/roast-batch";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -32,8 +35,14 @@ const FLOOR_EVENTS: RoastBatchEventType[] = [
 
 export function RoastBatchDetailView({
   initial,
+  lotLabels,
+  peers,
+  curve,
 }: {
   initial: RoastBatchDetail;
+  lotLabels: Record<string, string>;
+  peers: Array<{ id: string; batchCode: string }>;
+  curve: CurveReplay | null;
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState(initial);
@@ -51,6 +60,8 @@ export function RoastBatchDetailView({
       : "",
   );
   const [returnKg, setReturnKg] = useState("");
+  const [cancelArmed, setCancelArmed] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
 
   const { batch, inputs, events, roastedLot, netIssuedGrams, completeness } =
     detail;
@@ -128,6 +139,15 @@ export function RoastBatchDetailView({
           批次列表
         </Link>
         <Link
+          href="/production/live"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "min-h-11",
+          )}
+        >
+          现场模式
+        </Link>
+        <Link
           href={`/production/roasts/${batch.id}/curve`}
           className={cn(
             buttonVariants({ variant: "outline", size: "lg" }),
@@ -185,10 +205,19 @@ export function RoastBatchDetailView({
       </section>
 
       {!completeness.complete && (
-        <p className="text-sm text-warning-foreground">
+        <p className="text-sm text-status-warn">
           待补全：{completeness.missing.join("、")}
         </p>
       )}
+
+      <RoastCurveReplay
+        batchId={batch.id}
+        actualInputGrams={batch.actualInputGrams}
+        dropOutputGrams={batch.dropOutputGrams}
+        outputMeasurePoint={batch.outputMeasurePoint}
+        curve={curve}
+        peers={peers}
+      />
 
       {actualExceedsNet ? (
         <FormAlert tone="danger" title="重量不一致">
@@ -204,8 +233,9 @@ export function RoastBatchDetailView({
               key={line.id}
               className="flex flex-col gap-1 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="tabular-nums text-text-tertiary">
-                #{line.lineNo}
+              <span className="text-sm text-foreground">
+                <span className="tabular-nums text-text-tertiary">#{line.lineNo}</span>{" "}
+                {lotLabels[line.greenBeanLotId] ?? "未命名生豆"}
               </span>
               <div className="flex flex-wrap gap-3">
                 <span>
@@ -286,15 +316,17 @@ export function RoastBatchDetailView({
           <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <h2 className="text-sm font-medium">现场事件</h2>
             <p className="text-xs text-text-tertiary">
-              此处仅记录事件时间戳；完整曲线请打开曲线页。
+              转黄、一爆、下豆只写入台账时间。已有同类事件后按钮锁定：服务层不保证事件幂等，锁定不能代替底层去重。
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {FLOOR_EVENTS.map((ev) => (
+              {FLOOR_EVENTS.map((ev) => {
+                const already = events.some((item) => item.eventType === ev);
+                return (
                 <Button
                   key={ev}
-                  variant="outline"
+                  variant={ev === "charge" ? "outline" : "default"}
                   className="min-h-11"
-                  disabled={!!busy}
+                  disabled={!!busy || already}
                   onClick={() =>
                     void callApi(
                       `/api/roast-batches/${batch.id}/events`,
@@ -308,11 +340,14 @@ export function RoastBatchDetailView({
                 >
                   {busy === `ev-${ev}` ? (
                     <Loader2 className="animate-spin" />
+                  ) : already ? (
+                    `${EVENT_LABEL[ev]}已记`
                   ) : (
                     EVENT_LABEL[ev]
                   )}
                 </Button>
-              ))}
+                );
+              })}
             </div>
             {events.length > 0 && (
               <ul className="mt-2 space-y-1 text-sm">
@@ -331,7 +366,7 @@ export function RoastBatchDetailView({
           <section className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <h2 className="text-sm font-medium">实际投入 / 产出</h2>
             <p className="text-xs text-text-tertiary">
-              实际投豆 ≠ 领料量；下豆口径默认「下豆即刻」。
+              结束后若记录完整会生成熟豆批次；若缺重量则进入待补全，此时仍可在这里保存。完成后服务不再接受改重。实际投豆不能超过净领料。
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="实际投豆（kg）">
@@ -471,8 +506,76 @@ export function RoastBatchDetailView({
             </MetricValue>{" "}
             · 待质检
           </p>
+          <p className="mt-1 text-xs text-text-secondary">
+            结束烘焙且记录完整时，由现有流程生成。这里不另写库存。
+          </p>
         </section>
       )}
+
+      {canTransition(batch.status, "cancelled") ? (
+        <section className="flex flex-col gap-3 border border-border p-4">
+          <h2 className="text-sm font-medium">取消批次</h2>
+          <p className="text-sm text-text-secondary">
+            取消不会自动退料，也不会把已消耗的生豆加回库存。净领料必须已经是 0，否则现有取消会被拒绝。
+            当前净领料 {formatWeightGrams(netIssuedGrams)}。
+          </p>
+          {netIssuedGrams > 0 ? (
+            <p className="text-sm text-status-warn">请先退回全部未消耗领料，再取消。</p>
+          ) : cancelArmed ? (
+            <>
+              <Field label="取消原因">
+                <Input
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  className="min-h-11"
+                />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="destructive"
+                  className="min-h-11"
+                  disabled={!!busy}
+                  onClick={() =>
+                    void callApi(
+                      `/api/roast-batches/${batch.id}/cancel`,
+                      {
+                        method: "POST",
+                        body: JSON.stringify({ reason: cancelReason || null }),
+                      },
+                      "cancel",
+                    )
+                  }
+                >
+                  {busy === "cancel" ? (
+                    <>
+                      <Loader2 className="animate-spin" /> 取消中
+                    </>
+                  ) : (
+                    "确认取消"
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={!!busy}
+                  onClick={() => setCancelArmed(false)}
+                >
+                  返回
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              className="min-h-11 w-fit"
+              disabled={!!busy}
+              onClick={() => setCancelArmed(true)}
+            >
+              取消这批
+            </Button>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

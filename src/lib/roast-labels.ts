@@ -20,7 +20,7 @@ export function roastStatusTone(status: RoastBatchStatus): QualityTone {
     case "cancelled":
       return "danger";
     case "roasting":
-      return "ok";
+      return "warning";
     default:
       return "neutral";
   }
