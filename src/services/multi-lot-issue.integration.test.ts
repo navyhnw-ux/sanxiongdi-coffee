@@ -13,7 +13,11 @@ import {
   rebuildBalanceFromMovements,
   releasePendingQuantity,
 } from "./inventory-service";
-import { confirmRoastIssue, createRoastBatchDraft } from "./roast-service";
+import {
+  confirmRoastIssue,
+  createRoastBatchDraft,
+  getRoastBatchDetail,
+} from "./roast-service";
 
 function releasedLot(
   db: ReturnType<typeof openMemoryDatabase>,
@@ -103,7 +107,9 @@ describe("multi-lot issue through the existing transaction", () => {
     ).toBe(5000);
   });
 
-  it("does not roll back the first line when the second line is short", () => {
+  // 合并 r8.2（23da9c1 P0-1：withTransaction 遇 Result.err 回滚）后，核心已整单回滚。
+  // HTTP / UI 仍对多行领料 409 拦截，本测试只锁定核心不再留下第一行扣账。
+  it("rolls back the first line when the second line is short (r8.2 P0-1)", () => {
     const db = openMemoryDatabase();
     const a = releasedLot(db, "LOT-A2", 5000);
     const b = releasedLot(db, "LOT-B2", 1000);
@@ -124,8 +130,14 @@ describe("multi-lot issue through the existing transaction", () => {
     expect(issued.ok).toBe(false);
     if (issued.ok) return;
     expect(issued.error.code).toBe("INSUFFICIENT_STOCK");
-    expect(onHand(db, a.lot.ownerId, a.lot.id, a.location.id)).toBe(2000);
+    expect(onHand(db, a.lot.ownerId, a.lot.id, a.location.id)).toBe(5000);
     expect(onHand(db, b.lot.ownerId, b.lot.id, b.location.id)).toBe(1000);
+    const after = getRoastBatchDetail(db, draft.value.batch.id, a.lot.ownerId);
+    expect(after.ok).toBe(true);
+    if (!after.ok) return;
+    expect(after.value.batch.status).toBe("draft");
+    expect(after.value.inputs.every((line) => line.issuedGrams === 0)).toBe(true);
+    expect(after.value.inputs.every((line) => !line.issueDocumentId)).toBe(true);
     expect(multiLineIssueRefusal(2)).toBeTruthy();
   });
 });
