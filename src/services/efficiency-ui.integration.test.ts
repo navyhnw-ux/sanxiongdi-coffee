@@ -129,6 +129,7 @@ describe("efficiency UI stays on existing roast transitions", () => {
       actualInputGrams: 3000,
       dropOutputGrams: 2500,
       outputMeasurePoint: "drop_hot",
+      lossReason: "水分散失",
     });
     expect(weighed.ok).toBe(true);
     if (!weighed.ok) return;

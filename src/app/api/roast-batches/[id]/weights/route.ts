@@ -13,6 +13,7 @@ export async function POST(request: Request, { params }: Params) {
       actualInputGrams?: number;
       dropOutputGrams?: number;
       outputMeasurePoint?: string | null;
+      lossReason?: string | null;
     } | null;
     if (body?.actualInputGrams == null || body?.dropOutputGrams == null) {
       return jsonError(
@@ -26,6 +27,8 @@ export async function POST(request: Request, { params }: Params) {
         actualInputGrams: body.actualInputGrams,
         dropOutputGrams: body.dropOutputGrams,
         outputMeasurePoint: body.outputMeasurePoint,
+        lossReason:
+          typeof body.lossReason === "string" ? body.lossReason : null,
       }, ownerId),
     );
 

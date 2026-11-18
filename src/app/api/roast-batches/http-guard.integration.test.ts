@@ -191,3 +191,31 @@ describe("cancel HTTP fail closed", () => {
     expect(detail.ok && detail.value.batch.cancelReason).toBeNull();
   });
 });
+
+describe("weights HTTP forwards loss reason (r8.2 P1-4 gate)", () => {
+  it("refuses loss without reason, then saves once the reason is sent", async () => {
+    const weightsPost = (await import("./[id]/weights/route")).POST as IssuePost;
+    const missing = await weightsPost(
+      post(singleId, { actualInputGrams: 1000, dropOutputGrams: 850 }),
+      { params: Promise.resolve({ id: singleId }) },
+    );
+    const missingJson = await missing.json();
+    expect(missingJson.ok).toBe(false);
+    expect(String(missingJson.error.message)).toContain("损耗原因");
+
+    const saved = await weightsPost(
+      post(singleId, {
+        actualInputGrams: 1000,
+        dropOutputGrams: 850,
+        outputMeasurePoint: "drop_hot",
+        lossReason: "水分散失",
+      }),
+      { params: Promise.resolve({ id: singleId }) },
+    );
+    const savedJson = await saved.json();
+    expect(saved.status).toBe(200);
+    expect(savedJson.ok).toBe(true);
+    expect(savedJson.value.batch.lossGrams).toBe(150);
+    expect(savedJson.value.batch.lossReason).toBe("水分散失");
+  });
+});

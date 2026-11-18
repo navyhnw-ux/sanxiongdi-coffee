@@ -67,6 +67,7 @@ export function RoastBatchDetailView({
       ? String(initial.batch.dropOutputGrams / 1000)
       : "",
   );
+  const [lossReason, setLossReason] = useState(initial.batch.lossReason ?? "");
   const [returnKg, setReturnKg] = useState("");
   const [cancelArmed, setCancelArmed] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -438,6 +439,30 @@ export function RoastBatchDetailView({
                 />
               </Field>
             </div>
+            <Field
+              label="损耗原因"
+              htmlFor="loss-reason"
+              hint="下豆比投豆轻时必填，例如正常失水；异常损耗请写明。"
+            >
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="loss-reason"
+                  value={lossReason}
+                  onChange={(e) => setLossReason(e.target.value)}
+                  className="min-h-11 min-w-0 flex-1"
+                  placeholder="例如：水分散失"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={!!busy}
+                  onClick={() => setLossReason("水分散失")}
+                >
+                  正常失水
+                </Button>
+              </div>
+            </Field>
             <Button
               className="min-h-11 w-fit"
               disabled={!!busy || !access.canWrite}
@@ -448,6 +473,10 @@ export function RoastBatchDetailView({
                   setError("请输入有效重量（kg）。");
                   return;
                 }
+                if (a > d && !lossReason.trim()) {
+                  setError("下豆比投豆轻，请填写损耗原因。");
+                  return;
+                }
                 void callApi(
                   `/api/roast-batches/${batch.id}/weights`,
                   {
@@ -456,6 +485,7 @@ export function RoastBatchDetailView({
                       actualInputGrams: a,
                       dropOutputGrams: d,
                       outputMeasurePoint: "drop_hot",
+                      lossReason: a > d ? lossReason.trim() : null,
                     }),
                   },
                   "weights",
