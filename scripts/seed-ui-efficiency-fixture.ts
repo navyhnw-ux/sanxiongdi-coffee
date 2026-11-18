@@ -153,6 +153,7 @@ const weighed = updateRoastWeights(db, {
   actualInputGrams: 5000,
   dropOutputGrams: 4300,
   outputMeasurePoint: "drop_hot",
+  lossReason: "水分散失",
 });
 if (!weighed.ok) throw new Error(weighed.error.message);
 
