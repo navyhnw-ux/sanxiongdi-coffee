@@ -20,5 +20,9 @@ describe("detectCandidateEvents", () => {
     expect(result.value[0]?.type).toBe("tp");
     expect(result.value[0]?.tSeconds).toBe(40);
     expect(result.value[0]?.source).toBe("algorithm_suggested");
+    expect(result.value[0]?.candidateStrength).toBe("medium");
+    expect(result.value.every((e) => e.type !== "yellow")).toBe(true);
+    expect(result.value[0]).not.toHaveProperty("confidence");
   });
 });
+

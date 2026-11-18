@@ -52,6 +52,17 @@ describe("calculatePhaseMetrics", () => {
     }
   });
 
+  it("rejects Yellow before TP when both present (TP ≠ Yellow)", () => {
+    const result = calculatePhaseMetrics([
+      { type: "charge", tSeconds: 0, source: "manual" },
+      { type: "yellow", tSeconds: 40, source: "manual" },
+      { type: "tp", tSeconds: 50, source: "manual" },
+      { type: "drop", tSeconds: 600, source: "manual" },
+    ]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("INVALID_EVENT_ORDER");
+  });
+
   it("fails on invalid event order", () => {
     const result = calculatePhaseMetrics([
       { type: "charge", tSeconds: 10, source: "manual" },

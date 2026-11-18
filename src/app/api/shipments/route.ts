@@ -1,11 +1,11 @@
-import { studioApi } from "@/db/runtime";
+import { studioApi, studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import { listShipments, postShipment } from "@/services/commerce-service";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     return jsonOk(listShipments(db, ownerId));
 
   });

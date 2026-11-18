@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+/**
+ * R8.2：只读对比「远程 schema_migrations 快照 JSON」与仓库权威 migration。
+ * 不连接数据库、不写远程。用法：
+ *   node scripts/check-remote-migration-align.mjs path/to/remote.json
+ *
+ * JSON 格式：[{ "version"?: string, "name": string }, ...]
+ * name 可为完整文件名或历史 part 别名。
+ */
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const root = resolve(__dirname, "..");
+const migrationsDir = resolve(root, "supabase/migrations");
+
+const REMOTE_ALIAS_TO_CANONICAL = {
+  rls_initplan_and_fk_indexes_part1: "20261115_rls_initplan_and_fk_indexes.sql",
+  rls_initplan_and_fk_indexes_part2: "20261115_rls_initplan_and_fk_indexes.sql",
+  rls_initplan_and_fk_indexes_part3: "20261115_rls_initplan_and_fk_indexes.sql",
+  rls_initplan_and_fk_indexes: "20261115_rls_initplan_and_fk_indexes.sql",
+  studios_members_part1: "20261115_studios_members.sql",
+  studios_members_part2: "20261115_studios_members.sql",
+  studios_members_part3: "20261115_studios_members.sql",
+  studios_members_part4: "20261115_studios_members.sql",
+  studios_members: "20261115_studios_members.sql",
+  r82_accept_studio_invite: "20261116_r82_accept_studio_invite.sql",
+  r82_inventory_rpc: "20261116_r82_inventory_rpc.sql",
+};
+
+function stem(file) {
+  return file.replace(/\.sql$/, "");
+}
+
+function normalizeRemoteName(name) {
+  const n = String(name || "").trim();
+  if (!n) return null;
+  if (n.endsWith(".sql")) return n;
+  if (REMOTE_ALIAS_TO_CANONICAL[n]) return REMOTE_ALIAS_TO_CANONICAL[n];
+  // version_name → try match file ending
+  const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql"));
+  const hit = files.find((f) => f === n || stem(f) === n || stem(f).endsWith(`_${n}`));
+  return hit ?? n;
+}
+
+function main() {
+  const snapPath = process.argv[2];
+  if (!snapPath) {
+    console.error(
+      "usage: node scripts/check-remote-migration-align.mjs <remote-schema-migrations.json>",
+    );
+    process.exitCode = 2;
+    return;
+  }
+  const abs = resolve(process.cwd(), snapPath);
+  if (!existsSync(abs)) {
+    console.error(`migration-align: 找不到快照文件 ${abs}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const remoteRaw = JSON.parse(readFileSync(abs, "utf8"));
+  if (!Array.isArray(remoteRaw)) {
+    console.error("migration-align: JSON 须为数组");
+    process.exitCode = 1;
+    return;
+  }
+
+  const canonical = readdirSync(migrationsDir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+
+  const remoteCanonical = new Set();
+  const unknownRemote = [];
+  for (const row of remoteRaw) {
+    const name = row.name ?? row.version ?? "";
+    const mapped = normalizeRemoteName(name);
+    if (!mapped) continue;
+    if (canonical.includes(mapped)) remoteCanonical.add(mapped);
+    else if (Object.values(REMOTE_ALIAS_TO_CANONICAL).includes(mapped)) {
+      remoteCanonical.add(mapped);
+    } else {
+      unknownRemote.push(String(name));
+    }
+  }
+
+  const missingOnRemote = canonical.filter((f) => !remoteCanonical.has(f));
+  const pendingApply = missingOnRemote.filter((f) =>
+    f.includes("r82_"),
+  );
+  const unexplainedMissing = missingOnRemote.filter(
+    (f) => !f.includes("r82_"),
+  );
+
+  console.log("migration-align: 只读对比结果");
+  console.log(`  仓库文件: ${canonical.length}`);
+  console.log(`  远程已覆盖权威文件: ${remoteCanonical.size}`);
+  if (pendingApply.length) {
+    console.log(`  待用户确认后 apply: ${pendingApply.join(", ")}`);
+  }
+  if (unexplainedMissing.length) {
+    console.error(
+      `  远程缺少且非 R8.2 待 apply: ${unexplainedMissing.join(", ")}`,
+    );
+    process.exitCode = 1;
+  }
+  if (unknownRemote.length) {
+    console.error(`  远程未知条目: ${unknownRemote.join(", ")}`);
+    process.exitCode = 1;
+  }
+
+  if (!process.exitCode) {
+    console.log("migration-align: OK（可解释一致或仅待 apply R8.2）");
+  }
+}
+
+main();

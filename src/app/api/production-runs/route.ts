@@ -1,4 +1,4 @@
-import { studioApi } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import {
   listProductionRuns,
@@ -8,7 +8,7 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     const type = new URL(req.url).searchParams.get("type") as
       | ProductionRunType
       | null;

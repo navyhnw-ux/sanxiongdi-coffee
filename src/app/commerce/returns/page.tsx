@@ -27,7 +27,7 @@ export default async function ReturnsPage() {
     const anyDemo = rows.some((r) => r.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="退货"
           description="退货先待检；放行后才回可售。不自动恢复预留外的可售状态。"
@@ -42,7 +42,7 @@ export default async function ReturnsPage() {
             {rows.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center gap-2 px-3 py-3 text-sm"
+                className="flex min-h-14 flex-wrap items-center gap-2 px-3 py-3 text-sm"
               >
                 <span className="font-medium tabular-nums text-foreground">
                   {r.code}

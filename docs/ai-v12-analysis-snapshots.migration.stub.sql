@@ -1,0 +1,12 @@
+-- COF-AI-V12 云端 DDL 草案（**禁止本代理自动执行**）
+-- 本地 SQLite 已在 src/db/sqlite-schema.sql 落地：
+--   roast_batches.analysis_entity_key
+--   analysis_input_snapshots
+--   experiment_batch_links / experiment_confounders / experiment_counterexamples
+--   experience_records（含 knowledge_kind / evidence_snapshot_json / promotion_rule_version）
+-- 与 20261116_r82_* 一样：须用户明确授权后再对目标环境 apply。
+
+-- （以下仅注释示意，勿在未授权时取消注释执行）
+-- ALTER TABLE roast_batches ADD COLUMN IF NOT EXISTS analysis_entity_key text;
+-- CREATE TABLE analysis_input_snapshots (...);
+-- CREATE TABLE experience_records (...);

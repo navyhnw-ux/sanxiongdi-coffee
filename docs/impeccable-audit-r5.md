@@ -1,5 +1,7 @@
 # Impeccable · r5
 
+> **archived** — 历史审计，非正式现行规格。现行版本：产品 V2.2 / UI V1.0 / 代码 R8.2。权威 UI 见 `docs/design-system.md`。
+
 ## Detect
 
 - 源码扫描：无新增阻断项。

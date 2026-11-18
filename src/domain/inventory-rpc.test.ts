@@ -1,0 +1,43 @@
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  INVENTORY_RPC_OPS,
+  inventoryRpcFunctionName,
+  rolesAllowedForInventoryRpc,
+  shouldUsePostgresRpc,
+} from "./inventory-rpc";
+
+describe("inventory-rpc 约定", () => {
+  it("云端有凭据时必须走 Postgres RPC", () => {
+    expect(shouldUsePostgresRpc({ supabaseConfigured: true })).toBe(true);
+    expect(shouldUsePostgresRpc({ supabaseConfigured: false })).toBe(false);
+  });
+
+  it("每项 RPC 对 viewer 拒绝，对可写角色开放", () => {
+    for (const op of INVENTORY_RPC_OPS) {
+      const roles = rolesAllowedForInventoryRpc(op);
+      expect(roles).toContain("owner");
+      expect(roles).toContain("manager");
+      expect(roles).toContain("roaster");
+      expect(roles).not.toContain("viewer" as never);
+    }
+  });
+
+  it("migration 为每个关键 op 提供 SECURITY DEFINER 函数", () => {
+    const path = resolve(
+      process.cwd(),
+      "supabase/migrations/20261116_r82_inventory_rpc.sql",
+    );
+    expect(existsSync(path), "缺少 inventory RPC migration").toBe(true);
+    const sql = readFileSync(path, "utf8");
+    expect(sql).toMatch(/security definer/i);
+    expect(sql).toMatch(/private\.has_studio_role/);
+    for (const op of INVENTORY_RPC_OPS) {
+      const fn = inventoryRpcFunctionName(op);
+      expect(sql, `缺少 ${fn}`).toMatch(
+        new RegExp(`create or replace function public\\.${fn}`, "i"),
+      );
+    }
+  });
+});

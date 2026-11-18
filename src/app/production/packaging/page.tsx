@@ -54,7 +54,7 @@ export default async function PackagingPage() {
       materials.some((m) => m.isDemo) || finished.some((f) => f.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="包装"
           description="包装须扣减散豆与包材并生成成品库存；损耗单独登记原因。"

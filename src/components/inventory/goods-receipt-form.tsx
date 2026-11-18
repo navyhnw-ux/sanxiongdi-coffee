@@ -219,7 +219,7 @@ export function GoodsReceiptForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6"
+      className="mx-auto flex w-full max-w-[1240px] flex-col gap-5"
       aria-busy={saving}
     >
       <Toolbar

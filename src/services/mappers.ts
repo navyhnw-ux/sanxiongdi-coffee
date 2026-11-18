@@ -178,6 +178,11 @@ export function mapRoastBatch(row: Row): RoastBatch {
       row.drop_output_grams === null || row.drop_output_grams === undefined
         ? null
         : Number(row.drop_output_grams),
+    lossGrams:
+      row.loss_grams === null || row.loss_grams === undefined
+        ? null
+        : Number(row.loss_grams),
+    lossReason: (row.loss_reason as string | null) ?? null,
     outputMeasurePoint: (row.output_measure_point as string | null) ?? null,
     targetNotes: (row.target_notes as string | null) ?? null,
     cancelReason: (row.cancel_reason as string | null) ?? null,

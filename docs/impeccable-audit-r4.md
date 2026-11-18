@@ -1,5 +1,7 @@
 # Impeccable audit / critique · r4 baseline (pre-polish)
 
+> **archived** — 历史审计，非正式现行规格。现行版本：产品 V2.2 / UI V1.0 / 代码 R8.2。
+
 **Date:** 2026-11-15 (Asia/Shanghai)  
 **Branch base:** GitHub `main` @ `574dea9` / local cropster tip `3fa10a4`  
 **Targets:** `/inventory`, `/production/roasts`, `/production/compare`, `/production/cupping`, `/production/roasts/new`（现场入口）  

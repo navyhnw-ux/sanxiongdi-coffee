@@ -4,7 +4,6 @@ import { listCuppingSessions } from "@/services/cupping-service";
 import { buttonVariants } from "@/components/ui/button";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MetricValue } from "@/components/ui/metric";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import {
@@ -21,10 +20,10 @@ export default async function CuppingPage() {
     const rows = listCuppingSessions(db, ownerId);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="杯测"
-          description="先记录观察，再评分；提交后可联动熟豆质量状态。"
+          description="先记录观察，再评分；提交后可联动熟豆质量状态"
         >
           <Link
             href="/production/cupping/new"
@@ -37,13 +36,19 @@ export default async function CuppingPage() {
           </Link>
           <Link
             href="/production/cupping/compare"
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
             指标比较
           </Link>
           <Link
             href="/production/experiments"
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11",
+            )}
           >
             受控实验
           </Link>
@@ -66,21 +71,69 @@ export default async function CuppingPage() {
             }
           />
         ) : (
-          <ul className="divide-y divide-border border border-border">
-            {rows.map(({ session, roastedLotCode, roastBatchCode }) => (
-              <li key={session.id}>
-                <Link
-                  href={`/production/cupping/${session.id}`}
-                  className="flex flex-col gap-2 px-3 py-4 transition hover:bg-bg-subtle sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 flex-col gap-1">
+          <>
+            <div className="hidden overflow-x-auto border border-border lg:block">
+              <table className="w-full min-w-[36rem] border-collapse text-sm">
+                <thead className="border-b border-border text-left text-xs text-text-tertiary">
+                  <tr>
+                    <th className="px-3 py-2.5 font-medium">熟豆 / 烘焙</th>
+                    <th className="px-3 py-2.5 font-medium">状态</th>
+                    <th className="px-3 py-2.5 font-medium">评分者</th>
+                    <th className="px-3 py-2.5 font-medium text-right">合计</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map(({ session, roastedLotCode, roastBatchCode }) => (
+                    <tr key={session.id} className="hover:bg-bg-subtle/50">
+                      <td className="px-3 py-1.5">
+                        <Link
+                          href={`/production/cupping/${session.id}`}
+                          className="inline-flex min-h-11 flex-col justify-center hover:underline"
+                        >
+                          <span className="font-medium">{roastedLotCode}</span>
+                          <span className="text-xs tabular-nums text-text-tertiary">
+                            {roastBatchCode}
+                            {session.isDemo ? " · 演示" : ""}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge
+                            label={
+                              SESSION_STATUS_LABEL[session.status] ??
+                              session.status
+                            }
+                          />
+                          {session.isDemo ? <DemoBadge /> : null}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-text-secondary">
+                        {session.cupperName ?? "未填评分者"}
+                        {session.qualityDecision
+                          ? ` · ${QUALITY_DECISION_LABEL[session.qualityDecision as CuppingQualityDecision]}`
+                          : ""}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums font-medium">
+                        {session.totalScore == null
+                          ? "—"
+                          : session.totalScore.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="divide-y divide-border border border-border lg:hidden">
+              {rows.map(({ session, roastedLotCode, roastBatchCode }) => (
+                <li key={session.id}>
+                  <Link
+                    href={`/production/cupping/${session.id}`}
+                    className="flex min-h-14 flex-col justify-center gap-1.5 px-3 py-3 hover:bg-bg-subtle"
+                  >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-foreground">
-                        {roastedLotCode}
-                      </span>
-                      <span className="text-sm tabular-nums text-text-tertiary">
-                        {roastBatchCode}
-                      </span>
+                      <span className="font-medium">{roastedLotCode}</span>
                       <StatusBadge
                         label={
                           SESSION_STATUS_LABEL[session.status] ?? session.status
@@ -89,24 +142,22 @@ export default async function CuppingPage() {
                       {session.isDemo ? <DemoBadge /> : null}
                     </div>
                     <p className="text-xs text-text-tertiary">
-                      {session.cupperName ?? "未填评分者"}
+                      {roastBatchCode} · {session.cupperName ?? "未填评分者"}
                       {session.qualityDecision
-                        ? ` · 结论 ${QUALITY_DECISION_LABEL[session.qualityDecision as CuppingQualityDecision]}`
+                        ? ` · ${QUALITY_DECISION_LABEL[session.qualityDecision as CuppingQualityDecision]}`
                         : ""}
                     </p>
-                  </div>
-                  <p className="text-sm text-text-secondary">
-                    合计{" "}
-                    <MetricValue>
+                    <p className="text-sm tabular-nums text-text-secondary">
+                      合计{" "}
                       {session.totalScore == null
                         ? "—"
                         : session.totalScore.toFixed(2)}
-                    </MetricValue>
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     );

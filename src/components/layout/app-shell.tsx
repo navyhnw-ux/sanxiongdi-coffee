@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   findActiveGroup,
@@ -12,7 +12,11 @@ import {
   mobilePrimaryTabs,
   navGroups,
   type NavGroup,
+  type NavLeaf,
 } from "./nav-items";
+import { isPrimaryTabActive } from "@/lib/nav-ia";
+import { isSidebarGroupOpen, togglePeekedOpen } from "@/lib/nav-sidebar";
+import { scrollActiveSidebarLeafIntoView } from "@/lib/sidebar-scroll";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
@@ -21,28 +25,136 @@ import {
   type StudioRole,
 } from "@/lib/studio-roles";
 
+type StudioHeaderCtx = {
+  label: string;
+  isDemo: boolean;
+  href?: string;
+};
+
+const RECIPE_HREFS = new Set([
+  "/production/recipes",
+  "/production/blends",
+  "/production/packaging",
+]);
+
+function filterGroupsForRole(groups: NavGroup[], role: StudioRole): NavGroup[] {
+  if (canReadRecipeDetails(role)) return groups;
+  return groups.map((g) => {
+    if (g.id !== "production") return g;
+    return {
+      ...g,
+      items: g.items.filter((item) => !RECIPE_HREFS.has(item.href)),
+    };
+  });
+}
+
+/** 可滚动分组叶列表：打开时把当前激活项滚入可视区并明确高亮 */
+function SidebarGroupLeafList({
+  groupId,
+  items,
+  pathname,
+}: {
+  groupId: string;
+  items: NavLeaf[];
+  pathname: string;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    scrollActiveSidebarLeafIntoView(listRef.current);
+  }, [pathname, groupId, items]);
+
+  const activeHref = useMemo(() => {
+    let best: string | undefined;
+    for (const item of items) {
+      if (!isNavActive(pathname, item.href)) continue;
+      if (!best || item.href.length > best.length) best = item.href;
+    }
+    return best;
+  }, [items, pathname]);
+
+  return (
+    <ul
+      ref={listRef}
+      className="mt-0.5 max-h-[min(40vh,22rem)] space-y-0.5 overflow-y-auto pl-1"
+      data-sidebar-group={groupId}
+    >
+      {items.map((item) => {
+        const active = item.href === activeHref;
+        const ItemIcon = item.icon;
+        return (
+          <li key={`${groupId}-${item.href}-${item.label}`}>
+            <Link
+              href={item.href}
+              data-sidebar-leaf-active={active ? "true" : undefined}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+                active
+                  ? "border-l-2 border-sidebar-primary bg-sidebar-active font-medium text-sidebar-accent-foreground"
+                  : "border-l-2 border-transparent text-sidebar-foreground/80 hover:bg-sidebar-hover hover:text-sidebar-accent-foreground",
+              )}
+            >
+              {ItemIcon ? (
+                <ItemIcon className="size-3.5 opacity-80" aria-hidden />
+              ) : null}
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  /** 非激活组的手动 Peek；激活组始终展开 */
+  const [peekedOpen, setPeekedOpen] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
   const [role, setRole] = useState<StudioRole>("owner");
-  const [studioLabel, setStudioLabel] = useState("离线台账");
+  const [studioCtx, setStudioCtx] = useState<StudioHeaderCtx>({
+    label: "演示工作室",
+    isDemo: true,
+  });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/studio/members");
-        const json = await res.json();
-        if (!cancelled && json.ok && json.value?.studio?.role) {
-          setRole(json.value.studio.role as StudioRole);
+        const [membersRes, syncRes] = await Promise.all([
+          fetch("/api/studio/members"),
+          fetch("/api/studio/sync"),
+        ]);
+        const membersJson = await membersRes.json();
+        const syncJson = await syncRes.json();
+        if (cancelled) return;
+
+        if (membersJson.ok && membersJson.value?.studio?.role) {
+          setRole(membersJson.value.studio.role as StudioRole);
         }
-        if (!cancelled && json.ok && json.value?.mode === "cloud" && json.value?.studio?.name) {
-          setStudioLabel(String(json.value.studio.name));
+
+        if (syncJson.ok && syncJson.value) {
+          const v = syncJson.value as {
+            mode?: string;
+            studioName?: string | null;
+            studioId?: string | null;
+          };
+          if (v.mode === "local") {
+            setStudioCtx({ label: "演示工作室", isDemo: true });
+          } else if (v.studioName) {
+            setStudioCtx({ label: v.studioName, isDemo: false });
+          } else {
+            setStudioCtx({
+              label: "未选择工作室",
+              isDemo: false,
+              href: "/settings/studio",
+            });
+          }
         }
       } catch {
-        // keep default owner for offline preview
+        // 离线预览保持演示工作室
       }
     })();
     return () => {
@@ -50,13 +162,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const visibleGroups: NavGroup[] = useMemo(() => {
-    if (canReadRecipeDetails(role)) return navGroups;
-    return navGroups.filter((g) => g.id !== "recipes");
-  }, [role]);
+  const visibleGroups = useMemo(
+    () => filterGroupsForRole(navGroups, role),
+    [role],
+  );
+  const primaryGroups = useMemo(
+    () => visibleGroups.filter((g) => !g.secondary),
+    [visibleGroups],
+  );
+  const secondaryGroups = useMemo(
+    () => visibleGroups.filter((g) => g.secondary),
+    [visibleGroups],
+  );
 
   function toggleGroup(id: string) {
-    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+    setPeekedOpen((prev) => togglePeekedOpen(id, activeGroup?.id, prev));
   }
 
   const MoreIcon = mobileMoreIcon;
@@ -65,32 +185,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (!!activeGroup &&
       !mobilePrimaryTabs.some((g) => g.id === activeGroup.id));
 
+  const studioLine = (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <span className="truncate">
+        {formatDateZh()} ·{" "}
+        {studioCtx.href ? (
+          <Link href={studioCtx.href} className="underline-offset-2 hover:underline">
+            {studioCtx.label}
+          </Link>
+        ) : (
+          studioCtx.label
+        )}
+      </span>
+      {studioCtx.isDemo ? (
+        <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-text-tertiary">
+          演示
+        </span>
+      ) : null}
+    </span>
+  );
+
   return (
     <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[1440px]">
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
         <div className="border-b border-sidebar-border px-4 py-5">
           <p className="text-lg font-semibold tracking-tight text-sidebar-primary">
             三兄弟咖啡
           </p>
           <p className="mt-0.5 text-xs text-sidebar-foreground/70">
-            烘焙台账 · 曲线台
+            烘焙工作室管理
           </p>
         </div>
         <nav
           className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
           aria-label="主导航"
         >
-          {visibleGroups.map((group) => {
+          {primaryGroups.map((group) => {
             const GroupIcon = group.icon;
-            const isOpen = !collapsed[group.id];
+            const isWorkbench = group.id === "workbench";
+            const isOpen = isSidebarGroupOpen(
+              group.id,
+              activeGroup?.id,
+              peekedOpen,
+            );
             const groupActive = activeGroup?.id === group.id;
+
+            if (isWorkbench) {
+              return (
+                <div key={group.id} className="mb-1">
+                  <Link
+                    href={group.href}
+                    className={cn(
+                      "flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors",
+                      groupActive
+                        ? "bg-sidebar-active text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground/85 hover:bg-sidebar-hover",
+                    )}
+                  >
+                    <GroupIcon className="size-3.5 shrink-0" aria-hidden />
+                    {group.label}
+                  </Link>
+                </div>
+              );
+            }
+
             return (
               <div key={group.id} className="mb-1">
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   className={cn(
-                    "flex w-full min-h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
+                    "flex w-full min-h-11 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
                     groupActive
                       ? "bg-sidebar-active text-sidebar-accent-foreground"
                       : "text-sidebar-foreground/75 hover:bg-sidebar-hover",
@@ -108,88 +273,93 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 </button>
                 {isOpen ? (
-                  <ul className="mt-0.5 space-y-0.5 pl-1">
-                    {group.items.map((item) => {
-                      const active = isNavActive(pathname, item.href);
-                      const ItemIcon = item.icon;
-                      return (
-                        <li key={`${group.id}-${item.href}-${item.label}`}>
-                          <Link
-                            href={item.href}
-                            className={cn(
-                              "flex min-h-9 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
-                              active
-                                ? "bg-sidebar-active font-medium text-sidebar-accent-foreground"
-                                : "text-sidebar-foreground/80 hover:bg-sidebar-hover hover:text-sidebar-accent-foreground",
-                            )}
-                          >
-                            {ItemIcon ? (
-                              <ItemIcon className="size-3.5 opacity-80" aria-hidden />
-                            ) : null}
-                            {item.label}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <SidebarGroupLeafList
+                    groupId={group.id}
+                    items={group.items}
+                    pathname={pathname}
+                  />
                 ) : null}
               </div>
             );
           })}
         </nav>
-        <div className="border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-foreground/65">
-          机边只读 · 不下发控制指令
+        <div className="border-t border-sidebar-border p-2">
+          {secondaryGroups.map((group) => (
+            <div key={group.id}>
+              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-sidebar-foreground/55">
+                {group.label}
+              </p>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isNavActive(pathname, item.href);
+                  return (
+                    <li key={`sec-${item.href}`}>
+                      <Link
+                        href={item.href}
+                        className={cn(
+                          "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+                          active
+                            ? "bg-sidebar-active font-medium text-sidebar-accent-foreground"
+                            : "text-sidebar-foreground/75 hover:bg-sidebar-hover",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+          <p className="mt-2 px-2.5 text-[10px] text-sidebar-foreground/55">
+            机边只读 · 不下发控制指令
+          </p>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 border-b border-border bg-bg-elevated px-4 py-2.5 md:px-6">
           <div className="flex min-w-0 items-center justify-between gap-3">
-            <div className="min-w-0 md:hidden">
-              <p className="text-base font-semibold text-foreground">三兄弟咖啡</p>
-              <p className="truncate text-xs text-text-tertiary">
-                {formatDateZh()} · {studioLabel}
+            <div className="min-w-0 lg:hidden">
+              <p className="text-base font-semibold text-foreground">
+                三兄弟咖啡
               </p>
+              <p className="truncate text-xs text-text-tertiary">{studioLine}</p>
             </div>
-            <div className="hidden min-w-0 md:block">
-              <p className="text-sm text-text-secondary">
-                {formatDateZh()} · {studioLabel}
-              </p>
+            <div className="hidden min-w-0 text-sm text-text-secondary lg:block">
+              {studioLine}
             </div>
             <div className="flex items-center gap-2">
               <OfflineIndicator />
               <AuthStatus />
-              <button
-                type="button"
-                disabled
-                title="本轮没有全库搜索"
-                className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-bg-elevated text-text-tertiary"
-                aria-label="搜索未启用"
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-md border border-border bg-bg-elevated px-3 text-sm text-text-secondary transition hover:bg-bg-subtle"
               >
-                <Search className="size-4" />
-              </button>
-              <div
-                className="flex size-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-text-on-primary"
-                aria-hidden
-              >
-                三
-              </div>
+                账号
+              </Link>
             </div>
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] md:px-6 md:pt-6 md:pb-6">
+        <main className="min-w-0 flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] lg:px-6 lg:pt-6 lg:pb-6">
           {children}
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg-elevated pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg-elevated pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
           aria-label="底部导航"
         >
           <ul className="mx-auto grid max-w-lg grid-cols-5">
             {mobilePrimaryTabs.map((group) => {
               const active =
-                !moreOpen && activeGroup?.id === group.id;
+                !moreOpen &&
+                isPrimaryTabActive(
+                  pathname,
+                  group.id,
+                  group.href,
+                  activeGroup?.id,
+                );
               const Icon = group.icon;
               return (
                 <li key={group.id}>
@@ -231,7 +401,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {moreOpen ? (
           <div
-            className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/30 md:hidden"
+            className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/30 lg:hidden"
             role="presentation"
             onClick={() => setMoreOpen(false)}
           >
@@ -247,7 +417,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p className="text-sm font-semibold text-foreground">更多</p>
                 <button
                   type="button"
-                  className="inline-flex size-10 items-center justify-center rounded-md text-text-secondary"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-text-secondary"
                   onClick={() => setMoreOpen(false)}
                   aria-label="关闭"
                 >
@@ -255,8 +425,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <div className="space-y-4 p-4">
-                {visibleGroups
-                  .filter((g) => !mobilePrimaryTabs.some((t) => t.id === g.id))
+                {[...primaryGroups, ...secondaryGroups]
+                  .filter((g) => g.id !== "workbench")
                   .map((group) => (
                     <div key={group.id}>
                       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-tertiary">
@@ -268,7 +438,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <Link
                               href={item.href}
                               onClick={() => setMoreOpen(false)}
-                              className="flex min-h-12 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle"
+                              className="flex min-h-11 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle"
                             >
                               {item.label}
                             </Link>

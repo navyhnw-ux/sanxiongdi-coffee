@@ -85,7 +85,7 @@ export function SyncView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 md:px-6">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar title="数据同步" description="电脑与手机共用同一工作室台账">
         {state?.mode === "local" ? <DemoBadge /> : null}
         <button

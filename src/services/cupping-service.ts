@@ -13,6 +13,7 @@ import { err, ok, type Result } from "@/domain/result";
 import { withTransaction, type DbHandle } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
 import { DEMO_LABEL } from "@/data/demo";
+import { invalidateSnapshotsForBatch } from "@/services/analysis-snapshot-store";
 
 export type CuppingTemplateVersion = {
   id: string;
@@ -456,6 +457,13 @@ export function saveCuppingDraft(
       }
     }
 
+    invalidateSnapshotsForBatch(
+      db,
+      detail.session.roastBatchId,
+      ["cupping_changed"],
+      ownerId,
+    );
+
     const next = getCuppingSessionDetail(db, input.sessionId, ownerId);
     if (!next) throw new Error("session missing after save");
     return ok(next);
@@ -544,6 +552,13 @@ export function submitCuppingSession(
       qualityApplied: applied,
       totalScore: detail.session.totalScore,
     });
+
+    invalidateSnapshotsForBatch(
+      db,
+      detail.session.roastBatchId,
+      ["cupping_changed"],
+      ownerId,
+    );
 
     const next = getCuppingSessionDetail(db, input.sessionId, ownerId);
     if (!next) throw new Error("session missing after submit");

@@ -1,5 +1,6 @@
 import type { RoastBatchStatus } from "@/domain/roast-batch";
 import type { QualityTone } from "@/components/ui/status-badge";
+import type { StatusTone } from "@/components/ui/status-chip";
 
 export const ROAST_STATUS_LABEL: Record<RoastBatchStatus, string> = {
   draft: "草稿",
@@ -23,6 +24,22 @@ export function roastStatusTone(status: RoastBatchStatus): QualityTone {
       return "warning";
     default:
       return "neutral";
+  }
+}
+
+/** 列表/芯片直接用 StatusChip tone */
+export function roastStatusChipTone(status: RoastBatchStatus): StatusTone {
+  switch (status) {
+    case "completed":
+    case "roasting":
+      return "pass";
+    case "awaiting_review":
+    case "ready":
+      return "warn";
+    case "cancelled":
+      return "hold";
+    default:
+      return "idle";
   }
 }
 

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isResultErr } from "@/domain/result";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
 
 declare global {
@@ -29,15 +30,116 @@ export function ensureDefaultLocation(db: DatabaseSync, ownerId: string) {
   ).run(crypto.randomUUID(), ownerId, "MAIN", "主仓", now);
 }
 
-/** 既有库补列：finished_lots.reserved_bags（Sprint 6） */
-function ensureFinishedLotReservedColumn(db: DatabaseSync) {
-  const cols = db.prepare(`PRAGMA table_info(finished_lots)`).all() as Array<{
+function tableHasColumn(db: DatabaseSync, table: string, column: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
     name: string;
   }>;
-  if (cols.some((c) => c.name === "reserved_bags")) return;
+  return cols.some((c) => c.name === column);
+}
+
+/** 既有库补列：finished_lots.reserved_bags（Sprint 6） */
+function ensureFinishedLotReservedColumn(db: DatabaseSync) {
+  if (tableHasColumn(db, "finished_lots", "reserved_bags")) return;
   db.exec(
     `ALTER TABLE finished_lots ADD COLUMN reserved_bags INTEGER NOT NULL DEFAULT 0`,
   );
+}
+
+/** r8.2：成品质量分层袋数（P0-5） */
+function ensureFinishedLotQualityLayers(db: DatabaseSync) {
+  if (!tableHasColumn(db, "finished_lots", "pending_bags")) {
+    db.exec(
+      `ALTER TABLE finished_lots ADD COLUMN pending_bags INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+  if (!tableHasColumn(db, "finished_lots", "released_bags")) {
+    db.exec(
+      `ALTER TABLE finished_lots ADD COLUMN released_bags INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+  if (!tableHasColumn(db, "finished_lots", "rejected_bags")) {
+    db.exec(
+      `ALTER TABLE finished_lots ADD COLUMN rejected_bags INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+  if (!tableHasColumn(db, "finished_lots", "quarantined_bags")) {
+    db.exec(
+      `ALTER TABLE finished_lots ADD COLUMN quarantined_bags INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+  // 回填：旧数据按 quality_status 投影到分层（仅当全为 0）
+  db.exec(`
+    UPDATE finished_lots
+    SET pending_bags = on_hand_bags,
+        released_bags = 0,
+        rejected_bags = 0,
+        quarantined_bags = 0
+    WHERE pending_bags = 0 AND released_bags = 0 AND rejected_bags = 0
+      AND quarantined_bags = 0 AND on_hand_bags > 0
+      AND quality_status IN ('pending', 'retest');
+  `);
+  db.exec(`
+    UPDATE finished_lots
+    SET released_bags = on_hand_bags,
+        pending_bags = 0,
+        rejected_bags = 0,
+        quarantined_bags = 0
+    WHERE pending_bags = 0 AND released_bags = 0 AND rejected_bags = 0
+      AND quarantined_bags = 0 AND on_hand_bags > 0
+      AND quality_status = 'released';
+  `);
+  db.exec(`
+    UPDATE finished_lots
+    SET rejected_bags = on_hand_bags,
+        pending_bags = 0,
+        released_bags = 0,
+        quarantined_bags = 0
+    WHERE pending_bags = 0 AND released_bags = 0 AND rejected_bags = 0
+      AND quarantined_bags = 0 AND on_hand_bags > 0
+      AND quality_status = 'rejected';
+  `);
+  db.exec(`
+    UPDATE finished_lots
+    SET quarantined_bags = on_hand_bags,
+        pending_bags = 0,
+        released_bags = 0,
+        rejected_bags = 0
+    WHERE pending_bags = 0 AND released_bags = 0 AND rejected_bags = 0
+      AND quarantined_bags = 0 AND on_hand_bags > 0
+      AND quality_status = 'quarantined';
+  `);
+}
+
+/** r8.2：烘焙损耗字段（P1-4） */
+function ensureRoastBatchLossColumns(db: DatabaseSync) {
+  if (!tableHasColumn(db, "roast_batches", "loss_grams")) {
+    db.exec(`ALTER TABLE roast_batches ADD COLUMN loss_grams INTEGER`);
+  }
+  if (!tableHasColumn(db, "roast_batches", "loss_reason")) {
+    db.exec(`ALTER TABLE roast_batches ADD COLUMN loss_reason TEXT`);
+  }
+}
+
+/** AI V1.2：同炉实体键（既有库补列；新库已在 schema） */
+function ensureAiV12AnalysisColumns(db: DatabaseSync) {
+  if (!tableHasColumn(db, "roast_batches", "analysis_entity_key")) {
+    db.exec(`ALTER TABLE roast_batches ADD COLUMN analysis_entity_key TEXT`);
+  }
+}
+
+/** AI V1.2：经验晋升证据快照与知识语义（既有库补列） */
+function ensureExperienceEvidenceColumns(db: DatabaseSync) {
+  if (!tableHasColumn(db, "experience_records", "knowledge_kind")) {
+    db.exec(
+      `ALTER TABLE experience_records ADD COLUMN knowledge_kind TEXT NOT NULL DEFAULT 'observational_archive'`,
+    );
+  }
+  if (!tableHasColumn(db, "experience_records", "evidence_snapshot_json")) {
+    db.exec(`ALTER TABLE experience_records ADD COLUMN evidence_snapshot_json TEXT`);
+  }
+  if (!tableHasColumn(db, "experience_records", "promotion_rule_version")) {
+    db.exec(`ALTER TABLE experience_records ADD COLUMN promotion_rule_version TEXT`);
+  }
 }
 
 export type DbHandle = DatabaseSync;
@@ -67,6 +169,10 @@ export function openDatabase(
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(schemaSql());
   ensureFinishedLotReservedColumn(db);
+  ensureFinishedLotQualityLayers(db);
+  ensureRoastBatchLossColumns(db);
+  ensureAiV12AnalysisColumns(db);
+  ensureExperienceEvidenceColumns(db);
   if (options.seedDefaultLocation !== false) {
     ensureDefaultLocation(db, options.ownerId ?? LOCAL_OWNER_ID);
   }
@@ -96,10 +202,20 @@ export function openCloudScratchDatabase(ownerId: string): DatabaseSync {
   });
 }
 
+/**
+ * 开启 IMMEDIATE 事务。
+ * - 回调抛错 → ROLLBACK 再抛出
+ * - 回调返回 Result.err（`{ ok: false }`）→ ROLLBACK 并原样返回（P0-1）
+ * - 其余返回值 → COMMIT
+ */
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
   db.exec("BEGIN IMMEDIATE");
   try {
     const value = fn();
+    if (isResultErr(value)) {
+      db.exec("ROLLBACK");
+      return value;
+    }
     db.exec("COMMIT");
     return value;
   } catch (error) {

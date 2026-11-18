@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:unit": "vitest run src/domain",
     "test:integration": "vitest run src/services",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:migrations": "node scripts/check-migration-drift.mjs",
+    "check:migrations:remote": "node scripts/check-remote-migration-align.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -35,6 +37,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/dagre": "^0.7.54",

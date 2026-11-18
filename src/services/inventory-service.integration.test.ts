@@ -11,9 +11,12 @@ import {
   listMovements,
   postInventoryDocument,
   rebuildBalanceFromMovements,
+  releaseReservedQuantity,
   reserveReleasedQuantity,
   reverseInventoryDocument,
   releasePendingQuantity,
+  returnReleasedStock,
+  issueReleasedStock,
 } from "./inventory-service";
 
 function seedLot() {
@@ -273,6 +276,217 @@ describe("inventory posting integration", () => {
       expect(rebuilt.value.reservedQty).toBe(900);
       expect(rebuilt.value.onHandGrams).toBe(1000);
       expect(rebuilt.value.releasedQty).toBe(1000);
+    }
+  });
+
+  it("P1-2: return stock capped by issue document and lot/location", () => {
+    const { db, lot, location } = seedLot();
+    const draft = createGoodsReceiptDraft(db, {
+      idempotencyKey: "receipt-for-return-cap",
+      lines: [
+        {
+          greenBeanLotId: lot.id,
+          locationId: location.id,
+          quantityGrams: 5000,
+          qualityStatus: "released",
+        },
+      ],
+    });
+    expect(draft.ok).toBe(true);
+    if (!draft.ok) return;
+    expect(
+      postInventoryDocument(db, { documentId: draft.value.document.id }).ok,
+    ).toBe(true);
+
+    const issued = issueReleasedStock(db, {
+      greenBeanLotId: lot.id,
+      locationId: location.id,
+      quantityGrams: 1000,
+      idempotencyKey: "issue-for-return-cap",
+    });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+
+    expect(
+      returnReleasedStock(db, {
+        greenBeanLotId: lot.id,
+        locationId: location.id,
+        quantityGrams: 800,
+        idempotencyKey: "ret-1",
+        referenceDocumentId: issued.value.document.id,
+      }).ok,
+    ).toBe(true);
+
+    const over = returnReleasedStock(db, {
+      greenBeanLotId: lot.id,
+      locationId: location.id,
+      quantityGrams: 300,
+      idempotencyKey: "ret-over",
+      referenceDocumentId: issued.value.document.id,
+    });
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.code).toBe("INSUFFICIENT_STOCK");
+  });
+
+  it("releases green bean reservation and rebuilds with reservation_release", () => {
+    const { db, lot, location } = seedLot();
+    const draft = createGoodsReceiptDraft(db, {
+      idempotencyKey: "receipt-for-release-res",
+      lines: [
+        {
+          greenBeanLotId: lot.id,
+          locationId: location.id,
+          quantityGrams: 2000,
+          qualityStatus: "released",
+        },
+      ],
+    });
+    if (!draft.ok) throw new Error("draft");
+    postInventoryDocument(db, { documentId: draft.value.document.id });
+    expect(
+      reserveReleasedQuantity(db, {
+        greenBeanLotId: lot.id,
+        locationId: location.id,
+        quantityGrams: 500,
+        idempotencyKey: "res-then-release",
+      }).ok,
+    ).toBe(true);
+    expect(
+      releaseReservedQuantity(db, {
+        greenBeanLotId: lot.id,
+        locationId: location.id,
+        quantityGrams: 500,
+        idempotencyKey: "release-res-1",
+      }).ok,
+    ).toBe(true);
+    const rebuilt = rebuildBalanceFromMovements(
+      db,
+      lot.ownerId,
+      lot.id,
+      location.id,
+    );
+    expect(rebuilt.ok).toBe(true);
+    if (rebuilt.ok) {
+      expect(rebuilt.value.reservedQty).toBe(0);
+      expect(rebuilt.value.releasedQty).toBe(2000);
+    }
+  });
+
+  it("rebuild fails on unknown movement type", () => {
+    const { db, lot, location } = seedLot();
+    const draft = createGoodsReceiptDraft(db, {
+      idempotencyKey: "receipt-unknown-move",
+      lines: [
+        {
+          greenBeanLotId: lot.id,
+          locationId: location.id,
+          quantityGrams: 100,
+          qualityStatus: "pending",
+        },
+      ],
+    });
+    if (!draft.ok) throw new Error("draft");
+    postInventoryDocument(db, { documentId: draft.value.document.id });
+    db.prepare(
+      `INSERT INTO inventory_movements
+       (id, owner_id, document_id, document_line_id, green_bean_lot_id, location_id,
+        movement_type, quantity_grams, quality_status, direction, balance_after_on_hand, created_at)
+       VALUES (?, ?, ?, NULL, ?, ?, 'alien_type', 1, 'pending', 'in', 101, ?)`,
+    ).run(
+      crypto.randomUUID(),
+      lot.ownerId,
+      draft.value.document.id,
+      lot.id,
+      location.id,
+      new Date().toISOString(),
+    );
+    const rebuilt = rebuildBalanceFromMovements(
+      db,
+      lot.ownerId,
+      lot.id,
+      location.id,
+    );
+    expect(rebuilt.ok).toBe(false);
+  });
+
+  it("P0-1: reverse after quality release rolls back partial reversal writes", () => {
+    const { db, lot, location } = seedLot();
+    const draft = createGoodsReceiptDraft(db, {
+      idempotencyKey: "receipt-then-release-reverse",
+      lines: [
+        {
+          greenBeanLotId: lot.id,
+          locationId: location.id,
+          quantityGrams: 5000,
+          qualityStatus: "pending",
+        },
+      ],
+    });
+    expect(draft.ok).toBe(true);
+    if (!draft.ok) return;
+    expect(
+      postInventoryDocument(db, { documentId: draft.value.document.id }).ok,
+    ).toBe(true);
+    expect(
+      releasePendingQuantity(db, {
+        greenBeanLotId: lot.id,
+        locationId: location.id,
+        quantityGrams: 5000,
+        idempotencyKey: "release-all-for-reverse-fail",
+      }).ok,
+    ).toBe(true);
+
+    const beforeDocs = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_documents`)
+        .get() as { c: number }
+    ).c;
+    const beforeMoves = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_movements`)
+        .get() as { c: number }
+    ).c;
+
+    // 原单质量层已是 pending 行，放行后 pending=0；冲销按原行 pending 扣会失败
+    const reversed = reverseInventoryDocument(db, {
+      documentId: draft.value.document.id,
+      reason: "放行后不可按 pending 冲销",
+      idempotencyKey: "reverse-should-fully-rollback",
+    });
+    expect(reversed.ok).toBe(false);
+    if (!reversed.ok) {
+      expect(reversed.error.code).toBe("INSUFFICIENT_STOCK");
+    }
+
+    const afterDocs = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_documents`)
+        .get() as { c: number }
+    ).c;
+    const afterMoves = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM inventory_movements`)
+        .get() as { c: number }
+    ).c;
+    expect(afterDocs).toBe(beforeDocs);
+    expect(afterMoves).toBe(beforeMoves);
+
+    const original = db
+      .prepare(`SELECT status FROM inventory_documents WHERE id = ?`)
+      .get(draft.value.document.id) as { status: string };
+    expect(original.status).toBe("posted");
+
+    const rebuilt = rebuildBalanceFromMovements(
+      db,
+      lot.ownerId,
+      lot.id,
+      location.id,
+    );
+    expect(rebuilt.ok).toBe(true);
+    if (rebuilt.ok) {
+      expect(rebuilt.value.onHandGrams).toBe(5000);
+      expect(rebuilt.value.releasedQty).toBe(5000);
+      expect(rebuilt.value.pendingQty).toBe(0);
     }
   });
 

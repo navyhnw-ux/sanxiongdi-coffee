@@ -146,6 +146,8 @@ export type RoastBatch = {
   plannedInputGrams: number | null;
   actualInputGrams: number | null;
   dropOutputGrams: number | null;
+  lossGrams: number | null;
+  lossReason: string | null;
   outputMeasurePoint: string | null;
   targetNotes: string | null;
   cancelReason: string | null;

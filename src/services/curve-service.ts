@@ -14,6 +14,11 @@ import {
 } from "@/domain/curve-validation";
 import { detectCandidateEvents, type CandidateRoastEvent } from "@/domain/event-detection";
 import {
+  getBatchAnalysisEntityKey,
+  invalidateSnapshotsForBatch,
+  setBatchAnalysisEntityKey,
+} from "@/services/analysis-snapshot-store";
+import {
   parseGenericCsv,
   previewCsvHeaders,
   type ColumnMapping,
@@ -330,6 +335,17 @@ export function importCurveFile(
       JSON.stringify(built.value.candidateEvents),
       now,
       now,
+    );
+
+    // 同炉重导：以曲线文件 sha 作为实体键；已有键则保留，保证跨导入稳定
+    if (!getBatchAnalysisEntityKey(db, input.roastBatchId)) {
+      setBatchAnalysisEntityKey(db, input.roastBatchId, `file:${hash}`);
+    }
+    invalidateSnapshotsForBatch(
+      db,
+      input.roastBatchId,
+      ["curve_changed", "parse_changed"],
+      ownerId,
     );
 
     const file = mapFile(

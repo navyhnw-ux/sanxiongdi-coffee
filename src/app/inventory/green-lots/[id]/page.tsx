@@ -31,7 +31,7 @@ export default async function GreenLotDetailPage({
     const quality = primaryQualityLabel(lot);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title={lot.profileName}
           description={`供应商批次：${lot.supplierLotCode} · ${lot.supplierName}`}

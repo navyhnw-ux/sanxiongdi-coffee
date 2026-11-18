@@ -10,6 +10,7 @@ import {
   applyBalanceMutation,
   emptyBalanceProjection,
 } from "@/domain/inventory-posting";
+import { validateReturnAgainstIssueDocument } from "@/domain/return-against-issue";
 import { err, ok, type Result } from "@/domain/result";
 import { withTransaction } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
@@ -735,6 +736,99 @@ export function reserveReleasedQuantity(
   });
 }
 
+/** 释放生豆预留：reserved ↓，实物不变。 */
+export function releaseReservedQuantity(
+  db: DatabaseSync,
+  input: {
+    greenBeanLotId: string;
+    locationId: string;
+    quantityGrams: number;
+    idempotencyKey: string;
+  },
+  ownerId = LOCAL_OWNER_ID,
+): Result<{ document: InventoryDocument; balance: InventoryBalance }> {
+  if (!input.idempotencyKey.trim()) {
+    return err("INVALID_INPUT", "幂等键不能为空");
+  }
+  return withTransaction(db, () => {
+    const existing = db
+      .prepare(
+        `SELECT * FROM inventory_documents WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as Record<string, unknown> | undefined;
+    if (existing) {
+      const document = mapDocument(existing);
+      const balance = getOrCreateBalanceForUpdate(
+        db,
+        ownerId,
+        input.greenBeanLotId,
+        input.locationId,
+      );
+      return ok({ document, balance }, ["幂等：预留释放已处理"]);
+    }
+
+    const balance = getOrCreateBalanceForUpdate(
+      db,
+      ownerId,
+      input.greenBeanLotId,
+      input.locationId,
+    );
+    const mutated = applyBalanceMutation(balance, {
+      kind: "release_reservation",
+      quantityGrams: input.quantityGrams,
+    });
+    if (!mutated.ok) return mutated;
+
+    const documentId = crypto.randomUUID();
+    const now = nowIso();
+    db.prepare(
+      `INSERT INTO inventory_documents
+       (id, owner_id, document_type, status, idempotency_key, reference_document_id, notes, posted_at, created_at, updated_at)
+       VALUES (?, ?, 'reservation_release', 'posted', ?, NULL, ?, ?, ?, ?)`,
+    ).run(
+      documentId,
+      ownerId,
+      input.idempotencyKey,
+      `释放预留 ${input.quantityGrams} g`,
+      now,
+      now,
+      now,
+    );
+    persistBalance(db, balance, mutated.value);
+    db.prepare(
+      `INSERT INTO inventory_movements
+       (id, owner_id, document_id, document_line_id, green_bean_lot_id, location_id,
+        movement_type, quantity_grams, quality_status, direction, balance_after_on_hand, created_at)
+       VALUES (?, ?, ?, NULL, ?, ?, 'reservation_release', ?, 'released', 'in', ?, ?)`,
+    ).run(
+      crypto.randomUUID(),
+      ownerId,
+      documentId,
+      input.greenBeanLotId,
+      input.locationId,
+      input.quantityGrams,
+      mutated.value.onHandGrams,
+      now,
+    );
+
+    writeAudit(db, ownerId, "reservation_release", "inventory_balance", balance.id, {
+      quantityGrams: input.quantityGrams,
+    });
+
+    const document = mapDocument(
+      db
+        .prepare(`SELECT * FROM inventory_documents WHERE id = ?`)
+        .get(documentId) as Record<string, unknown>,
+    );
+    const refreshed = mapBalance(
+      db
+        .prepare(`SELECT * FROM inventory_balances WHERE id = ?`)
+        .get(balance.id) as Record<string, unknown>,
+    );
+    return ok({ document, balance: refreshed });
+  });
+}
+
 function listMovementsForDocument(db: DatabaseSync, documentId: string) {
   return (
     db
@@ -854,6 +948,19 @@ export function rebuildBalanceFromMovements(
       });
       if (!r.ok) return r;
       projection = r.value;
+    } else if (m.movementType === "reservation_release") {
+      const r = applyBalanceMutation(projection, {
+        kind: "release_reservation",
+        quantityGrams: m.quantityGrams,
+      });
+      if (!r.ok) return r;
+      projection = r.value;
+    } else {
+      return err(
+        "INVALID_INPUT",
+        `无法重建余额：未知流水类型 ${m.movementType}`,
+        { movementId: m.id, movementType: m.movementType },
+      );
     }
   }
   return ok(projection);
@@ -1016,6 +1123,53 @@ export function returnReleasedStockInTx(
   if (refDoc.documentType !== "roast_issue" || refDoc.status !== "posted") {
     return err("INVALID_INPUT", "退料必须关联已过账的烘焙领料单");
   }
+
+  const issueLines = (
+    db
+      .prepare(
+        `SELECT * FROM inventory_document_lines WHERE document_id = ? ORDER BY line_no`,
+      )
+      .all(refDoc.id) as Record<string, unknown>[]
+  ).map(mapDocumentLine);
+  const matchingLine = issueLines.find(
+    (l) =>
+      l.greenBeanLotId === input.greenBeanLotId &&
+      l.locationId === input.locationId,
+  );
+  if (!matchingLine) {
+    return err("INVALID_INPUT", "退料 Lot/仓位必须与原领料单据一致");
+  }
+
+  const alreadyReturned = Number(
+    (
+      db
+        .prepare(
+          `SELECT COALESCE(SUM(m.quantity_grams), 0) AS q
+           FROM inventory_movements m
+           JOIN inventory_documents d ON d.id = m.document_id
+           WHERE d.reference_document_id = ?
+             AND d.document_type = 'roast_return'
+             AND m.movement_type = 'roast_return'
+             AND m.green_bean_lot_id = ?
+             AND m.location_id = ?`,
+        )
+        .get(
+          refDoc.id,
+          input.greenBeanLotId,
+          input.locationId,
+        ) as { q: number }
+    ).q,
+  );
+  const againstIssue = validateReturnAgainstIssueDocument({
+    issueQuantityGrams: matchingLine.quantityGrams,
+    alreadyReturnedGrams: alreadyReturned,
+    returnGrams: input.quantityGrams,
+    issueLotId: matchingLine.greenBeanLotId,
+    issueLocationId: matchingLine.locationId,
+    returnLotId: input.greenBeanLotId,
+    returnLocationId: input.locationId,
+  });
+  if (!againstIssue.ok) return againstIssue;
 
   const balance = getOrCreateBalanceForUpdate(
     db,

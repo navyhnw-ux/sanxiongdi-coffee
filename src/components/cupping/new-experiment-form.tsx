@@ -41,6 +41,8 @@ export function NewExperimentForm({
   const [controlValue, setControlValue] = useState("");
   const [treatmentValue, setTreatmentValue] = useState("");
   const [unit, setUnit] = useState("°C");
+  const [confounder, setConfounder] = useState("");
+  const [replicateId, setReplicateId] = useState("");
   const [markDemo, setMarkDemo] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +69,10 @@ export function NewExperimentForm({
             },
           ],
           isDemo: markDemo,
+          replicateBatchIds: replicateId ? [replicateId] : [],
+          confounders: confounder.trim()
+            ? [{ name: confounder.trim(), notes: null }]
+            : [],
         }),
       });
       const json = await res.json();
@@ -137,6 +143,33 @@ export function NewExperimentForm({
           <Input className="min-h-11" value={treatmentValue} disabled={busy} onChange={(e) => setTreatmentValue(e.target.value)} />
         </Field>
       </div>
+
+      <Field label="重复批次（可选）">
+        <NativeSelect
+          className="min-h-11"
+          value={replicateId}
+          disabled={busy}
+          onChange={(e) => setReplicateId(e.target.value)}
+        >
+          <option value="">无</option>
+          {batches
+            .filter((b) => b.id !== controlId && b.id !== treatmentId)
+            .map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.batchCode}
+              </option>
+            ))}
+        </NativeSelect>
+      </Field>
+      <Field label="已知混杂因素（可选）">
+        <Input
+          className="min-h-11"
+          value={confounder}
+          disabled={busy}
+          onChange={(e) => setConfounder(e.target.value)}
+          placeholder="例如：豆批次水分差异"
+        />
+      </Field>
 
       <label className="inline-flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={markDemo} disabled={busy} onChange={(e) => setMarkDemo(e.target.checked)} />

@@ -28,13 +28,16 @@ export function ExperimentDetailView({
   const [detail, setDetail] = useState(initial);
   const [summary, setSummary] = useState("");
   const [outcome, setOutcome] = useState("");
+  const [counterexample, setCounterexample] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const completed = detail.experiment.status === "completed";
 
   async function onComplete() {
     setBusy(true);
     setError(null);
+    setInfo(null);
     try {
       const res = await fetch(
         `/api/experiments/${detail.experiment.id}/complete`,
@@ -44,6 +47,9 @@ export function ExperimentDetailView({
           body: JSON.stringify({
             summary,
             outcome: outcome || null,
+            counterexamples: counterexample.trim()
+              ? [{ summary: counterexample.trim() }]
+              : [],
           }),
         },
       );
@@ -63,6 +69,34 @@ export function ExperimentDetailView({
     }
   }
 
+  async function onArchiveExperience() {
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const res = await fetch("/api/experiences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ experimentId: detail.experiment.id }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setError(
+          explainDomainError(json.error?.code, json.error?.message) ||
+            explainHttpFailure(res.status),
+        );
+        return;
+      }
+      setInfo(
+        `已归档经验（${json.value.status}），≠执行规则；须人工审核后才可晋升为知识。`,
+      );
+    } catch {
+      setError(explainHttpFailure(500));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const description = [
     detail.experiment.code,
     detail.experiment.hypothesis
@@ -73,7 +107,7 @@ export function ExperimentDetailView({
     .join(" · ");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar title={detail.experiment.title} description={description}>
         <StatusBadge
           label={
@@ -119,6 +153,33 @@ export function ExperimentDetailView({
         <FormAlert tone="danger" title="操作失败">
           {error}
         </FormAlert>
+      ) : null}
+      {info ? (
+        <FormAlert tone="info" title="经验归档">
+          {info}
+        </FormAlert>
+      ) : null}
+
+      {(detail.batchLinks?.length ?? 0) > 0 ||
+      (detail.confounders?.length ?? 0) > 0 ? (
+        <section className="flex flex-col gap-2 border-b border-border pb-4">
+          <h2 className="text-sm font-medium text-text-secondary">
+            批次链接与混杂因素
+          </h2>
+          <ul className="text-sm text-text-secondary">
+            {(detail.batchLinks ?? []).map((l) => (
+              <li key={l.id}>
+                · {l.role}：{l.batchCode}
+              </li>
+            ))}
+            {(detail.confounders ?? []).map((c) => (
+              <li key={c.id}>
+                · 混杂：{c.name}
+                {c.notes ? `（${c.notes}）` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section className="flex flex-col gap-2 border-b border-border pb-4">
@@ -188,6 +249,15 @@ export function ExperimentDetailView({
                 placeholder="如：支持假设 / 不支持 / 需复测"
               />
             </Field>
+            <Field label="反例记录（可选）">
+              <Input
+                className="min-h-11"
+                value={counterexample}
+                disabled={busy}
+                onChange={(e) => setCounterexample(e.target.value)}
+                placeholder="失败/反例简述，供经验晋升审核"
+              />
+            </Field>
             <Button
               type="button"
               className="min-h-11 w-fit"
@@ -198,7 +268,27 @@ export function ExperimentDetailView({
               标记实验完成
             </Button>
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-col gap-3">
+            {(detail.counterexamples?.length ?? 0) > 0 ? (
+              <ul className="text-sm text-text-secondary">
+                {detail.counterexamples.map((c) => (
+                  <li key={c.id}>· 反例：{c.summary}</li>
+                ))}
+              </ul>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-fit"
+              disabled={busy}
+              onClick={() => void onArchiveExperience()}
+            >
+              {busy ? <Loader2 className="animate-spin" /> : null}
+              归档为经验（须人工审核，不改执行参数）
+            </Button>
+          </div>
+        )}
       </section>
     </div>
   );

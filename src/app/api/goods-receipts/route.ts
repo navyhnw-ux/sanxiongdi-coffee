@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi } from "@/db/runtime";
+import { studioApi, studioApiRead } from "@/db/runtime";
 import type { QualityStatus } from "@/domain/types";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import {
@@ -10,7 +10,7 @@ import {
 } from "@/services/inventory-service";
 
 export async function GET() {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     const docs = listDocuments(db, ownerId).filter(
       (d) => d.documentType === "goods_receipt" || d.documentType === "reversal",
     );

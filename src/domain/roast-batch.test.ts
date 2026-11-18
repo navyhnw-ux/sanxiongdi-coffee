@@ -5,6 +5,8 @@ import {
   evaluateCompleteness,
   nextBatchCode,
   validateActualInputGrams,
+  validateDropNotAboveActual,
+  validateFinishMassBalance,
   validateReturnGrams,
   validateReturnPreservesActualInput,
 } from "./roast-batch";
@@ -55,6 +57,50 @@ describe("issue / return conservation", () => {
 
     const over = validateReturnPreservesActualInput(501, 5000, 0, 4500);
     expect(over.ok).toBe(false);
+  });
+});
+
+describe("P1-4 finish mass balance", () => {
+  it("rejects drop above actual", () => {
+    expect(validateDropNotAboveActual(4800, 5000).ok).toBe(false);
+    expect(
+      validateFinishMassBalance({
+        netIssuedGrams: 4800,
+        actualInputGrams: 4800,
+        dropOutputGrams: 5000,
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("requires leftover returned before finish", () => {
+    const result = validateFinishMassBalance({
+      netIssuedGrams: 5000,
+      actualInputGrams: 4800,
+      dropOutputGrams: 4100,
+      lossReason: "水分散失",
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("CONFLICT");
+  });
+
+  it("requires loss reason when loss > 0", () => {
+    const result = validateFinishMassBalance({
+      netIssuedGrams: 4800,
+      actualInputGrams: 4800,
+      dropOutputGrams: 4100,
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("accepts balanced finish with loss reason", () => {
+    const result = validateFinishMassBalance({
+      netIssuedGrams: 4800,
+      actualInputGrams: 4800,
+      dropOutputGrams: 4100,
+      lossReason: "水分散失",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.lossGrams).toBe(700);
   });
 });
 

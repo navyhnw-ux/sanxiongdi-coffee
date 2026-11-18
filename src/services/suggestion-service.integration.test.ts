@@ -89,10 +89,59 @@ function makeRoastingBatch(
   return batch.value.batch;
 }
 
+function markAwaitingReview(
+  db: ReturnType<typeof openMemoryDatabase>,
+  batchId: string,
+) {
+  db.prepare(
+    `UPDATE roast_batches SET status = 'awaiting_review', updated_at = ? WHERE id = ?`,
+  ).run(new Date().toISOString(), batchId);
+}
+
 describe("suggestion service integration", () => {
-  it("retrieves same-machine history and labels suggestions as experimental", () => {
+  it("excludes demo curves from formal history peers", () => {
     const db = openMemoryDatabase();
     const { lot, location } = seedLot(db);
+    const curveText = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "fixtures/curves/artisan-ethiopia-sidama-demo.tsv",
+      ),
+      "utf8",
+    );
+
+    const a = makeRoastingBatch(db, lot.id, location.id, 5000, "demo-a");
+    const b = makeRoastingBatch(db, lot.id, location.id, 5100, "demo-b");
+    for (const batch of [a, b]) {
+      markAwaitingReview(db, batch.id);
+      const imported = importCurveFile(db, {
+        roastBatchId: batch.id,
+        filename: "artisan-ethiopia-sidama-demo.tsv",
+        text: curveText,
+        isDemo: true,
+      });
+      expect(imported.ok).toBe(true);
+    }
+
+    const similar = findSimilarBatches(db, a.id);
+    expect(similar.ok).toBe(true);
+    if (!similar.ok) return;
+    expect(similar.value.similar.length).toBe(0);
+
+    const report = generateBatchSuggestions(db, a.id, undefined, {
+      persist: true,
+    });
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    expect(report.value.isDemoContext).toBe(true);
+    expect(report.value.evidenceLevel.isProbability).toBe(false);
+    expect(report.value.analysisSnapshot.historyCandidates.length).toBe(0);
+    expect(report.value.aiExplain.autonomousResearchEnabled).toBe(false);
+  });
+
+  it("retrieves same-machine non-demo history and labels suggestions as experimental", () => {
+    const db = openMemoryDatabase();
+    const { lot, location } = seedLot(db, 40000);
     const curveText = fs.readFileSync(
       path.join(
         process.cwd(),
@@ -106,11 +155,12 @@ describe("suggestion service integration", () => {
     const c = makeRoastingBatch(db, lot.id, location.id, 4900, "c");
 
     for (const batch of [a, b, c]) {
+      markAwaitingReview(db, batch.id);
       const imported = importCurveFile(db, {
         roastBatchId: batch.id,
-        filename: "artisan-ethiopia-sidama-demo.tsv",
+        filename: "artisan-ethiopia-sidama.tsv",
         text: curveText,
-        isDemo: true,
+        isDemo: false,
       });
       expect(imported.ok).toBe(true);
     }
@@ -124,6 +174,7 @@ describe("suggestion service integration", () => {
         (m) => m.machineId === similar.value.subject.machineId,
       ),
     ).toBe(true);
+    expect(similar.value.similar.every((m) => !m.isDemo)).toBe(true);
 
     const report = generateBatchSuggestions(db, a.id, undefined, {
       persist: true,
@@ -139,10 +190,14 @@ describe("suggestion service integration", () => {
     expect(report.value.recommendations.some((r) => r.level === "L4")).toBe(
       false,
     );
-    expect(report.value.isDemoContext).toBe(true);
+    expect(report.value.evidenceLevel.isProbability).toBe(false);
+    expect(report.value.analysisSnapshot.schemaVersion).toBeTruthy();
+    expect(report.value.isDemoContext).toBe(false);
 
     const stored = db
-      .prepare(`SELECT COUNT(*) AS c FROM suggestion_runs WHERE roast_batch_id = ?`)
+      .prepare(
+        `SELECT COUNT(*) AS c FROM suggestion_runs WHERE roast_batch_id = ?`,
+      )
       .get(a.id) as { c: number };
     expect(Number(stored.c)).toBe(1);
   });

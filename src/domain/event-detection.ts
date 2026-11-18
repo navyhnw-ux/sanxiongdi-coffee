@@ -3,13 +3,21 @@ import type { RoastEvent, RoastSample } from "./types";
 
 export const EVENT_DETECTION_ALGORITHM_VERSION = "event-detect-v1";
 
+/**
+ * 算法候选强度（规则标签，非概率、非模型 confidence）。
+ * 未经人工确认不得冒充正式事件；TP（回温）≠ Yellow（转黄）。
+ */
+export type CandidateStrength = "low" | "medium";
+
 export type CandidateRoastEvent = RoastEvent & {
-  confidence: number;
+  candidateStrength: CandidateStrength;
   reason: string;
+  algorithmVersion: string;
 };
 
 /**
  * 仅生成候选：回温点 ≈ Charge 后 BT 局部最低点。不覆盖人工确认事件。
+ * 不产出 Yellow；不发明 FCS/Drop。
  */
 export function detectCandidateEvents(
   samples: RoastSample[],
@@ -42,8 +50,9 @@ export function detectCandidateEvents(
       tSeconds: min.tSeconds,
       temperatureC: min.btC,
       source: "algorithm_suggested",
-      confidence: 0.55,
-      reason: `Charge 后 ${window}s 内 BT 最低点（算法候选，须人工确认）`,
+      candidateStrength: "medium",
+      algorithmVersion: EVENT_DETECTION_ALGORITHM_VERSION,
+      reason: `Charge 后 ${window}s 内 BT 最低点（算法候选 TP≠Yellow，须人工确认）`,
     },
   ]);
 }

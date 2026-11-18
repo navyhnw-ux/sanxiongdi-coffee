@@ -149,7 +149,7 @@ export function CuppingSessionWorkspace({
   const templateLabel = `模板 ${detail.template.templateName} @${detail.template.versionLabel}`;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar
         title={`杯测 · ${detail.roastedLotCode}`}
         description={`先记录观察再评分；缺陷标签不自动推断唯一病因。${templateLabel}`}

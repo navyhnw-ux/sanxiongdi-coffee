@@ -229,73 +229,73 @@ export function createPreRoastBlendPlan(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<ProductionRunDetail> {
-  const existing = db
-    .prepare(
-      `SELECT id FROM production_runs WHERE owner_id = ? AND idempotency_key = ?`,
-    )
-    .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
-  if (existing) {
-    const detail = getRunDetail(db, existing.id, ownerId);
-    if (detail) return ok(detail);
-  }
-
-  const version = db
-    .prepare(
-      `SELECT v.*, r.production_mode
-       FROM recipe_versions v
-       JOIN recipes r ON r.id = v.recipe_id
-       WHERE v.id = ? AND r.owner_id = ?`,
-    )
-    .get(input.recipeVersionId, ownerId) as Record<string, unknown> | undefined;
-  if (!version) return err("NOT_FOUND", "找不到配方版本");
-  if (version.status !== "published") {
-    return err("CONFLICT", "仅已发布配方版本可用于生产");
-  }
-  if ((version.production_mode as ProductionMode) !== "pre_roast_blend") {
-    return err("INVALID_INPUT", "该版本不是烘焙前拼配配方");
-  }
-
-  const ingredients = db
-    .prepare(
-      `SELECT * FROM recipe_ingredients WHERE recipe_version_id = ? ORDER BY line_no`,
-    )
-    .all(input.recipeVersionId) as Record<string, unknown>[];
-
-  const plan = calculateBlendIngredientPlan(
-    input.targetInputGrams,
-    ingredients.map((ing) => ({
-      lineNo: Number(ing.line_no),
-      name: String(ing.display_name),
-      targetRatioBps: Number(ing.target_ratio_bps),
-      ingredientKind: "green_lot" as const,
-    })),
-    Number(version.ratio_tolerance_bps),
-  );
-  if (!plan.ok) return plan;
-  if (input.lots.length !== plan.value.length) {
-    return err(
-      "INVALID_INPUT",
-      `须为每条原料指定生豆 Lot（需要 ${plan.value.length} 个）`,
-    );
-  }
-
-  for (let i = 0; i < plan.value.length; i++) {
-    const lotId = input.lots[i]!.greenBeanLotId;
-    const lot = db
-      .prepare(`SELECT id FROM green_bean_lots WHERE id = ? AND owner_id = ?`)
-      .get(lotId, ownerId);
-    if (!lot) return err("NOT_FOUND", `找不到生豆 Lot ${lotId}`);
-  }
-
-  const cost = calculatePostRoastBlendCost(
-    plan.value.map((line, i) => ({
-      quantityGrams: line.plannedGrams,
-      unitCostPerGramMinor: input.lots[i]!.unitCostPerGramMinor ?? 0,
-    })),
-  );
-  if (!cost.ok) return cost;
-
   return withTransaction(db, () => {
+    const existing = db
+      .prepare(
+        `SELECT id FROM production_runs WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
+    if (existing) {
+      const detail = getRunDetail(db, existing.id, ownerId);
+      if (detail) return ok(detail, ["幂等：生产计划已存在"]);
+    }
+
+    const version = db
+      .prepare(
+        `SELECT v.*, r.production_mode
+         FROM recipe_versions v
+         JOIN recipes r ON r.id = v.recipe_id
+         WHERE v.id = ? AND r.owner_id = ?`,
+      )
+      .get(input.recipeVersionId, ownerId) as Record<string, unknown> | undefined;
+    if (!version) return err("NOT_FOUND", "找不到配方版本");
+    if (version.status !== "published") {
+      return err("CONFLICT", "仅已发布配方版本可用于生产");
+    }
+    if ((version.production_mode as ProductionMode) !== "pre_roast_blend") {
+      return err("INVALID_INPUT", "该版本不是烘焙前拼配配方");
+    }
+
+    const ingredients = db
+      .prepare(
+        `SELECT * FROM recipe_ingredients WHERE recipe_version_id = ? ORDER BY line_no`,
+      )
+      .all(input.recipeVersionId) as Record<string, unknown>[];
+
+    const plan = calculateBlendIngredientPlan(
+      input.targetInputGrams,
+      ingredients.map((ing) => ({
+        lineNo: Number(ing.line_no),
+        name: String(ing.display_name),
+        targetRatioBps: Number(ing.target_ratio_bps),
+        ingredientKind: "green_lot" as const,
+      })),
+      Number(version.ratio_tolerance_bps),
+    );
+    if (!plan.ok) return plan;
+    if (input.lots.length !== plan.value.length) {
+      return err(
+        "INVALID_INPUT",
+        `须为每条原料指定生豆 Lot（需要 ${plan.value.length} 个）`,
+      );
+    }
+
+    for (let i = 0; i < plan.value.length; i++) {
+      const lotId = input.lots[i]!.greenBeanLotId;
+      const lot = db
+        .prepare(`SELECT id FROM green_bean_lots WHERE id = ? AND owner_id = ?`)
+        .get(lotId, ownerId);
+      if (!lot) return err("NOT_FOUND", `找不到生豆 Lot ${lotId}`);
+    }
+
+    const cost = calculatePostRoastBlendCost(
+      plan.value.map((line, i) => ({
+        quantityGrams: line.plannedGrams,
+        unitCostPerGramMinor: input.lots[i]!.unitCostPerGramMinor ?? 0,
+      })),
+    );
+    if (!cost.ok) return cost;
+
     const now = new Date().toISOString();
     const runId = crypto.randomUUID();
     const code = `PR-PRE-${Date.now().toString(36).toUpperCase()}`;
@@ -388,91 +388,98 @@ export function runPostRoastBlend(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<ProductionRunDetail> {
-  const existing = db
-    .prepare(
-      `SELECT id FROM production_runs WHERE owner_id = ? AND idempotency_key = ?`,
-    )
-    .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
-  if (existing) {
-    const detail = getRunDetail(db, existing.id, ownerId);
-    if (detail) return ok(detail);
-  }
+  return withTransaction(db, () => {
+    const existing = db
+      .prepare(
+        `SELECT id FROM production_runs WHERE owner_id = ? AND idempotency_key = ?`,
+      )
+      .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
+    if (existing) {
+      const detail = getRunDetail(db, existing.id, ownerId);
+      if (detail) return ok(detail, ["幂等：后拼配已处理"]);
+    }
 
-  const version = db
-    .prepare(
-      `SELECT v.*, r.production_mode, r.name AS recipe_name
-       FROM recipe_versions v
-       JOIN recipes r ON r.id = v.recipe_id
-       WHERE v.id = ? AND r.owner_id = ?`,
-    )
-    .get(input.recipeVersionId, ownerId) as Record<string, unknown> | undefined;
-  if (!version) return err("NOT_FOUND", "找不到配方版本");
-  if (version.status !== "published") {
-    return err("CONFLICT", "仅已发布配方版本可用于生产");
-  }
-  if ((version.production_mode as ProductionMode) !== "post_roast_blend") {
-    return err("INVALID_INPUT", "该版本不是烘焙后拼配配方");
-  }
+    const version = db
+      .prepare(
+        `SELECT v.*, r.production_mode, r.name AS recipe_name
+         FROM recipe_versions v
+         JOIN recipes r ON r.id = v.recipe_id
+         WHERE v.id = ? AND r.owner_id = ?`,
+      )
+      .get(input.recipeVersionId, ownerId) as Record<string, unknown> | undefined;
+    if (!version) return err("NOT_FOUND", "找不到配方版本");
+    if (version.status !== "published") {
+      return err("CONFLICT", "仅已发布配方版本可用于生产");
+    }
+    if ((version.production_mode as ProductionMode) !== "post_roast_blend") {
+      return err("INVALID_INPUT", "该版本不是烘焙后拼配配方");
+    }
 
-  const ingredients = db
-    .prepare(
-      `SELECT * FROM recipe_ingredients WHERE recipe_version_id = ? ORDER BY line_no`,
-    )
-    .all(input.recipeVersionId) as Record<string, unknown>[];
+    const ingredients = db
+      .prepare(
+        `SELECT * FROM recipe_ingredients WHERE recipe_version_id = ? ORDER BY line_no`,
+      )
+      .all(input.recipeVersionId) as Record<string, unknown>[];
 
-  const plan = calculateBlendIngredientPlan(
-    input.targetInputGrams,
-    ingredients.map((ing) => ({
-      lineNo: Number(ing.line_no),
-      name: String(ing.display_name),
-      targetRatioBps: Number(ing.target_ratio_bps),
-      ingredientKind: "roasted_lot" as const,
-    })),
-    Number(version.ratio_tolerance_bps),
-  );
-  if (!plan.ok) return plan;
-  if (input.lots.length !== plan.value.length) {
-    return err(
-      "INVALID_INPUT",
-      `须为每条原料指定熟豆 Lot（需要 ${plan.value.length} 个）`,
+    const plan = calculateBlendIngredientPlan(
+      input.targetInputGrams,
+      ingredients.map((ing) => ({
+        lineNo: Number(ing.line_no),
+        name: String(ing.display_name),
+        targetRatioBps: Number(ing.target_ratio_bps),
+        ingredientKind: "roasted_lot" as const,
+      })),
+      Number(version.ratio_tolerance_bps),
     );
-  }
-
-  const resolvedLots: Array<{
-    line: (typeof plan.value)[number];
-    lot: Record<string, unknown>;
-    unitCost: number;
-  }> = [];
-  for (let idx = 0; idx < plan.value.length; idx++) {
-    const line = plan.value[idx]!;
-    const lotId = input.lots[idx]!.roastedLotId;
-    const lot = db
-      .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
-      .get(lotId, ownerId) as Record<string, unknown> | undefined;
-    if (!lot) return err("NOT_FOUND", `找不到熟豆 Lot ${lotId}`);
-    const onHand = Number(lot.on_hand_grams);
-    if (onHand < line.plannedGrams) {
+    if (!plan.ok) return plan;
+    if (input.lots.length !== plan.value.length) {
       return err(
-        "INSUFFICIENT_STOCK",
-        `${lot.lot_code} 可用 ${onHand}g，需要 ${line.plannedGrams}g`,
+        "INVALID_INPUT",
+        `须为每条原料指定熟豆 Lot（需要 ${plan.value.length} 个）`,
       );
     }
-    resolvedLots.push({
-      line,
-      lot,
-      unitCost: input.lots[idx]!.unitCostPerGramMinor ?? 0,
-    });
-  }
 
-  const cost = calculatePostRoastBlendCost(
-    resolvedLots.map((r) => ({
-      quantityGrams: r.line.plannedGrams,
-      unitCostPerGramMinor: r.unitCost,
-    })),
-  );
-  if (!cost.ok) return cost;
+    const resolvedLots: Array<{
+      line: (typeof plan.value)[number];
+      lot: Record<string, unknown>;
+      unitCost: number;
+    }> = [];
+    for (let idx = 0; idx < plan.value.length; idx++) {
+      const line = plan.value[idx]!;
+      const lotId = input.lots[idx]!.roastedLotId;
+      const lot = db
+        .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
+        .get(lotId, ownerId) as Record<string, unknown> | undefined;
+      if (!lot) return err("NOT_FOUND", `找不到熟豆 Lot ${lotId}`);
+      if (String(lot.quality_status) !== "released") {
+        return err(
+          "QUALITY_BLOCKED",
+          `${lot.lot_code} 未放行，不可用于拼配`,
+          { qualityStatus: lot.quality_status },
+        );
+      }
+      const onHand = Number(lot.on_hand_grams);
+      if (onHand < line.plannedGrams) {
+        return err(
+          "INSUFFICIENT_STOCK",
+          `${lot.lot_code} 可用 ${onHand}g，需要 ${line.plannedGrams}g`,
+        );
+      }
+      resolvedLots.push({
+        line,
+        lot,
+        unitCost: input.lots[idx]!.unitCostPerGramMinor ?? 0,
+      });
+    }
 
-  return withTransaction(db, () => {
+    const cost = calculatePostRoastBlendCost(
+      resolvedLots.map((r) => ({
+        quantityGrams: r.line.plannedGrams,
+        unitCostPerGramMinor: r.unitCost,
+      })),
+    );
+    if (!cost.ok) return cost;
+
     const now = new Date().toISOString();
     const runId = crypto.randomUUID();
     const code = `PR-BLEND-${Date.now().toString(36).toUpperCase()}`;
@@ -604,16 +611,6 @@ export function runPackagingProduction(
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<ProductionRunDetail> {
-  const existing = db
-    .prepare(
-      `SELECT id FROM production_runs WHERE owner_id = ? AND idempotency_key = ?`,
-    )
-    .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
-  if (existing) {
-    const detail = getRunDetail(db, existing.id, ownerId);
-    if (detail) return ok(detail);
-  }
-
   if (input.goodBags > input.targetBags) {
     return err("INVALID_INPUT", "合格袋数不能超过目标袋数");
   }
@@ -621,92 +618,107 @@ export function runPackagingProduction(
     return err("INVALID_INPUT", "合格袋数须为正整数");
   }
 
-  const bom = db
-    .prepare(`SELECT * FROM packaging_boms WHERE id = ? AND owner_id = ?`)
-    .get(input.packagingBomId, ownerId) as Record<string, unknown> | undefined;
-  if (!bom) return err("NOT_FOUND", "找不到包装 BOM");
-
-  const bomLines = db
-    .prepare(
-      `SELECT * FROM packaging_bom_lines WHERE packaging_bom_id = ? ORDER BY line_no`,
-    )
-    .all(input.packagingBomId) as Record<string, unknown>[];
-
-  const req = calculatePackagingRequirement(input.goodBags, {
-    netWeightGrams: Number(bom.net_weight_grams),
-    allowedLossBps: Number(bom.allowed_loss_bps),
-    materials: bomLines.map((l) => ({
-      materialCode: String(l.material_code),
-      quantityPerBag: Number(l.quantity_per_bag),
-      unit: String(l.unit),
-    })),
-  });
-  if (!req.ok) return req;
-
-  const lossGrams = input.lossGrams ?? 0;
-  if (lossGrams < 0 || !Number.isInteger(lossGrams)) {
-    return err("INVALID_INPUT", "损耗克数无效");
-  }
-  if (lossGrams > 0 && !input.lossReason?.trim()) {
-    return err("INVALID_INPUT", "有损耗时须填写差异原因（破袋/超差/残留等）");
-  }
-  if (lossGrams > req.value.allowedLossGrams) {
-    return err(
-      "INVALID_INPUT",
-      `损耗 ${lossGrams}g 超过 BOM 允许上限 ${req.value.allowedLossGrams}g`,
-    );
-  }
-
-  const coffeeNeeded = req.value.coffeeGramsNeeded + lossGrams;
-
-  const lot = db
-    .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
-    .get(input.roastedLotId, ownerId) as Record<string, unknown> | undefined;
-  if (!lot) return err("NOT_FOUND", "找不到熟豆散豆 Lot");
-  if (Number(lot.on_hand_grams) < coffeeNeeded) {
-    return err(
-      "INSUFFICIENT_STOCK",
-      `散豆不足：可用 ${lot.on_hand_grams}g，需要 ${coffeeNeeded}g`,
-    );
-  }
-
-  const materialsResolved: Array<{
-    need: (typeof req.value.materials)[number];
-    mat: Record<string, unknown>;
-  }> = [];
-  for (const need of req.value.materials) {
-    const mat = db
+  return withTransaction(db, () => {
+    const existing = db
       .prepare(
-        `SELECT * FROM packaging_materials WHERE owner_id = ? AND code = ?`,
+        `SELECT id FROM production_runs WHERE owner_id = ? AND idempotency_key = ?`,
       )
-      .get(ownerId, need.materialCode) as Record<string, unknown> | undefined;
-    if (!mat) return err("NOT_FOUND", `找不到包材 ${need.materialCode}`);
-    if (Number(mat.on_hand_qty) < need.quantityNeeded) {
+      .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
+    if (existing) {
+      const detail = getRunDetail(db, existing.id, ownerId);
+      if (detail) return ok(detail, ["幂等：包装生产已处理"]);
+    }
+
+    const bom = db
+      .prepare(`SELECT * FROM packaging_boms WHERE id = ? AND owner_id = ?`)
+      .get(input.packagingBomId, ownerId) as Record<string, unknown> | undefined;
+    if (!bom) return err("NOT_FOUND", "找不到包装 BOM");
+
+    const bomLines = db
+      .prepare(
+        `SELECT * FROM packaging_bom_lines WHERE packaging_bom_id = ? ORDER BY line_no`,
+      )
+      .all(input.packagingBomId) as Record<string, unknown>[];
+
+    const req = calculatePackagingRequirement(input.goodBags, {
+      netWeightGrams: Number(bom.net_weight_grams),
+      allowedLossBps: Number(bom.allowed_loss_bps),
+      materials: bomLines.map((l) => ({
+        materialCode: String(l.material_code),
+        quantityPerBag: Number(l.quantity_per_bag),
+        unit: String(l.unit),
+      })),
+    });
+    if (!req.ok) return req;
+
+    const lossGrams = input.lossGrams ?? 0;
+    if (lossGrams < 0 || !Number.isInteger(lossGrams)) {
+      return err("INVALID_INPUT", "损耗克数无效");
+    }
+    if (lossGrams > 0 && !input.lossReason?.trim()) {
+      return err("INVALID_INPUT", "有损耗时须填写差异原因（破袋/超差/残留等）");
+    }
+    if (lossGrams > req.value.allowedLossGrams) {
       return err(
-        "INSUFFICIENT_STOCK",
-        `包材 ${need.materialCode} 不足：可用 ${mat.on_hand_qty}，需要 ${need.quantityNeeded}`,
+        "INVALID_INPUT",
+        `损耗 ${lossGrams}g 超过 BOM 允许上限 ${req.value.allowedLossGrams}g`,
       );
     }
-    materialsResolved.push({ need, mat });
-  }
 
-  const roastedUnit = input.roastedUnitCostPerGramMinor ?? 0;
-  const coffeeCost = coffeeNeeded * roastedUnit;
-  let materialCost = 0;
-  for (const { need, mat } of materialsResolved) {
-    materialCost += Math.round(
-      need.quantityNeeded * Number(mat.unit_cost_minor),
-    );
-  }
-  const totalCost = coffeeCost + materialCost;
-  const goodGrams = input.goodBags * Number(bom.net_weight_grams);
-  const unit = allocateUnitCostToGoodOutput({
-    totalCostMinor: totalCost,
-    goodOutputGrams: goodGrams,
-  });
-  if (!unit.ok) return unit;
+    const coffeeNeeded = req.value.coffeeGramsNeeded + lossGrams;
 
-  return withTransaction(db, () => {
+    const lot = db
+      .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
+      .get(input.roastedLotId, ownerId) as Record<string, unknown> | undefined;
+    if (!lot) return err("NOT_FOUND", "找不到熟豆散豆 Lot");
+    if (String(lot.quality_status) !== "released") {
+      return err("QUALITY_BLOCKED", "散豆未放行，不可包装", {
+        qualityStatus: lot.quality_status,
+      });
+    }
+    if (Number(lot.on_hand_grams) < coffeeNeeded) {
+      return err(
+        "INSUFFICIENT_STOCK",
+        `散豆不足：可用 ${lot.on_hand_grams}g，需要 ${coffeeNeeded}g`,
+      );
+    }
+
+    const materialsResolved: Array<{
+      need: (typeof req.value.materials)[number];
+      mat: Record<string, unknown>;
+    }> = [];
+    for (const need of req.value.materials) {
+      const mat = db
+        .prepare(
+          `SELECT * FROM packaging_materials WHERE owner_id = ? AND code = ?`,
+        )
+        .get(ownerId, need.materialCode) as Record<string, unknown> | undefined;
+      if (!mat) return err("NOT_FOUND", `找不到包材 ${need.materialCode}`);
+      if (Number(mat.on_hand_qty) < need.quantityNeeded) {
+        return err(
+          "INSUFFICIENT_STOCK",
+          `包材 ${need.materialCode} 不足：可用 ${mat.on_hand_qty}，需要 ${need.quantityNeeded}`,
+        );
+      }
+      materialsResolved.push({ need, mat });
+    }
+
+    const roastedUnit = input.roastedUnitCostPerGramMinor ?? 0;
+    const coffeeCost = coffeeNeeded * roastedUnit;
+    let materialCost = 0;
+    for (const { need, mat } of materialsResolved) {
+      materialCost += Math.round(
+        need.quantityNeeded * Number(mat.unit_cost_minor),
+      );
+    }
+    const totalCost = coffeeCost + materialCost;
+    const goodGrams = input.goodBags * Number(bom.net_weight_grams);
+    const unit = allocateUnitCostToGoodOutput({
+      totalCostMinor: totalCost,
+      goodOutputGrams: goodGrams,
+    });
+    if (!unit.ok) return unit;
+
     const now = new Date().toISOString();
     const runId = crypto.randomUUID();
     const code = `PR-PACK-${Date.now().toString(36).toUpperCase()}`;
@@ -776,13 +788,15 @@ export function runPackagingProduction(
     db.prepare(
       `INSERT INTO finished_lots
        (id, owner_id, sku_id, lot_code, quality_status, on_hand_bags,
+        pending_bags, released_bags, rejected_bags, quarantined_bags, reserved_bags,
         unit_cost_per_bag_minor, currency_code, production_run_id, is_demo, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, 'CNY', ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, 'pending', ?, ?, 0, 0, 0, 0, ?, 'CNY', ?, ?, ?, ?)`,
     ).run(
       finishedId,
       ownerId,
       String(bom.sku_id),
       finishedCode,
+      input.goodBags,
       input.goodBags,
       unitPerBag,
       runId,

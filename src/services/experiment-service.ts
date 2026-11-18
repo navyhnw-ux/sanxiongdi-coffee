@@ -35,6 +35,20 @@ export type ExperimentDetail = {
     treatmentCuppingSessionId: string | null;
     createdAt: string;
   }>;
+  batchLinks: Array<{
+    id: string;
+    roastBatchId: string;
+    batchCode: string;
+    role: "control" | "treatment" | "replicate" | "counterexample";
+    notes: string | null;
+  }>;
+  confounders: Array<{ id: string; name: string; notes: string | null }>;
+  counterexamples: Array<{
+    id: string;
+    summary: string;
+    roastBatchId: string | null;
+    createdAt: string;
+  }>;
   controlBatchCode: string;
   treatmentBatchCode: string;
 };
@@ -145,10 +159,56 @@ export function getExperimentDetail(
     createdAt: String(r.created_at),
   }));
 
+  const batchLinks = (
+    db
+      .prepare(
+        `SELECT l.*, b.batch_code
+         FROM experiment_batch_links l
+         JOIN roast_batches b ON b.id = l.roast_batch_id
+         WHERE l.experiment_id = ?
+         ORDER BY l.role ASC`,
+      )
+      .all(experimentId) as Record<string, unknown>[]
+  ).map((l) => ({
+    id: String(l.id),
+    roastBatchId: String(l.roast_batch_id),
+    batchCode: String(l.batch_code),
+    role: l.role as ExperimentDetail["batchLinks"][number]["role"],
+    notes: (l.notes as string | null) ?? null,
+  }));
+
+  const confounders = (
+    db
+      .prepare(
+        `SELECT * FROM experiment_confounders WHERE experiment_id = ? ORDER BY created_at ASC`,
+      )
+      .all(experimentId) as Record<string, unknown>[]
+  ).map((c) => ({
+    id: String(c.id),
+    name: String(c.name),
+    notes: (c.notes as string | null) ?? null,
+  }));
+
+  const counterexamples = (
+    db
+      .prepare(
+        `SELECT * FROM experiment_counterexamples WHERE experiment_id = ? ORDER BY created_at DESC`,
+      )
+      .all(experimentId) as Record<string, unknown>[]
+  ).map((c) => ({
+    id: String(c.id),
+    summary: String(c.summary),
+    roastBatchId: (c.roast_batch_id as string | null) ?? null,
+    createdAt: String(c.created_at),
+  }));
+
   return {
     experiment: mapExperiment(row),
     variables,
     results,
+    batchLinks,
+    confounders,
+    counterexamples,
     controlBatchCode: String(row.control_batch_code),
     treatmentBatchCode: String(row.treatment_batch_code),
   };
@@ -164,6 +224,9 @@ export function createExperiment(
     treatmentRoastBatchId: string;
     variables: ExperimentVariable[];
     isDemo?: boolean;
+    /** 额外重复/对照批次（人工指定） */
+    replicateBatchIds?: string[];
+    confounders?: Array<{ name: string; notes?: string | null }>;
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<ExperimentDetail> {
@@ -229,6 +292,51 @@ export function createExperiment(
       );
     }
 
+    const insertLink = db.prepare(
+      `INSERT INTO experiment_batch_links
+       (id, experiment_id, roast_batch_id, role, notes)
+       VALUES (?, ?, ?, ?, NULL)`,
+    );
+    insertLink.run(
+      crypto.randomUUID(),
+      id,
+      input.controlRoastBatchId,
+      "control",
+    );
+    insertLink.run(
+      crypto.randomUUID(),
+      id,
+      input.treatmentRoastBatchId,
+      "treatment",
+    );
+    for (const rid of input.replicateBatchIds ?? []) {
+      if (
+        rid === input.controlRoastBatchId ||
+        rid === input.treatmentRoastBatchId
+      ) {
+        continue;
+      }
+      const batch = requireBatch(db, rid, ownerId);
+      if (!batch.ok) return batch;
+      insertLink.run(crypto.randomUUID(), id, rid, "replicate");
+    }
+
+    const insertConf = db.prepare(
+      `INSERT INTO experiment_confounders
+       (id, experiment_id, name, notes, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    for (const c of input.confounders ?? []) {
+      if (!c.name.trim()) continue;
+      insertConf.run(
+        crypto.randomUUID(),
+        id,
+        c.name.trim(),
+        c.notes ?? null,
+        now,
+      );
+    }
+
     const detail = getExperimentDetail(db, id, ownerId);
     if (!detail) throw new Error("experiment missing");
     return ok(detail);
@@ -243,6 +351,10 @@ export function completeExperiment(
     outcome?: string | null;
     controlCuppingSessionId?: string | null;
     treatmentCuppingSessionId?: string | null;
+    counterexamples?: Array<{
+      summary: string;
+      roastBatchId?: string | null;
+    }>;
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<ExperimentDetail> {
@@ -271,6 +383,27 @@ export function completeExperiment(
       input.outcome ?? null,
       now,
     );
+
+    const insertCx = db.prepare(
+      `INSERT INTO experiment_counterexamples
+       (id, experiment_id, summary, roast_batch_id, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    for (const cx of input.counterexamples ?? []) {
+      if (!cx.summary.trim()) continue;
+      if (cx.roastBatchId) {
+        const b = requireBatch(db, cx.roastBatchId, ownerId);
+        if (!b.ok) return b;
+      }
+      insertCx.run(
+        crypto.randomUUID(),
+        input.experimentId,
+        cx.summary.trim(),
+        cx.roastBatchId ?? null,
+        now,
+      );
+    }
+
     db.prepare(
       `UPDATE roast_experiments SET status = 'completed', updated_at = ? WHERE id = ?`,
     ).run(now, input.experimentId);
@@ -279,4 +412,26 @@ export function completeExperiment(
     if (!next) throw new Error("experiment missing");
     return ok(next);
   });
+}
+
+export function addExperimentConfounder(
+  db: DbHandle,
+  input: { experimentId: string; name: string; notes?: string | null },
+  ownerId = LOCAL_OWNER_ID,
+): Result<ExperimentDetail> {
+  const detail = getExperimentDetail(db, input.experimentId, ownerId);
+  if (!detail) return err("NOT_FOUND", "找不到实验");
+  if (!input.name.trim()) return err("INVALID_INPUT", "混杂因素名称不能为空");
+  db.prepare(
+    `INSERT INTO experiment_confounders
+     (id, experiment_id, name, notes, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(
+    crypto.randomUUID(),
+    input.experimentId,
+    input.name.trim(),
+    input.notes ?? null,
+    new Date().toISOString(),
+  );
+  return ok(getExperimentDetail(db, input.experimentId, ownerId)!);
 }

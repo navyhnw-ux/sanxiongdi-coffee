@@ -10,7 +10,10 @@ export type DomainErrorCode =
   | "INSUFFICIENT_STOCK"
   | "QUALITY_BLOCKED"
   | "CONFLICT"
-  | "NOT_FOUND";
+  | "NOT_FOUND"
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "RPC_FAILED";
 
 export type Result<T> =
   | { ok: true; value: T; warnings: string[] }
@@ -29,4 +32,16 @@ export function err<T>(
   details?: unknown,
 ): Result<T> {
   return { ok: false, error: { code, message, details } };
+}
+
+/** 供事务层识别 Result.err，避免业务失败仍 COMMIT。 */
+export function isResultErr(
+  value: unknown,
+): value is Extract<Result<unknown>, { ok: false }> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "ok" in value &&
+    (value as { ok: unknown }).ok === false
+  );
 }

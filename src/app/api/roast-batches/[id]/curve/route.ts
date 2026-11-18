@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { studioApi } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { jsonOk } from "@/lib/api";
 import {
   getLatestCurveRun,
@@ -10,7 +10,7 @@ import {
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Params) {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRead(async (db, ownerId) => {
     const { id } = await params;
     const url = new URL(request.url);
     if (url.searchParams.get("latest") === "1") {

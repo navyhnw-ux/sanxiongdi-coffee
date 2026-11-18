@@ -84,11 +84,12 @@ function seedCompletedRoast(db = openMemoryDatabase(), suffix = "A") {
     actualInputGrams: 5000,
     dropOutputGrams: 4200,
     outputMeasurePoint: "drop_hot",
+    lossReason: "水分散失",
   });
   recordRoastEvent(db, { batchId: batch.value.batch.id, eventType: "charge" });
   recordRoastEvent(db, { batchId: batch.value.batch.id, eventType: "drop" });
   const finished = finishRoastBatch(db, batch.value.batch.id);
-  if (!finished.ok) throw new Error("finish");
+  if (!finished.ok) throw new Error(`finish: ${finished.error.message}`);
   return {
     db,
     batchId: batch.value.batch.id,

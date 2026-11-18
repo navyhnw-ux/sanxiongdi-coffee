@@ -19,7 +19,7 @@ export default async function CuppingComparePage() {
     const anyDemo = batches.some((b) => b.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="杯测指标比较"
           description="并排对照 2–6 个批次的计划投豆、熟豆质量与最近杯测合计；不展示配方参数。"

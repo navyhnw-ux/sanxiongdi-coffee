@@ -1,4 +1,4 @@
-import { studioApi } from "@/db/runtime";
+import { studioApiRecipeRead } from "@/db/runtime";
 import { jsonError, jsonOk } from "@/lib/api";
 import { getRecipeDetail } from "@/services/recipe-service";
 
@@ -8,11 +8,10 @@ export async function GET(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  return studioApi(async (db, ownerId) => {
+  return studioApiRecipeRead(async (db, ownerId) => {
     const { id } = await ctx.params;
     const detail = getRecipeDetail(db, id, ownerId);
     if (!detail) return jsonError("NOT_FOUND", "找不到配方", 404);
     return jsonOk(detail);
-
   });
 }

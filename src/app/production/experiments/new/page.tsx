@@ -21,7 +21,7 @@ export default async function NewExperimentPage({ searchParams }: Props) {
     }));
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="新建受控实验"
           description="声明一个主变量变化；其余条件尽量一致，结果用杯测验证。"

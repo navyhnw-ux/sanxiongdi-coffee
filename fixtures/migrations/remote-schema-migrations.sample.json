@@ -1,0 +1,17 @@
+[
+  { "name": "sprint1_inventory" },
+  { "name": "sprint2_roast" },
+  { "name": "sprint3_curves" },
+  { "name": "sprint4_cupping" },
+  { "name": "sprint5_recipes" },
+  { "name": "sprint6_orders" },
+  { "name": "sprint7_suggestions" },
+  { "name": "supabase_auth_rls" },
+  { "name": "rls_initplan_and_fk_indexes_part1" },
+  { "name": "rls_initplan_and_fk_indexes_part2" },
+  { "name": "rls_initplan_and_fk_indexes_part3" },
+  { "name": "studios_members_part1" },
+  { "name": "studios_members_part2" },
+  { "name": "studios_members_part3" },
+  { "name": "studios_members_part4" }
+]

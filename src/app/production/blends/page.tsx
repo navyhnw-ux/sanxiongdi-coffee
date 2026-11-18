@@ -59,7 +59,7 @@ export default async function BlendsPage() {
     const anyDemo = runs.some((r) => r.isDemo);
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="拼配"
           description="烘焙前拼配按生豆重量；烘焙后拼配按熟豆重量。二者成本函数分开。"
