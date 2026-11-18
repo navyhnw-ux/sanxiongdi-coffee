@@ -107,8 +107,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [role, setRole] = useState<StudioRole>("owner");
   const [studioCtx, setStudioCtx] = useState<StudioHeaderCtx>({
-    label: "演示工作室",
-    isDemo: true,
+    // UI V2：本地模式是本机真实台账，不是演示填充（与首页「离线台账」一致）
+    label: "离线台账",
+    isDemo: false,
   });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
   const activeNavHref = useMemo(
@@ -139,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             studioId?: string | null;
           };
           if (v.mode === "local") {
-            setStudioCtx({ label: "演示工作室", isDemo: true });
+            setStudioCtx({ label: "离线台账", isDemo: false });
           } else if (v.studioName) {
             setStudioCtx({ label: v.studioName, isDemo: false });
           } else {
@@ -151,7 +152,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }
         }
       } catch {
-        // 离线预览保持演示工作室
+        // 离线预览保持「离线台账」
       }
     })();
     return () => {
