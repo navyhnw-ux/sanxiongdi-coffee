@@ -16,6 +16,25 @@ export function isNavLeafActive(pathname: string, href: string): boolean {
 }
 
 /**
+ * 全导航唯一激活叶：跨所有分组取最长前缀匹配，保证侧栏/更多面板同一时刻只高亮一项。
+ * 例：/production/roasts/new 只高亮「新建烘焙」，不再同时高亮「烘焙批次」；
+ * /settings/studio/members 只高亮「成员」。
+ */
+export function resolveActiveNavHref(
+  pathname: string,
+  groups: Array<{ items: Array<{ href: string }> }>,
+): string | undefined {
+  let best: string | undefined;
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (!isNavLeafActive(pathname, item.href)) continue;
+      if (!best || item.href.length > best.length) best = item.href;
+    }
+  }
+  return best;
+}
+
+/**
  * 解析当前一级入口。优先最长匹配叶链接所属组；
  * `/` 只归属工作台。
  */

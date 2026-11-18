@@ -7,14 +7,13 @@ import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   findActiveGroup,
-  isNavActive,
   mobileMoreIcon,
   mobilePrimaryTabs,
   navGroups,
   type NavGroup,
   type NavLeaf,
 } from "./nav-items";
-import { isPrimaryTabActive } from "@/lib/nav-ia";
+import { isPrimaryTabActive, resolveActiveNavHref } from "@/lib/nav-ia";
 import { isSidebarGroupOpen, togglePeekedOpen } from "@/lib/nav-sidebar";
 import { scrollActiveSidebarLeafIntoView } from "@/lib/sidebar-scroll";
 import { formatDateZh } from "@/lib/format";
@@ -53,25 +52,19 @@ function SidebarGroupLeafList({
   groupId,
   items,
   pathname,
+  activeHref,
 }: {
   groupId: string;
   items: NavLeaf[];
   pathname: string;
+  /** 全导航唯一激活叶（跨分组最长匹配） */
+  activeHref: string | undefined;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     scrollActiveSidebarLeafIntoView(listRef.current);
   }, [pathname, groupId, items]);
-
-  const activeHref = useMemo(() => {
-    let best: string | undefined;
-    for (const item of items) {
-      if (!isNavActive(pathname, item.href)) continue;
-      if (!best || item.href.length > best.length) best = item.href;
-    }
-    return best;
-  }, [items, pathname]);
 
   return (
     <ul
@@ -118,6 +111,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDemo: true,
   });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
+  const activeNavHref = useMemo(
+    () => resolveActiveNavHref(pathname, navGroups),
+    [pathname],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -277,6 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     groupId={group.id}
                     items={group.items}
                     pathname={pathname}
+                    activeHref={activeNavHref}
                   />
                 ) : null}
               </div>
@@ -291,11 +289,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </p>
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
-                  const active = isNavActive(pathname, item.href);
+                  const active = item.href === activeNavHref;
                   return (
                     <li key={`sec-${item.href}`}>
                       <Link
                         href={item.href}
+                        data-sidebar-leaf-active={active ? "true" : undefined}
+                        aria-current={active ? "page" : undefined}
                         className={cn(
                           "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
                           active
@@ -438,7 +438,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <Link
                               href={item.href}
                               onClick={() => setMoreOpen(false)}
-                              className="flex min-h-11 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle"
+                              aria-current={
+                                item.href === activeNavHref ? "page" : undefined
+                              }
+                              className={cn(
+                                "flex min-h-11 items-center px-3 text-[15px] text-foreground hover:bg-bg-subtle",
+                                item.href === activeNavHref &&
+                                  "bg-bg-subtle font-medium",
+                              )}
                             >
                               {item.label}
                             </Link>
