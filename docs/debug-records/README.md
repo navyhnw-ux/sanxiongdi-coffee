@@ -14,6 +14,7 @@
 - `backup-redacted/` 是脱敏副本，不是原始备份。
 - 历史输入 zip SHA-256 `57dc4da2fce311ef86ba736acc45d1068ccc3076db5589c5c606cd31c7b190fc` 只标记修订前的输入，不是本次安全交付。
 - 已从最终清单移除：`evidence/current/github-migration-directory.json`、`evidence/current/github-migration-directory-raw.txt`。原因见 [EXCLUSIONS.json](2026-11-25-m0/EXCLUSIONS.json)，其中没有凭据值。
+- 历史验收 zip 的身份见 [HISTORICAL-ZIP-IDENTITY.md](2026-11-25-m0/HISTORICAL-ZIP-IDENTITY.md)。它不是上面的输入 zip。索引不提供该 zip 的下载链接。
 
 清单与方案：
 

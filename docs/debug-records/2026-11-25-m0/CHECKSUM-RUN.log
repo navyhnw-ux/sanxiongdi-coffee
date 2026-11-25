@@ -1,0 +1,20 @@
+# M0 archive checksum log
+beijing_time: 2026-11-25T09:48:03+08:00
+role: written before FILE-TREE.txt, MANIFEST.json, and SHA256SUMS.
+this_file_is_covered_by_SHA256SUMS: yes
+this_file_does_not_store_its_own_sha256: yes
+process_exit_rule: verify-archive.py exits 0 only after the sealed tree matches SHA256SUMS.
+content_files_including_this_log: 140
+manifest_entries: 141
+sha256sums_lines: 142
+directory_files: 143
+checks_required_after_seal:
+- every MANIFEST path exists and its size and sha256 match
+- FILE-TREE paths and sizes match MANIFEST except FILE-TREE itself
+- SHA256SUMS matches every file except itself
+- no duplicate paths
+- EXCLUSIONS.json paths are absent
+- two download_url token files are absent
+- bcrypt pattern count in delivery bytes, including tar and zip members, is 0
+- delivered tar name contains REDACTED and is not called the original backup
+sql_or_app_tests: not run

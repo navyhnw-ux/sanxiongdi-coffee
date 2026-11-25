@@ -8,7 +8,7 @@
 
 | 标识 | 例子 | 含义 |
 |---|---|---|
-| 仓库文件名前缀 | `20261114` / `20261115` / `20261116`（8 位） | 当前 main `b5e2ad1` 上的 12 个文件 |
+| 仓库文件名前缀 | `20261114` / `20261115` / `20261116`（8 位） | 当前 main 完整提交 `b5e2ad1db8436abaa0eb65be26e764f9a4b953d8`（`MIGRATIONS.md` 首段；不是 MD5）上的 12 个文件 |
 | 生产历史版本（M0 记录） | `20261115005939` 等 14 位 | 历史 `schema_migrations`。这次修订没有重查生产 |
 | 当前 Staging 版本 | `20261124100545` 等 14 位 | 2026-11-25 只读看到的 17 条。语句 MD5 与生产历史同名条目一致，版本号本身不同 |
 
@@ -66,11 +66,11 @@ Staging / 生产历史的语句顺序是：sprint1–7 → auth_rls → initplan
 
 ## 4. auth_rls 对齐选择
 
-现状：Staging 保存的语句 MD5 是 `89dddaf5f70d41aa86e6e9c9604ae5`，与 M0 记录的生产历史同名语句一致。当前 Git 文件 MD5 是 `98f867c3ca3d625f4e2500359fd0ef74`。历史映射写明仓库文件相对线上原文改过 100 处 `auth.uid()` 写法，并给出字符数 32015 与 31115。这次没有重数这 100 处。
+现状：Staging 保存的语句 MD5 是 `89dddaf5f70d41aa86e6e9c9c9604ae5`（32 位），与 M0 记录的生产历史同名语句一致。当前 Git 文件 MD5 是 `98f867c3ca3d625f4e2500359fd0ef74`（32 位，这是仓库文件文本，不是语句 MD5）。`MIGRATIONS.md` 第 39 行只保留摘要 `89dddaf5…` 与 `98f867c3…`，完整值见下方证据，不把摘要当成另一个哈希。历史映射写明仓库文件相对线上原文改过 100 处 `auth.uid()` 写法，并给出字符数 32015 与 31115。这次没有重数这 100 处，也不把字符数当成 MD5。
 
 | 选择 | 内容 | 风险 | 批准前 |
 |---|---|---|---|
-| A（拟议） | 仓库文件恢复为 MD5 `89dddaf5f70d41aa86e6e9c9604ae5` 的历史语句。`(select auth.uid())` 留在其后的 initplan 三段 | 与当前 main 文件不同，需要单独评审差异 | 不改文件 |
+| A（拟议） | 仓库文件恢复为 MD5 `89dddaf5f70d41aa86e6e9c9c9604ae5` 的历史语句。`(select auth.uid())` 留在其后的 initplan 三段 | 与当前 main 文件不同，需要单独评审差异 | 不改文件 |
 | B | 保留现在的 Git 文件 | 文件与 Staging/生产历史语句都不是同一 MD5，不能声称历史已对齐 | 不改文件 |
 
 initplan 三段的语句 MD5 已经与历史一致，不把 auth_rls 的选择和 initplan 的切段混成「文件已经对齐」。
@@ -101,7 +101,19 @@ initplan 三段的语句 MD5 已经与历史一致，不把 auth_rls 的选择�
 
 历史行数仍是 17。函数个数和 `accept_studio_invite` 定义已经变了。这些不是 M0 验收成绩，也不并进上面 17 项的「拟议操作」。回退 H1 不在本方案里，不能用迁移文件重命名代替。
 
-## 6. 本方案明确不做
+## 6. MD5 纠错记录（2026-11-25 文档修订）
+
+本节约正的是本文字面值。没有改 `supabase/migrations/`，没有重算数据库。
+
+| 位置 | 修正前 | 修正后 | 证据 |
+|---|---|---|---|
+| 第 69 行、原第 73 行，历史/Staging 语句 MD5 | `89dddaf5f70d41aa86e6e9c9604ae5`（30 个十六进制字符，少了中间一处 `c9`） | `89dddaf5f70d41aa86e6e9c9c9604ae5`（32 位） | `evidence/current/staging-migration-hashes.json` 版本 `20261124100650`、名称 `supabase_auth_rls`。同一 32 位还见于 `evidence/historical-m0/prod_mig_meta.json`、`apply_plan.json`、`recorded-evidence/schema-before/prod-schema_migrations.json`、`staging-apply-plan.json` 的 `prod_md5`，以及历史 `apply.log` 第 10 行。`MIGRATIONS.md` 第 39 行只有摘要 `89dddaf5…`，摘要的前 8 位与此相同，摘要本身不是完整值 |
+| 第 52 行同一语句 MD5 | 已是 `89dddaf5f70d41aa86e6e9c9c9604ae5` | 不改 | 与上一行是同一证据 |
+| 第 52、69 行 Git 文件 MD5 | 已是 `98f867c3ca3d625f4e2500359fd0ef74` | 不改 | `evidence/current/github-migration-content-check.json` 中 `20261115_supabase_auth_rls.sql` 的 `md5_text`。`MIGRATIONS.md` 第 39 行摘要 `98f867c3…` 只覆盖前 8 位 |
+
+全文其余十六进制 MD5 均为 32 位，并与 `staging-migration-hashes.json` 的 17 条语句 MD5 逐条相同；表中的 Staging 版本、生产历史版本和单文件名与 `MIGRATIONS.md` 第二节一致。切段行没有单独的仓库文件名，这与 `MIGRATIONS.md` 的「同一文件分段」一致。没有发现第二处长度不为 32 的 MD5。第 11 行原先的 `b5e2ad1` 是提交 SHA 的 7 位摘要，不是 MD5；已换成 `MIGRATIONS.md` 给出的完整 40 位提交 SHA。字符数 32015 与 31115 仍只是历史映射里的引用，这次没有重数。
+
+## 7. 本方案明确不做
 
 - 不修改仓库迁移文件，不生成那 17 个新文件。
 - 不在 Staging 或生产执行 repair、`db push`、DDL。

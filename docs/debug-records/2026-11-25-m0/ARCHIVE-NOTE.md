@@ -16,4 +16,4 @@
 3. `SHA256SUMS` 覆盖除自身以外的全部实际文件，包括 `MANIFEST.json`。因此 `sha256sum -c SHA256SUMS` 不应出现 missing。
 4. 这样排列是为了避免文件把自己的哈希算进去。
 
-最终枚举：内容文件 137，MANIFEST 138 条，SHA256SUMS 139 行，目录内文件 140。历史输入 zip 的 hash 不是这套清单的 hash。
+最终枚举：内容文件 140，MANIFEST 141 条，SHA256SUMS 142 行，目录内文件 143。历史输入 zip 的 hash 不是这套清单的 hash。`evidence/historical-m0/m0-acceptance-docs.ORIGINAL.zip` 的身份和本轮扫描局限见 HISTORICAL-ZIP-IDENTITY.md；这里不提供该 zip 的下载链接。

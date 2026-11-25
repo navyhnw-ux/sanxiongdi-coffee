@@ -1,14 +1,16 @@
 # 内容文件路径与字节数。不含哈希。
 # 不含本文件、MANIFEST.json、SHA256SUMS。
-# count 137
-ARCHIVE-NOTE.md	1688
+# count 140
+ARCHIVE-NOTE.md	1849
+CHECKSUM-RUN.log	892
 ENVIRONMENT.md	4007
 EXCLUSIONS.json	608
-M0-COMPLETION-REPORT.md	16158
-MIGRATION-REMEDIATION-PLAN.md	10455
+HISTORICAL-ZIP-IDENTITY.md	2036
+M0-COMPLETION-REPORT.md	16440
+MIGRATION-REMEDIATION-PLAN.md	12619
 MIGRATIONS.md	8878
 READ-ONLY-CALLS.md	1744
-README.md	1589
+README.md	1682
 RESTORE-REVIEW.md	8740
 SCREENSHOTS-STATUS.md	933
 STAGING-CREATED-AT-REVIEW.md	4653
@@ -138,3 +140,4 @@ evidence/original-artifact-index.json	1259
 evidence/original-backup-safety-scan.json	527
 evidence/original-manifest-verification.json	6111
 evidence/restore-existing-counts-recheck.json	188
+verify-archive.py	13658

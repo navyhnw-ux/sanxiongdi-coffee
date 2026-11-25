@@ -18,11 +18,11 @@
 
 最终交付（由目录枚举，不是沿用 136/135）：
 
-- 内容文件 137 个（不含 `FILE-TREE.txt`、`MANIFEST.json`、`SHA256SUMS`）
-- `FILE-TREE.txt` 列出这 137 个路径和字节数
-- `MANIFEST.json` 列出 138 个文件（含树清单，不含自身和 `SHA256SUMS`）
-- `SHA256SUMS` 139 行（含 `MANIFEST.json`，不含自身）
-- 本目录文件合计 140 个
+- 内容文件 140 个（不含 `FILE-TREE.txt`、`MANIFEST.json`、`SHA256SUMS`）
+- `FILE-TREE.txt` 列出这 140 个路径和字节数
+- `MANIFEST.json` 列出 141 个文件（含树清单，不含自身和 `SHA256SUMS`）
+- `SHA256SUMS` 142 行（含 `MANIFEST.json`，不含自身）
+- 本目录文件合计 143 个
 
 `docs/debug-records/README.md` 在本目录之外，不计入上面的数字。
 
@@ -163,7 +163,8 @@ H1 已在 M0 后另行授权执行。**本报告不以 H1 的修复、回滚或�
 - 截图缺口：SCREENSHOTS-STATUS.md
 - 调用边界：READ-ONLY-CALLS.md
 - 排除说明：EXCLUSIONS.json（只有路径和原因）
-- 树与校验：FILE-TREE.txt、MANIFEST.json、SHA256SUMS。后两者不互相把自身算进自引用；约定写在 MANIFEST 与归档说明里
+- 树与校验：FILE-TREE.txt、MANIFEST.json、SHA256SUMS、verify-archive.py、CHECKSUM-RUN.log。`MANIFEST.json` 不含自身和 `SHA256SUMS`；`SHA256SUMS` 含 `MANIFEST.json` 但不含自身。校验日志在清单生成前写入，清单生成后再对包含该日志的目录执行一次校验
+- 历史验收 zip 身份：HISTORICAL-ZIP-IDENTITY.md。它不是历史输入 zip，本报告不提供该文件的下载链接
 - 原始/历史证据：evidence/historical-m0/（历史报告不代表本次背书）、evidence/current/（上午只读材料；不含已排除的两份目录文件）
 - 原件安全扫描与Manifest复核：evidence/original-backup-safety-scan.json、original-manifest-verification.json
 - 脱敏副本：backup-redacted/（不是原件，独立校验）

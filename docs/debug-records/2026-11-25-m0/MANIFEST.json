@@ -5,7 +5,7 @@
   "convention": {
     "FILE-TREE.txt": "只列内容文件的路径与字节数，不含哈希，不列自身、MANIFEST.json、SHA256SUMS",
     "MANIFEST.json": "列出内容文件与 FILE-TREE.txt 的路径、字节数和 SHA-256；不列自身，不列 SHA256SUMS",
-    "SHA256SUMS": "覆盖除自身以外的每个实际文件，包括 MANIFEST.json；不校验自身，避免循环"
+    "SHA256SUMS": "覆盖除自身以外的每个实际文件，包括 MANIFEST.json 和 CHECKSUM-RUN.log；不校验自身"
   },
   "not_in_self_reference": [
     "MANIFEST.json",
@@ -14,23 +14,25 @@
   "historical_input_zip": {
     "label": "historical input only, not this revised safe delivery",
     "sha256": "57dc4da2fce311ef86ba736acc45d1068ccc3076db5589c5c606cd31c7b190fc",
-    "members_then": 136,
-    "checksum_lines_then": 135,
     "note": "该输入包含后来排除的两份 download_url 文件。不要把这个 hash 当作本目录的交付 hash。"
   },
   "exclusions_record": "EXCLUSIONS.json",
   "counts": {
-    "content_files": 137,
-    "file_tree_lists": 137,
-    "manifest_files": 138,
-    "sha256sums_lines": 139,
-    "directory_files": 140
+    "content_files": 140,
+    "manifest_files": 141,
+    "sha256sums_lines": 142,
+    "directory_files": 143
   },
   "files": [
     {
       "path": "ARCHIVE-NOTE.md",
-      "bytes": 1688,
-      "sha256": "1efd26685e4d2fee17a3078b483c56bc03d7954a202850c7af0735cf17f549b5"
+      "bytes": 1849,
+      "sha256": "f8917f70268a6d5f568fe6d29092a0506d4e9faf314604b07de7a90f6a56cd2d"
+    },
+    {
+      "path": "CHECKSUM-RUN.log",
+      "bytes": 892,
+      "sha256": "2353c84dae1c25f95e4255f88338aba47345571516a3dcf1af1ca039a12a6a85"
     },
     {
       "path": "ENVIRONMENT.md",
@@ -43,14 +45,19 @@
       "sha256": "5e21bbd817e7b0404a9e07f0ccc03f6d1e07fc2d3e4cfc68c2592bbb4b396af9"
     },
     {
+      "path": "HISTORICAL-ZIP-IDENTITY.md",
+      "bytes": 2036,
+      "sha256": "6886fc39b470fb2bd78b29b30ec9546e87d6dfcf64967656b187433b3eefda81"
+    },
+    {
       "path": "M0-COMPLETION-REPORT.md",
-      "bytes": 16158,
-      "sha256": "f2faaba8450dd8e0aa01b40265bc8e87d4070948dad8c46bd8ea7f8b543e4877"
+      "bytes": 16440,
+      "sha256": "d54b0d00bb91d7b0adac327010c645267a1dc7fa502a66eae20e3c608365d106"
     },
     {
       "path": "MIGRATION-REMEDIATION-PLAN.md",
-      "bytes": 10455,
-      "sha256": "13a4a160a4878c149c3f365d77c67376779f659877a42cc760a2bc50e1e36166"
+      "bytes": 12619,
+      "sha256": "e383beb3408d9e91f4f9dbec3fd4b01f84019794e3f782d7ef4abd6c3a798791"
     },
     {
       "path": "MIGRATIONS.md",
@@ -64,8 +71,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 1589,
-      "sha256": "20b5355bf50e0463b2871b95ab391f293c1d5775472c5cdfece84ba8bad4464c"
+      "bytes": 1682,
+      "sha256": "1b3b3379504327a0655c7e8c2e13fc0363081f02c8b9ada9114154f9121b1c46"
     },
     {
       "path": "RESTORE-REVIEW.md",
@@ -713,9 +720,14 @@
       "sha256": "718a9eb83c09abe118d8e19b3e49355262399f8cb1a5ab43e6cc090142e171ec"
     },
     {
+      "path": "verify-archive.py",
+      "bytes": 13658,
+      "sha256": "212955b55c03d5dd454db3e4c754ed98a891c36e0c260b53b65ccaca7bc23245"
+    },
+    {
       "path": "FILE-TREE.txt",
-      "bytes": 9154,
-      "sha256": "713d99f07254477662154588684275ea1c7ea031b4fae12b2b0ed5e6fe00f3e6"
+      "bytes": 9231,
+      "sha256": "4489b8aa8474ea70e72a782aa3d82a3947cff5615fa8eba879b075c93f040f8f"
     }
   ]
 }
