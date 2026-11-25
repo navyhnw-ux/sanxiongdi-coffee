@@ -1,0 +1,13 @@
+{
+  "note": "这些路径不在本目录，也不进入最终 MANIFEST.json 与 SHA256SUMS。此处只有路径和原因，没有凭据值，也没有被排除文件的校验值。",
+  "items": [
+    {
+      "path": "evidence/current/github-migration-directory.json",
+      "reason": "GitHub raw download_url 带有名为 token 的查询参数（凭据）。文件未纳入最终交付。"
+    },
+    {
+      "path": "evidence/current/github-migration-directory-raw.txt",
+      "reason": "与 github-migration-directory.json 同一载荷，同样因 download_url 的 token 查询参数排除。"
+    }
+  ]
+}
