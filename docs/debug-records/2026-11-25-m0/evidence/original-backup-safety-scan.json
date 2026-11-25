@@ -1,0 +1,19 @@
+{
+  "original": "/workspace/threebro/m0/backup/staging-20261124-181427.tar",
+  "bytes": 286720,
+  "sha256": "846113be23e27944a14dce285d89866a8485deebc3b481170d87b8c16586cf21",
+  "files": 25,
+  "findings_values_withheld": [
+    {
+      "member": "staging-20261124-181427/data.json",
+      "field": "encrypted_password",
+      "nonempty_count": 8
+    },
+    {
+      "member": "staging-20261124-181427/data.json",
+      "pattern": "bcrypt_hash",
+      "count": 8
+    }
+  ],
+  "delivery_original": "WITHHELD if findings nonempty"
+}

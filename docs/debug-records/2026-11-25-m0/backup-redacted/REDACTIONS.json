@@ -1,0 +1,9 @@
+[
+  {
+    "file": "data.json",
+    "change": "removed credential-bearing encrypted_password fields, no original values in output",
+    "fields_removed": 8,
+    "original_sha256": "9566a118750876718558fc0468f7006aa64c284cdf24d0f94a29344e177ea4cb",
+    "redacted_sha256": "f943603a5c223ca4785ae247bfe994300c5cb02aef43983bbb3f698fa3e39530"
+  }
+]

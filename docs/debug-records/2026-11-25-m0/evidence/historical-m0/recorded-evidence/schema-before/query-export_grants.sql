@@ -1,0 +1,1 @@
+select table_schema, table_name, grantee, string_agg(privilege_type, ',' order by privilege_type) privs from information_schema.role_table_grants where table_schema in ('public','private') and grantee in ('anon','authenticated','PUBLIC','service_role') group by 1,2,3 order by 1,2,3

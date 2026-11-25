@@ -1,0 +1,21 @@
+# Staging apply log (target ref dcxnzyylpzjnalqdpwpt; production ref ehtorkecueqatwympgsy is NEVER a write target)
+2026-11-24 18:05:39 CST pre-check staging empty: public_tables=0 auth_users=0 PG 17.12
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/01_sprint1_inventory.sql md5=b686778b9f068c72a31ed7a4ec41f130 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/02_sprint2_roast.sql md5=292fbec74a23466ea85bbd8c97b59bb7 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/03_sprint3_curves.sql md5=67abaf6d1385084a51787e63b377391a result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/04_sprint4_cupping.sql md5=12763629722ae2ff6717f08898149a34 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/05_sprint5_recipes.sql md5=cd14ad12246d46b3192cb723cd1c194e result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/06_sprint6_orders.sql md5=396afe609f19b62974773cef9f8937c5 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/07_sprint7_suggestions.sql md5=da21c4f7eca27f5d9fe25501a2cbde13 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/08_supabase_auth_rls.sql md5=89dddaf5f70d41aa86e6e9c9c9604ae5 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/09_rls_initplan_and_fk_indexes_part1.sql md5=761387a7c2f98db3b245d8a6be5a0ed7 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/10_rls_initplan_and_fk_indexes_part2.sql md5=aa1664c4a4a34990cf441f4de01cf62c result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/11_rls_initplan_and_fk_indexes_part3.sql md5=05d910d120245393760cc8682cb4261c result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/12_studios_members_part1.sql md5=23c3c099c304dcf481ad7ec52a3d326d result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/13_studios_members_part2.sql md5=e1e50d5d1eef9a2daa286c84849ea1f9 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/14_studios_members_part3.sql md5=733e8ee8342d523b0abca4bc8d225759 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/15_studios_members_part4.sql md5=c93fe40fde456ee4bf72c2625e8a5e0f result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/16_r82_accept_studio_invite.sql md5=94499a51432e79d75d98b3e5a20c2c18 result=success
+2026-11-24 18:08:29 CST apply_migration project=dcxnzyylpzjnalqdpwpt file=staging_apply/17_r82_inventory_rpc.sql md5=b477abe8bc0cf35aae9f5fc5827f6487 result=success
+2026-11-24 18:10:19 CST execute_sql project=dcxnzyylpzjnalqdpwpt file=staging_apply/18_m0_env_parity_ensure_rls.sql md5=48181ae0dd5d3f4750bd77bc191b451f result=success (staging-only env parity; not recorded in schema_migrations)
+2026-11-24 18:10:19 CST fingerprint staging==production on 11/11 categories (see evidence)

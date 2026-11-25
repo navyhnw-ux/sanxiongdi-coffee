@@ -1,0 +1,146 @@
+[
+  {
+    "path": "./RESTORE.md",
+    "expected_sha256": "73c8d87479bfe3395c0d82208b48afd3a9e748f2b99fed96db2b34d9242df92a",
+    "actual_sha256": "73c8d87479bfe3395c0d82208b48afd3a9e748f2b99fed96db2b34d9242df92a",
+    "match": true
+  },
+  {
+    "path": "./data.json",
+    "expected_sha256": "9566a118750876718558fc0468f7006aa64c284cdf24d0f94a29344e177ea4cb",
+    "actual_sha256": "9566a118750876718558fc0468f7006aa64c284cdf24d0f94a29344e177ea4cb",
+    "match": true
+  },
+  {
+    "path": "./load_data.py",
+    "expected_sha256": "780632e42739d3155a60b5628141ea8ec4b5dd8404c7e3fe7dd11f47c57f5ce3",
+    "actual_sha256": "780632e42739d3155a60b5628141ea8ec4b5dd8404c7e3fe7dd11f47c57f5ce3",
+    "match": true
+  },
+  {
+    "path": "./restore_prelude.sql",
+    "expected_sha256": "da33f24bed73ce3d5ac32ffe96696d282a6f4e8f78314bfb002f51585616803c",
+    "actual_sha256": "da33f24bed73ce3d5ac32ffe96696d282a6f4e8f78314bfb002f51585616803c",
+    "match": true
+  },
+  {
+    "path": "./schema/01_sprint1_inventory.sql",
+    "expected_sha256": "36b79dcf6f6b29bb509e5c96396f5035060ca67ccb55c67b0b816a2dd41d23f4",
+    "actual_sha256": "36b79dcf6f6b29bb509e5c96396f5035060ca67ccb55c67b0b816a2dd41d23f4",
+    "match": true
+  },
+  {
+    "path": "./schema/02_sprint2_roast.sql",
+    "expected_sha256": "7ac41f78d38456be46702cb31b0ecad051b856702cc0f1f895aa64cc21ebd677",
+    "actual_sha256": "7ac41f78d38456be46702cb31b0ecad051b856702cc0f1f895aa64cc21ebd677",
+    "match": true
+  },
+  {
+    "path": "./schema/03_sprint3_curves.sql",
+    "expected_sha256": "319c098b4523e2b3792001635c81b50630429441b256d820df02ec2e98a19e5f",
+    "actual_sha256": "319c098b4523e2b3792001635c81b50630429441b256d820df02ec2e98a19e5f",
+    "match": true
+  },
+  {
+    "path": "./schema/04_sprint4_cupping.sql",
+    "expected_sha256": "b0b946d8d92348020eac8cef14e2b915886c522bdbd1cac71a6194aed56a3372",
+    "actual_sha256": "b0b946d8d92348020eac8cef14e2b915886c522bdbd1cac71a6194aed56a3372",
+    "match": true
+  },
+  {
+    "path": "./schema/05_sprint5_recipes.sql",
+    "expected_sha256": "50e9bcce1821bad03e09dbdef76c94b1121d3aaa2a5044a589676abed58a91b2",
+    "actual_sha256": "50e9bcce1821bad03e09dbdef76c94b1121d3aaa2a5044a589676abed58a91b2",
+    "match": true
+  },
+  {
+    "path": "./schema/06_sprint6_orders.sql",
+    "expected_sha256": "5d41ec2888c9e3a96fefcf367949cd1613efb496429f4f96b7860eea437b2439",
+    "actual_sha256": "5d41ec2888c9e3a96fefcf367949cd1613efb496429f4f96b7860eea437b2439",
+    "match": true
+  },
+  {
+    "path": "./schema/07_sprint7_suggestions.sql",
+    "expected_sha256": "737695bfc5537f9952183ac5252a494fc19db59d63ec7a39095cd925f2f7f17b",
+    "actual_sha256": "737695bfc5537f9952183ac5252a494fc19db59d63ec7a39095cd925f2f7f17b",
+    "match": true
+  },
+  {
+    "path": "./schema/08_supabase_auth_rls.sql",
+    "expected_sha256": "a7ad0d721a9a8689a47e3b9fc52705663a2b356a1946e2953fe763af74c6f4db",
+    "actual_sha256": "a7ad0d721a9a8689a47e3b9fc52705663a2b356a1946e2953fe763af74c6f4db",
+    "match": true
+  },
+  {
+    "path": "./schema/09_rls_initplan_and_fk_indexes_part1.sql",
+    "expected_sha256": "dc42386ee0629bffad0efcd83f4bd90d53ac39f09918da9261f9bd2e982ceaa8",
+    "actual_sha256": "dc42386ee0629bffad0efcd83f4bd90d53ac39f09918da9261f9bd2e982ceaa8",
+    "match": true
+  },
+  {
+    "path": "./schema/10_rls_initplan_and_fk_indexes_part2.sql",
+    "expected_sha256": "ade8146348e010a8507837a5a0518fa440a1b5eb685ce77cc92a877643014e65",
+    "actual_sha256": "ade8146348e010a8507837a5a0518fa440a1b5eb685ce77cc92a877643014e65",
+    "match": true
+  },
+  {
+    "path": "./schema/11_rls_initplan_and_fk_indexes_part3.sql",
+    "expected_sha256": "95494308d6dbaaea201162cdd6be4b241bc44a7ffe98827cac49c88b82d4e4b8",
+    "actual_sha256": "95494308d6dbaaea201162cdd6be4b241bc44a7ffe98827cac49c88b82d4e4b8",
+    "match": true
+  },
+  {
+    "path": "./schema/12_studios_members_part1.sql",
+    "expected_sha256": "3a1dcf4e5f972cf83f1dcf6834862291a46d1163758c53924ea4c699fa0d590e",
+    "actual_sha256": "3a1dcf4e5f972cf83f1dcf6834862291a46d1163758c53924ea4c699fa0d590e",
+    "match": true
+  },
+  {
+    "path": "./schema/13_studios_members_part2.sql",
+    "expected_sha256": "de3cfac4b600aa34bc5d07ca017268bd06d1ada7927fdb8f5e09c06a8d19a6e7",
+    "actual_sha256": "de3cfac4b600aa34bc5d07ca017268bd06d1ada7927fdb8f5e09c06a8d19a6e7",
+    "match": true
+  },
+  {
+    "path": "./schema/14_studios_members_part3.sql",
+    "expected_sha256": "bae8049c376ffe3ba41e48dc1e6af423089be6da6c8324e8111bf1cf1a3f3f3c",
+    "actual_sha256": "bae8049c376ffe3ba41e48dc1e6af423089be6da6c8324e8111bf1cf1a3f3f3c",
+    "match": true
+  },
+  {
+    "path": "./schema/15_studios_members_part4.sql",
+    "expected_sha256": "beaa8b3e4d7e8a83b03f1c83d6d0b34b58e9ace5c5a12e96d0f9272af7fbecdf",
+    "actual_sha256": "beaa8b3e4d7e8a83b03f1c83d6d0b34b58e9ace5c5a12e96d0f9272af7fbecdf",
+    "match": true
+  },
+  {
+    "path": "./schema/16_r82_accept_studio_invite.sql",
+    "expected_sha256": "6ac9eb54ec1c29b9573ac8c9bdac25127a6251a62c50c0e54b6cffcdd31fe4ce",
+    "actual_sha256": "6ac9eb54ec1c29b9573ac8c9bdac25127a6251a62c50c0e54b6cffcdd31fe4ce",
+    "match": true
+  },
+  {
+    "path": "./schema/17_r82_inventory_rpc.sql",
+    "expected_sha256": "ee906ffca875583586fb269cd625a6bee06063ef1fdc5caa1b64e3c035a284fb",
+    "actual_sha256": "ee906ffca875583586fb269cd625a6bee06063ef1fdc5caa1b64e3c035a284fb",
+    "match": true
+  },
+  {
+    "path": "./schema/18_m0_env_parity_ensure_rls.sql",
+    "expected_sha256": "2fe454b033e50fba3d017dc1d2c54eb98ed4478c2b29678d7f8a5524faa047f2",
+    "actual_sha256": "2fe454b033e50fba3d017dc1d2c54eb98ed4478c2b29678d7f8a5524faa047f2",
+    "match": true
+  },
+  {
+    "path": "./source_counts.json",
+    "expected_sha256": "a1829b50835c1b52eb09904385aacb507ccad04cea22ab2f17579038f735883a",
+    "actual_sha256": "a1829b50835c1b52eb09904385aacb507ccad04cea22ab2f17579038f735883a",
+    "match": true
+  },
+  {
+    "path": "./verify_counts.sql",
+    "expected_sha256": "0f7832efbd8e856abad53eb0159628bc5ec7b1f73fb14c9f5fc05fd7a6ebd3c3",
+    "actual_sha256": "0f7832efbd8e856abad53eb0159628bc5ec7b1f73fb14c9f5fc05fd7a6ebd3c3",
+    "match": true
+  }
+]

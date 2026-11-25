@@ -1,0 +1,8 @@
+{
+  "scanned_file_and_archive_members": 219,
+  "actual_credentials_or_jwt_findings": [],
+  "result": "PASS",
+  "values_printed": false,
+  "private_directories_included": false,
+  "original_hash_bearing_backup_included": false
+}

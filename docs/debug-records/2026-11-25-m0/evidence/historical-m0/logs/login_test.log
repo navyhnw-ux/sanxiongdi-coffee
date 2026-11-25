@@ -1,0 +1,13 @@
+# Staging login + visibility test 2026-11-24T18:13:11.953566+08:00 target https://dcxnzyylpzjnalqdpwpt.supabase.co
+a.owner login=200 studios 200 ['Synthetic Tenant A 工作室'] suppliers 200 ['Synthetic Supplier A']
+a.manager login=200 studios 200 ['Synthetic Tenant A 工作室', '三兄弟工作室'] suppliers 200 ['Synthetic Supplier A']
+a.roaster login=200 studios 200 ['Synthetic Tenant A 工作室', '三兄弟工作室'] suppliers 200 ['Synthetic Supplier A']
+a.viewer login=200 studios 200 ['Synthetic Tenant A 工作室', '三兄弟工作室'] suppliers 200 ['Synthetic Supplier A']
+b.owner login=200 studios 200 ['Synthetic Tenant B 工作室'] suppliers 200 ['Synthetic Supplier B']
+b.manager login=200 studios 200 ['Synthetic Tenant B 工作室', '三兄弟工作室'] suppliers 200 ['Synthetic Supplier B']
+b.roaster login=200 studios 200 ['Synthetic Tenant B 工作室', '三兄弟工作室'] suppliers 200 ['Synthetic Supplier B']
+b.viewer login=200 studios 200 ['Synthetic Tenant B 工作室', '三兄弟工作室'] suppliers 200 ['Synthetic Supplier B']
+wrong password -> 400 invalid_credentials
+anon studios -> 200 []
+anon suppliers -> 401 {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT SELECT ON public.suppliers TO anon;', 'message': 'permission denied for table suppliers'}
+anon studio_rpc_idempotency -> 400 {'code': '42703', 'details': None, 'hint': None, 'message': 'column studio_rpc_idempotency.key does not exist'}

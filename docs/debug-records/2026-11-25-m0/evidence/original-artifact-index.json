@@ -1,0 +1,32 @@
+[
+  {
+    "path": "/workspace/threebro/m0/backup/staging-20261124-181427.tar",
+    "bytes": 286720,
+    "sha256": "846113be23e27944a14dce285d89866a8485deebc3b481170d87b8c16586cf21",
+    "mtime_as_file_metadata_only_beijing": "2026-11-24T18:14:45.673172+08:00"
+  },
+  {
+    "path": "/workspace/threebro/m0-acceptance-docs.zip",
+    "bytes": 126278,
+    "sha256": "8504757abb4f5d403702e88948eebfca342f6dcce22f522642fde3be43b8ff15",
+    "mtime_as_file_metadata_only_beijing": "2026-11-24T18:20:30.934137+08:00"
+  },
+  {
+    "path": "/workspace/threebro/m0/logs/apply.log",
+    "bytes": 3386,
+    "sha256": "f5d488d08599fb93778274222d507edcdb33bcfb8d1a13e5564c31ec9aa69dd5",
+    "mtime_as_file_metadata_only_beijing": "2026-11-24T18:10:19.659509+08:00"
+  },
+  {
+    "path": "/workspace/threebro/m0/logs/login_test.log",
+    "bytes": 1503,
+    "sha256": "687d60d529833ecc56a5f009e67ac6cb661150da63de4b78dc508e98a38e2870",
+    "mtime_as_file_metadata_only_beijing": "2026-11-24T18:13:35.549788+08:00"
+  },
+  {
+    "path": "/workspace/threebro/m0/restore-drill/restored_counts.txt",
+    "bytes": 535,
+    "sha256": "fa020e2008ac0244bce8ff4944299675be0067f8d1c2aeea06600735ba367c53",
+    "mtime_as_file_metadata_only_beijing": "2026-11-24T18:15:31.368770+08:00"
+  }
+]

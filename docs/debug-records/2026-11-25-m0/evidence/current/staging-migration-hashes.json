@@ -1,0 +1,121 @@
+[
+  {
+    "version": "20261124100545",
+    "name": "sprint1_inventory",
+    "n_stmts": 1,
+    "chars": 4706,
+    "md5": "b686778b9f068c72a31ed7a4ec41f130"
+  },
+  {
+    "version": "20261124100554",
+    "name": "sprint2_roast",
+    "n_stmts": 1,
+    "chars": 2603,
+    "md5": "292fbec74a23466ea85bbd8c97b59bb7"
+  },
+  {
+    "version": "20261124100603",
+    "name": "sprint3_curves",
+    "n_stmts": 1,
+    "chars": 1383,
+    "md5": "67abaf6d1385084a51787e63b377391a"
+  },
+  {
+    "version": "20261124100613",
+    "name": "sprint4_cupping",
+    "n_stmts": 1,
+    "chars": 3546,
+    "md5": "12763629722ae2ff6717f08898149a34"
+  },
+  {
+    "version": "20261124100622",
+    "name": "sprint5_recipes",
+    "n_stmts": 1,
+    "chars": 6794,
+    "md5": "cd14ad12246d46b3192cb723cd1c194e"
+  },
+  {
+    "version": "20261124100632",
+    "name": "sprint6_orders",
+    "n_stmts": 1,
+    "chars": 5824,
+    "md5": "396afe609f19b62974773cef9f8937c5"
+  },
+  {
+    "version": "20261124100641",
+    "name": "sprint7_suggestions",
+    "n_stmts": 1,
+    "chars": 527,
+    "md5": "da21c4f7eca27f5d9fe25501a2cbde13"
+  },
+  {
+    "version": "20261124100650",
+    "name": "supabase_auth_rls",
+    "n_stmts": 1,
+    "chars": 31115,
+    "md5": "89dddaf5f70d41aa86e6e9c9c9604ae5"
+  },
+  {
+    "version": "20261124100700",
+    "name": "rls_initplan_and_fk_indexes_part1",
+    "n_stmts": 1,
+    "chars": 27342,
+    "md5": "761387a7c2f98db3b245d8a6be5a0ed7"
+  },
+  {
+    "version": "20261124100710",
+    "name": "rls_initplan_and_fk_indexes_part2",
+    "n_stmts": 1,
+    "chars": 24989,
+    "md5": "aa1664c4a4a34990cf441f4de01cf62c"
+  },
+  {
+    "version": "20261124100720",
+    "name": "rls_initplan_and_fk_indexes_part3",
+    "n_stmts": 1,
+    "chars": 6885,
+    "md5": "05d910d120245393760cc8682cb4261c"
+  },
+  {
+    "version": "20261124100730",
+    "name": "studios_members_part1",
+    "n_stmts": 1,
+    "chars": 23561,
+    "md5": "23c3c099c304dcf481ad7ec52a3d326d"
+  },
+  {
+    "version": "20261124100740",
+    "name": "studios_members_part2",
+    "n_stmts": 1,
+    "chars": 10231,
+    "md5": "e1e50d5d1eef9a2daa286c84849ea1f9"
+  },
+  {
+    "version": "20261124100749",
+    "name": "studios_members_part3",
+    "n_stmts": 1,
+    "chars": 25738,
+    "md5": "733e8ee8342d523b0abca4bc8d225759"
+  },
+  {
+    "version": "20261124100801",
+    "name": "studios_members_part4",
+    "n_stmts": 1,
+    "chars": 15782,
+    "md5": "c93fe40fde456ee4bf72c2625e8a5e0f"
+  },
+  {
+    "version": "20261124100810",
+    "name": "r82_accept_studio_invite",
+    "n_stmts": 1,
+    "chars": 2634,
+    "md5": "94499a51432e79d75d98b3e5a20c2c18"
+  },
+  {
+    "version": "20261124100819",
+    "name": "r82_inventory_rpc",
+    "n_stmts": 1,
+    "chars": 36853,
+    "md5": "b477abe8bc0cf35aae9f5fc5827f6487"
+  }
+]

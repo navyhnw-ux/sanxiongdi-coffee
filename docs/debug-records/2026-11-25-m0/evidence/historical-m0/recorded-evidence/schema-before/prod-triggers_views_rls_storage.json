@@ -1,0 +1,422 @@
+[
+ {
+  "kind": "event_trigger",
+  "obj": "ddl_command_end",
+  "name": "ensure_rls",
+  "def": "rls_auto_enable tags={\"CREATE TABLE\",\"CREATE TABLE AS\",\"SELECT INTO\"}"
+ },
+ {
+  "kind": "event_trigger",
+  "obj": "ddl_command_end",
+  "name": "issue_pg_cron_access",
+  "def": "grant_pg_cron_access tags={\"CREATE EXTENSION\"}"
+ },
+ {
+  "kind": "event_trigger",
+  "obj": "ddl_command_end",
+  "name": "issue_pg_graphql_access",
+  "def": "grant_pg_graphql_access tags={\"CREATE EXTENSION\"}"
+ },
+ {
+  "kind": "event_trigger",
+  "obj": "ddl_command_end",
+  "name": "issue_pg_net_access",
+  "def": "grant_pg_net_access tags={\"CREATE EXTENSION\"}"
+ },
+ {
+  "kind": "event_trigger",
+  "obj": "ddl_command_end",
+  "name": "pgrst_ddl_watch",
+  "def": "pgrst_ddl_watch tags="
+ },
+ {
+  "kind": "event_trigger",
+  "obj": "sql_drop",
+  "name": "issue_graphql_placeholder",
+  "def": "set_graphql_placeholder tags={\"DROP EXTENSION\"}"
+ },
+ {
+  "kind": "event_trigger",
+  "obj": "sql_drop",
+  "name": "pgrst_drop_watch",
+  "def": "pgrst_drop_watch tags="
+ },
+ {
+  "kind": "rls",
+  "obj": "audit_logs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "cost_entries",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "cupping_observations",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "cupping_scores",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "cupping_sessions",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "cupping_template_versions",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "cupping_templates",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "curve_analysis_runs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "customers",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "experiment_results",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "experiment_variables",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "finished_lot_movements",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "finished_lot_reservations",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "finished_lots",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "green_bean_lots",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "green_bean_profiles",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "inventory_balances",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "inventory_document_lines",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "inventory_documents",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "inventory_movements",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "locations",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "order_items",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "orders",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "packaging_bom_lines",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "packaging_boms",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "packaging_materials",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "production_inputs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "production_outputs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "production_runs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "products",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "profiles",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "recipe_ingredients",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "recipe_versions",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "recipes",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roast_batch_events",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roast_batch_inputs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roast_batches",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roast_experiments",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roast_files",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roasted_lots",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "roaster_machines",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "sales_return_lines",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "sales_returns",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "shipment_lines",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "shipments",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "skus",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "stocktake_lines",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "stocktakes",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "studio_invites",
+  "name": "rls=true force=false",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "studio_members",
+  "name": "rls=true force=false",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "studio_rpc_idempotency",
+  "name": "rls=true force=false",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "studios",
+  "name": "rls=true force=false",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "suggestion_runs",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "rls",
+  "obj": "suppliers",
+  "name": "rls=true force=true",
+  "def": ""
+ },
+ {
+  "kind": "schema_acl",
+  "obj": "private",
+  "name": "{postgres=UC/postgres}",
+  "def": ""
+ },
+ {
+  "kind": "schema_acl",
+  "obj": "public",
+  "name": "{pg_database_owner=UC/pg_database_owner,=U/pg_database_owner,po",
+  "def": ""
+ },
+ {
+  "kind": "storage_counts",
+  "obj": "objects",
+  "name": "0",
+  "def": "storage_policies=0"
+ },
+ {
+  "kind": "trigger",
+  "obj": "auth.users",
+  "name": "on_auth_user_created",
+  "def": "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION private.handle_new_user()"
+ },
+ {
+  "kind": "trigger",
+  "obj": "finished_lot_movements",
+  "name": "finished_lot_movements_no_delete",
+  "def": "CREATE TRIGGER finished_lot_movements_no_delete BEFORE DELETE ON public.finished_lot_movements FOR EACH ROW EXECUTE FUNCTION deny_finished_lot_movement_mutation()"
+ },
+ {
+  "kind": "trigger",
+  "obj": "finished_lot_movements",
+  "name": "finished_lot_movements_no_update",
+  "def": "CREATE TRIGGER finished_lot_movements_no_update BEFORE UPDATE ON public.finished_lot_movements FOR EACH ROW EXECUTE FUNCTION deny_finished_lot_movement_mutation()"
+ },
+ {
+  "kind": "trigger",
+  "obj": "inventory_movements",
+  "name": "inventory_movements_no_delete",
+  "def": "CREATE TRIGGER inventory_movements_no_delete BEFORE DELETE ON public.inventory_movements FOR EACH ROW EXECUTE FUNCTION deny_inventory_movement_mutation()"
+ },
+ {
+  "kind": "trigger",
+  "obj": "inventory_movements",
+  "name": "inventory_movements_no_update",
+  "def": "CREATE TRIGGER inventory_movements_no_update BEFORE UPDATE ON public.inventory_movements FOR EACH ROW EXECUTE FUNCTION deny_inventory_movement_mutation()"
+ },
+ {
+  "kind": "view",
+  "obj": "v_inventory_balance_snapshot",
+  "name": "{security_invoker=true}",
+  "def": " SELECT id,\n    owner_id,\n    green_bean_lot_id,\n    location_id,\n    on_hand_grams,\n    released_qty,\n    pending_qty,\n    quarantined_qty,\n    rejected_qty,\n    reserved_qty,\n    updated_at\n   FROM inventory_balances b;"
+ }
+]

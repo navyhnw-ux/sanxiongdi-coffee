@@ -1,0 +1,15 @@
+[
+  {
+    "checked_at_utc": "2026-11-25 01:08:06.010395+00",
+    "database_name": "postgres",
+    "server_version": "17.12",
+    "public_tables": 54,
+    "functions_public_private": 31,
+    "security_definer_functions": 28,
+    "anon_secdef_execute": 0,
+    "public_policies": 205,
+    "rls_tables": 54,
+    "h1_guards": 2,
+    "ensure_rls_triggers": 1
+  }
+]

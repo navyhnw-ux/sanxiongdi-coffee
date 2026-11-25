@@ -1,0 +1,110 @@
+[
+  {
+    "file": "20261114_sprint1_inventory.sql",
+    "github_blob_sha": "43f61e0523b41fc44e3ce1591838b04a9c2fca2f",
+    "local_baseline_blob_sha": "43f61e0523b41fc44e3ce1591838b04a9c2fca2f",
+    "github_content_verified": true,
+    "bytes": 4842,
+    "sha256": "36b79dcf6f6b29bb509e5c96396f5035060ca67ccb55c67b0b816a2dd41d23f4",
+    "md5_text": "b686778b9f068c72a31ed7a4ec41f130"
+  },
+  {
+    "file": "20261115_rls_initplan_and_fk_indexes.sql",
+    "github_blob_sha": "09c5bec7b4cef413254408fac8268c26c96bec3d",
+    "local_baseline_blob_sha": "09c5bec7b4cef413254408fac8268c26c96bec3d",
+    "github_content_verified": true,
+    "bytes": 59218,
+    "sha256": "17fa89768c59103d3d3d20b402b2d34f090ed62f5512159fe18c648dc9497267",
+    "md5_text": "96fe122247782d05caf573246a04778b"
+  },
+  {
+    "file": "20261115_sprint2_roast.sql",
+    "github_blob_sha": "a2e8482fff3f382e1f3d67c467e9202b1170109e",
+    "local_baseline_blob_sha": "a2e8482fff3f382e1f3d67c467e9202b1170109e",
+    "github_content_verified": true,
+    "bytes": 2695,
+    "sha256": "7ac41f78d38456be46702cb31b0ecad051b856702cc0f1f895aa64cc21ebd677",
+    "md5_text": "292fbec74a23466ea85bbd8c97b59bb7"
+  },
+  {
+    "file": "20261115_sprint3_curves.sql",
+    "github_blob_sha": "5fa602ca04fea23c88cb5f8907d06f16d6a4fd2e",
+    "local_baseline_blob_sha": "5fa602ca04fea23c88cb5f8907d06f16d6a4fd2e",
+    "github_content_verified": true,
+    "bytes": 1415,
+    "sha256": "319c098b4523e2b3792001635c81b50630429441b256d820df02ec2e98a19e5f",
+    "md5_text": "67abaf6d1385084a51787e63b377391a"
+  },
+  {
+    "file": "20261115_sprint4_cupping.sql",
+    "github_blob_sha": "3c6fd39828c920b76d3167e29362d9cd0529aa63",
+    "local_baseline_blob_sha": "3c6fd39828c920b76d3167e29362d9cd0529aa63",
+    "github_content_verified": true,
+    "bytes": 3592,
+    "sha256": "b0b946d8d92348020eac8cef14e2b915886c522bdbd1cac71a6194aed56a3372",
+    "md5_text": "12763629722ae2ff6717f08898149a34"
+  },
+  {
+    "file": "20261115_sprint5_recipes.sql",
+    "github_blob_sha": "e7be710f1afc53dbfa0e6a0fd2f66b4f66dfefe3",
+    "local_baseline_blob_sha": "e7be710f1afc53dbfa0e6a0fd2f66b4f66dfefe3",
+    "github_content_verified": true,
+    "bytes": 6846,
+    "sha256": "50e9bcce1821bad03e09dbdef76c94b1121d3aaa2a5044a589676abed58a91b2",
+    "md5_text": "cd14ad12246d46b3192cb723cd1c194e"
+  },
+  {
+    "file": "20261115_sprint6_orders.sql",
+    "github_blob_sha": "00e5150ad220b59fbd441327cfdef3aa48d30d8d",
+    "local_baseline_blob_sha": "00e5150ad220b59fbd441327cfdef3aa48d30d8d",
+    "github_content_verified": true,
+    "bytes": 5878,
+    "sha256": "5d41ec2888c9e3a96fefcf367949cd1613efb496429f4f96b7860eea437b2439",
+    "md5_text": "396afe609f19b62974773cef9f8937c5"
+  },
+  {
+    "file": "20261115_sprint7_suggestions.sql",
+    "github_blob_sha": "4c0cd2a3f412fdc83dcbde05ff965ce5034b0ead",
+    "local_baseline_blob_sha": "4c0cd2a3f412fdc83dcbde05ff965ce5034b0ead",
+    "github_content_verified": true,
+    "bytes": 601,
+    "sha256": "737695bfc5537f9952183ac5252a494fc19db59d63ec7a39095cd925f2f7f17b",
+    "md5_text": "da21c4f7eca27f5d9fe25501a2cbde13"
+  },
+  {
+    "file": "20261115_studios_members.sql",
+    "github_blob_sha": "6b654792585676ff18721273ba4dfe9723366c01",
+    "local_baseline_blob_sha": "6b654792585676ff18721273ba4dfe9723366c01",
+    "github_content_verified": true,
+    "bytes": 75349,
+    "sha256": "ecbe6a6ca21033ffefe556c1003f81220f1ab8dacaaccf2a10414cf981749cdb",
+    "md5_text": "99660d920863b5296eacc1becfa9ed85"
+  },
+  {
+    "file": "20261115_supabase_auth_rls.sql",
+    "github_blob_sha": "b0fa8634be5964318692d72f6cbc6ead585df802",
+    "local_baseline_blob_sha": "b0fa8634be5964318692d72f6cbc6ead585df802",
+    "github_content_verified": true,
+    "bytes": 32277,
+    "sha256": "4829586410d04b1a163464caae43b3ca597cf2b6e180e7d92c42bd68fa3bc615",
+    "md5_text": "98f867c3ca3d625f4e2500359fd0ef74"
+  },
+  {
+    "file": "20261116_r82_accept_studio_invite.sql",
+    "github_blob_sha": "239bd84c9754ff5752fa5103300cc755e012a1e4",
+    "local_baseline_blob_sha": "239bd84c9754ff5752fa5103300cc755e012a1e4",
+    "github_content_verified": true,
+    "bytes": 2834,
+    "sha256": "6ac9eb54ec1c29b9573ac8c9bdac25127a6251a62c50c0e54b6cffcdd31fe4ce",
+    "md5_text": "94499a51432e79d75d98b3e5a20c2c18"
+  },
+  {
+    "file": "20261116_r82_inventory_rpc.sql",
+    "github_blob_sha": "e21d94e672ff18cb3a220e474c26c0089d10bb8d",
+    "local_baseline_blob_sha": "e21d94e672ff18cb3a220e474c26c0089d10bb8d",
+    "github_content_verified": true,
+    "bytes": 37007,
+    "sha256": "ee906ffca875583586fb269cd625a6bee06063ef1fdc5caa1b64e3c035a284fb",
+    "md5_text": "b477abe8bc0cf35aae9f5fc5827f6487"
+  }
+]

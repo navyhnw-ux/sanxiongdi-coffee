@@ -1,0 +1,129 @@
+-- Sprint 1: 生豆档案 / Lot / 供应商 / 仓位 / 入库单 / 库存流水 / 余额投影
+-- 目标方言：PostgreSQL（Supabase）。id 为 text（应用层 UUID 字符串）；owner_id 为 uuid（= auth.uid()）。
+-- 数量单位：整数克。时间：timestamptz。
+
+create extension if not exists pgcrypto;
+
+create table if not exists suppliers (
+  id text primary key,
+  owner_id uuid not null,
+  name text not null,
+  contact_note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, name)
+);
+
+create table if not exists locations (
+  id text primary key,
+  owner_id uuid not null,
+  code text not null,
+  name text not null,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (owner_id, code)
+);
+
+create table if not exists green_bean_profiles (
+  id text primary key,
+  owner_id uuid not null,
+  origin_country text not null,
+  region text,
+  name text not null,
+  process_method text,
+  variety text,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, name)
+);
+
+create table if not exists green_bean_lots (
+  id text primary key,
+  owner_id uuid not null,
+  profile_id text not null references green_bean_profiles(id),
+  supplier_id text not null references suppliers(id),
+  supplier_lot_code text not null,
+  received_date date,
+  moisture_percent numeric(5,2),
+  moisture_method text,
+  density_value numeric(10,3),
+  density_unit text,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, supplier_id, supplier_lot_code)
+);
+
+create table if not exists inventory_documents (
+  id text primary key,
+  owner_id uuid not null,
+  document_type text not null check (document_type in ('goods_receipt', 'reversal', 'quality_release', 'reservation', 'reservation_release')),
+  status text not null check (status in ('draft', 'posted', 'reversed')),
+  idempotency_key text not null,
+  reference_document_id text references inventory_documents(id),
+  notes text,
+  posted_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, idempotency_key)
+);
+
+create table if not exists inventory_document_lines (
+  id text primary key,
+  document_id text not null references inventory_documents(id) on delete cascade,
+  line_no integer not null,
+  green_bean_lot_id text not null references green_bean_lots(id),
+  location_id text not null references locations(id),
+  quantity_grams integer not null check (quantity_grams > 0),
+  quality_status text not null check (quality_status in ('pending', 'released', 'retest', 'quarantined', 'rejected')),
+  unit_cost_per_gram_minor integer,
+  currency_code text default 'CNY',
+  unique (document_id, line_no)
+);
+
+create table if not exists inventory_balances (
+  id text primary key,
+  owner_id uuid not null,
+  green_bean_lot_id text not null references green_bean_lots(id),
+  location_id text not null references locations(id),
+  on_hand_grams integer not null default 0 check (on_hand_grams >= 0),
+  released_qty integer not null default 0 check (released_qty >= 0),
+  pending_qty integer not null default 0 check (pending_qty >= 0),
+  quarantined_qty integer not null default 0 check (quarantined_qty >= 0),
+  rejected_qty integer not null default 0 check (rejected_qty >= 0),
+  reserved_qty integer not null default 0 check (reserved_qty >= 0),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, green_bean_lot_id, location_id),
+  check (released_qty + pending_qty + quarantined_qty + rejected_qty <= on_hand_grams),
+  check (reserved_qty <= released_qty)
+);
+
+-- 只追加；禁止 UPDATE/DELETE（RLS + 触发器加固）
+create table if not exists inventory_movements (
+  id text primary key,
+  owner_id uuid not null,
+  document_id text not null references inventory_documents(id),
+  document_line_id text references inventory_document_lines(id),
+  green_bean_lot_id text not null references green_bean_lots(id),
+  location_id text not null references locations(id),
+  movement_type text not null,
+  quantity_grams integer not null check (quantity_grams > 0),
+  quality_status text not null,
+  direction text not null check (direction in ('in', 'out')),
+  balance_after_on_hand integer not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists inventory_movements_lot_idx
+  on inventory_movements (owner_id, green_bean_lot_id, created_at);
+
+create table if not exists audit_logs (
+  id text primary key,
+  owner_id uuid not null,
+  action text not null,
+  entity_type text not null,
+  entity_id text not null,
+  details_json jsonb,
+  created_at timestamptz not null default now()
+);

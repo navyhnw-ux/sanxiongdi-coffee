@@ -1,0 +1,22 @@
+[
+  {
+    "schema_name": "private",
+    "proname": "h1_guard_invite",
+    "definition_md5": "45df5518314d4404d7d61bb7d6aa2faf"
+  },
+  {
+    "schema_name": "private",
+    "proname": "h1_guard_membership",
+    "definition_md5": "8be00598553b3d35cdba9b4f25b0f77f"
+  },
+  {
+    "schema_name": "public",
+    "proname": "accept_studio_invite",
+    "definition_md5": "26c3c44ef98ff4c55a08989a74b15b34"
+  },
+  {
+    "schema_name": "public",
+    "proname": "rls_auto_enable",
+    "definition_md5": "846ec2fbff751d24b890656d63c3a9bf"
+  }
+]
