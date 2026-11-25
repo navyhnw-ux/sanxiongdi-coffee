@@ -2,9 +2,18 @@
 """Deterministic checks for the M0 archive directory.
 
 Does not connect to a database, run SQL, or execute files inside archives.
-`--seal` rewrites count markers, CHECKSUM-RUN.log, FILE-TREE.txt,
-MANIFEST.json, and SHA256SUMS, then checks the sealed tree.
-`--check` only reads and exits non-zero on mismatch.
+`--seal` fills count markers when present, writes CHECKSUM-RUN.log only if
+that file is absent, regenerates FILE-TREE.txt, MANIFEST.json, and
+SHA256SUMS, then checks the sealed tree. `--check` only reads.
+
+Designed set hierarchy, with no other ignored names:
+  D = every file under this directory
+  M = D - {MANIFEST.json, SHA256SUMS}
+  M must contain FILE-TREE.txt and must not contain MANIFEST.json or SHA256SUMS
+  S = M union {MANIFEST.json} = D - {SHA256SUMS}
+  T = M - {FILE-TREE.txt}
+CHECKSUM-RUN.log is an ordinary archived file. It is not the post-commit
+verification transcript.
 """
 
 from __future__ import annotations
@@ -243,103 +252,179 @@ def bcrypt_count() -> list[str]:
 def check() -> int:
     started = beijing_now()
     problems: list[str] = []
+    details: list[str] = []
+    passed = 0
+
+    def expect(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal passed
+        if ok:
+            passed += 1
+            print(f"PASS {name}" + (f" {detail}" if detail else ""))
+        else:
+            problems.append(name if not detail else f"{name} {detail}")
+            print(f"FAIL {name}" + (f" {detail}" if detail else ""))
+
     files = rel_files()
-    if len(files) != len(set(files)):
-        problems.append("duplicate filesystem paths")
+    directory = set(files)
+    expect("directory_paths_unique", len(files) == len(directory), f"count={len(files)}")
 
     manifest = json.loads((ROOT / "MANIFEST.json").read_text(encoding="utf-8"))
     manifest_rows = manifest["files"]
     manifest_paths = [row["path"] for row in manifest_rows]
-    if len(manifest_paths) != len(set(manifest_paths)):
-        problems.append("duplicate MANIFEST paths")
+    manifest_set = set(manifest_paths)
+    expect(
+        "manifest_paths_unique",
+        len(manifest_paths) == len(manifest_set),
+        f"count={len(manifest_paths)}",
+    )
+
+    # The only names omitted from MANIFEST are its own file and SHA256SUMS.
+    # No other directory file may be ignored.
+    manifest_omitted = {"MANIFEST.json", "SHA256SUMS"}
+    expect("manifest_contains_file_tree", "FILE-TREE.txt" in manifest_set)
+    expect("manifest_excludes_itself", "MANIFEST.json" not in manifest_set)
+    expect("manifest_excludes_sha256sums", "SHA256SUMS" not in manifest_set)
+    missing_from_manifest = sorted(directory - manifest_omitted - manifest_set)
+    extra_in_manifest = sorted(manifest_set - directory)
+    expect(
+        "manifest_equals_directory_minus_self_and_sha256sums",
+        not missing_from_manifest and not extra_in_manifest,
+        f"missing={missing_from_manifest} extra={extra_in_manifest}",
+    )
+
+    tree = parse_tree()
+    tree_paths = [path for path, _size in tree]
+    tree_set = set(tree_paths)
+    expect("file_tree_paths_unique", len(tree_paths) == len(tree_set), f"count={len(tree_paths)}")
+    expected_tree = manifest_set - {"FILE-TREE.txt"}
+    tree_missing = sorted(expected_tree - tree_set)
+    tree_extra = sorted(tree_set - expected_tree)
+    expect(
+        "file_tree_equals_manifest_minus_itself",
+        not tree_missing and not tree_extra,
+        f"missing={tree_missing} extra={tree_extra}",
+    )
+    expect(
+        "file_tree_excludes_manifest_and_sha256sums",
+        "MANIFEST.json" not in tree_set and "SHA256SUMS" not in tree_set,
+    )
+
+    sums = parse_sums()
+    sum_paths = [path for _digest, path in sums]
+    sum_set = set(sum_paths)
+    expect("sha256sums_paths_unique", len(sum_paths) == len(sum_set), f"count={len(sum_paths)}")
+    expected_sums = manifest_set | {"MANIFEST.json"}
+    sums_missing = sorted(expected_sums - sum_set)
+    sums_extra = sorted(sum_set - expected_sums)
+    expect(
+        "sha256sums_equals_manifest_plus_manifest_json",
+        not sums_missing and not sums_extra,
+        f"missing={sums_missing} extra={sums_extra}",
+    )
+    expect("sha256sums_excludes_itself", "SHA256SUMS" not in sum_set)
+    uncovered = sorted(directory - sum_set - {"SHA256SUMS"})
+    unexpected = sorted(sum_set - directory)
+    expect(
+        "directory_equals_sha256sums_plus_itself",
+        not uncovered and not unexpected,
+        f"uncovered={uncovered} unexpected={unexpected}",
+    )
+
+    manifest_by_path = {row["path"]: row for row in manifest_rows}
+    hash_ok = 0
+    hash_fail = 0
     for row in manifest_rows:
         path = ROOT / row["path"]
         if not path.is_file():
+            hash_fail += 1
             problems.append(f"MANIFEST missing {row['path']}")
             continue
-        if path.stat().st_size != row["bytes"]:
-            problems.append(f"MANIFEST size {row['path']}")
-        if sha256(path) != row["sha256"]:
-            problems.append(f"MANIFEST hash {row['path']}")
+        size_ok = path.stat().st_size == row["bytes"]
+        digest_ok = sha256(path) == row["sha256"]
+        if size_ok and digest_ok:
+            hash_ok += 1
+        else:
+            hash_fail += 1
+            details.append(f"MANIFEST size_or_hash {row['path']}")
+    expect("manifest_size_and_hash", hash_fail == 0, f"matched={hash_ok} failed={hash_fail}")
 
-    tree = parse_tree()
-    tree_paths = [path for path, _ in tree]
-    if len(tree_paths) != len(set(tree_paths)):
-        problems.append("duplicate FILE-TREE paths")
-    manifest_by_path = {row["path"]: row for row in manifest_rows}
-    if "FILE-TREE.txt" not in manifest_by_path:
-        problems.append("MANIFEST omits FILE-TREE.txt")
-    if "MANIFEST.json" in manifest_by_path or "SHA256SUMS" in manifest_by_path:
-        problems.append("MANIFEST lists itself or SHA256SUMS")
-    if any(path in {"FILE-TREE.txt", "MANIFEST.json", "SHA256SUMS"} for path in tree_paths):
-        problems.append("FILE-TREE lists a self-reference file")
-    expected_tree = [path for path in manifest_paths if path != "FILE-TREE.txt"]
-    if tree_paths != expected_tree:
-        problems.append("FILE-TREE paths differ from MANIFEST content paths")
+    tree_size_fail = 0
     for path, size in tree:
         row = manifest_by_path.get(path)
-        if row is None or row["bytes"] != size:
-            problems.append(f"FILE-TREE size differs {path}")
+        if row is None or row["bytes"] != size or (ROOT / path).stat().st_size != size:
+            tree_size_fail += 1
+            details.append(f"FILE-TREE size {path}")
+    expect("file_tree_sizes", tree_size_fail == 0, f"failed={tree_size_fail}")
 
-    sums = parse_sums()
-    sum_paths = [path for _, path in sums]
-    if len(sum_paths) != len(set(sum_paths)):
-        problems.append("duplicate SHA256SUMS paths")
-    if "SHA256SUMS" in sum_paths:
-        problems.append("SHA256SUMS lists itself")
-    expected_sums = [rel for rel in files if rel != "SHA256SUMS"]
-    if sum_paths != expected_sums:
-        problems.append("SHA256SUMS paths differ from directory files except itself")
+    sums_ok = 0
+    sums_fail = 0
     for digest, path in sums:
         file_path = ROOT / path
-        if not file_path.is_file() or sha256(file_path) != digest:
-            problems.append(f"SHA256SUMS mismatch {path}")
+        if file_path.is_file() and sha256(file_path) == digest:
+            sums_ok += 1
+        else:
+            sums_fail += 1
+            details.append(f"SHA256SUMS mismatch {path}")
+    expect("sha256sums_bytes", sums_fail == 0, f"matched={sums_ok} failed={sums_fail}")
 
     exclusions = json.loads((ROOT / "EXCLUSIONS.json").read_text(encoding="utf-8"))
     excluded = [item["path"] for item in exclusions["items"]]
+    exclusion_hits = []
     for path in excluded + sorted(TOKEN_PATHS):
-        if path in manifest_paths or path in tree_paths or path in sum_paths or path in files:
-            problems.append(f"excluded path present {path}")
+        if path in manifest_set or path in tree_set or path in sum_set or path in directory:
+            exclusion_hits.append(path)
         if (ROOT / path).exists():
-            problems.append(f"excluded file exists {path}")
+            exclusion_hits.append(path)
+    expect("excluded_and_token_paths_absent", not exclusion_hits, f"hits={exclusion_hits}")
 
-    for rel in files:
-        name = Path(rel).name
-        if name == "staging-20261124-181427.tar":
-            problems.append(f"original backup name present {rel}")
+    original_names = [
+        rel for rel in files if Path(rel).name == "staging-20261124-181427.tar"
+    ]
+    expect("original_backup_name_absent", not original_names, f"hits={original_names}")
     redacted = "backup-redacted/staging-20261124-181427.REDACTED.tar"
-    if redacted not in files:
-        problems.append("redacted tar absent")
+    expect("redacted_tar_present", redacted in directory)
 
     bcrypt_hits = bcrypt_count()
-    if bcrypt_hits:
-        problems.append(f"bcrypt pattern files {len(bcrypt_hits)}")
+    expect("bcrypt_pattern_absent", not bcrypt_hits, f"files={len(bcrypt_hits)}")
 
     print(f"beijing_time {started}")
     print(f"directory_files {len(files)}")
     print(f"manifest_entries {len(manifest_paths)}")
     print(f"file_tree_entries {len(tree_paths)}")
     print(f"sha256sums_lines {len(sum_paths)}")
-    print(f"sha256sums_matched {len(sum_paths) - sum(1 for item in problems if item.startswith('SHA256SUMS mismatch'))}")
-    print("self_reference FILE-TREE=content MANIFEST=content+FILE-TREE SHA256SUMS=all_except_itself")
-    print(f"exclusions {len(excluded)} absent")
-    print("token_files_absent 2")
-    print(f"bcrypt_pattern_hits {len(bcrypt_hits)}")
-    print("redacted_tar_not_named_original yes" if redacted in files else "redacted_tar_not_named_original no")
+    print(f"sha256sums_matched {sums_ok}")
+    print(f"sha256sums_failed {sums_fail}")
+    print("hierarchy D=all M=D-{MANIFEST.json,SHA256SUMS} S=M+{MANIFEST.json} T=M-{FILE-TREE.txt}")
+    print(f"exclusions {len(excluded)}")
+    print("token_files 2")
     print("sql_or_app_tests not_run")
-    if problems:
-        print(f"exit_code 1 problems {len(problems)}")
+    print(f"passed {passed}")
+    print(f"failed {len(problems)}")
+    print(f"detail_problems {len(details)}")
+    if problems or details:
+        print("exit_code 1")
         for item in problems:
             print(f"PROBLEM {item}")
+        for item in details:
+            print(f"DETAIL {item}")
         return 1
     print("exit_code 0")
     return 0
 
 
 def seal() -> int:
-    started = beijing_now()
-    counts = fill_counts()
-    write_log(counts, started)
+    fill_counts()
+    log_path = ROOT / "CHECKSUM-RUN.log"
+    if not log_path.exists():
+        write_log(
+            {
+                "CONTENT": len(content_without_lists()) + 1,
+                "MANIFEST_N": len(content_without_lists()) + 2,
+                "SUMS_N": len(content_without_lists()) + 3,
+                "DIR_N": len(content_without_lists()) + 4,
+            },
+            beijing_now(),
+        )
     write_lists()
     return check()
 

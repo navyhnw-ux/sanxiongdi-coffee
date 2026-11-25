@@ -140,4 +140,4 @@ evidence/original-artifact-index.json	1259
 evidence/original-backup-safety-scan.json	527
 evidence/original-manifest-verification.json	6111
 evidence/restore-existing-counts-recheck.json	188
-verify-archive.py	13658
+verify-archive.py	16569

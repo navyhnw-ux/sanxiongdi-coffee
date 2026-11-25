@@ -721,13 +721,13 @@
     },
     {
       "path": "verify-archive.py",
-      "bytes": 13658,
-      "sha256": "212955b55c03d5dd454db3e4c754ed98a891c36e0c260b53b65ccaca7bc23245"
+      "bytes": 16569,
+      "sha256": "a28fb811d44a1aefdc5e792ab8e4e5b23490c65c474b3131acd55ea891cdd703"
     },
     {
       "path": "FILE-TREE.txt",
       "bytes": 9231,
-      "sha256": "4489b8aa8474ea70e72a782aa3d82a3947cff5615fa8eba879b075c93f040f8f"
+      "sha256": "277a8a08b01158505ea438a0e1115cf9e21edf81b5e6034b1f76555f9d3d077e"
     }
   ]
 }
