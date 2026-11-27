@@ -1,0 +1,2052 @@
+[
+ {
+  "schemaname": "public",
+  "tablename": "audit_logs",
+  "policyname": "audit_logs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "audit_logs",
+  "policyname": "audit_logs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cost_entries",
+  "policyname": "cost_entries_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cost_entries",
+  "policyname": "cost_entries_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cost_entries",
+  "policyname": "cost_entries_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cost_entries",
+  "policyname": "cost_entries_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_observations",
+  "policyname": "cupping_observations_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_observations",
+  "policyname": "cupping_observations_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_observations",
+  "policyname": "cupping_observations_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_observations",
+  "policyname": "cupping_observations_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_scores",
+  "policyname": "cupping_scores_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_scores",
+  "policyname": "cupping_scores_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_scores",
+  "policyname": "cupping_scores_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_scores",
+  "policyname": "cupping_scores_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_sessions",
+  "policyname": "cupping_sessions_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_sessions",
+  "policyname": "cupping_sessions_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_sessions",
+  "policyname": "cupping_sessions_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_sessions",
+  "policyname": "cupping_sessions_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_template_versions",
+  "policyname": "cupping_template_versions_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_template_versions",
+  "policyname": "cupping_template_versions_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_template_versions",
+  "policyname": "cupping_template_versions_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_template_versions",
+  "policyname": "cupping_template_versions_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_templates",
+  "policyname": "cupping_templates_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_templates",
+  "policyname": "cupping_templates_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_templates",
+  "policyname": "cupping_templates_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "cupping_templates",
+  "policyname": "cupping_templates_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "curve_analysis_runs",
+  "policyname": "curve_analysis_runs_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "curve_analysis_runs",
+  "policyname": "curve_analysis_runs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "curve_analysis_runs",
+  "policyname": "curve_analysis_runs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "curve_analysis_runs",
+  "policyname": "curve_analysis_runs_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "customers",
+  "policyname": "customers_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "customers",
+  "policyname": "customers_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "customers",
+  "policyname": "customers_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "customers",
+  "policyname": "customers_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_results",
+  "policyname": "experiment_results_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_results",
+  "policyname": "experiment_results_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_results",
+  "policyname": "experiment_results_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_results",
+  "policyname": "experiment_results_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_variables",
+  "policyname": "experiment_variables_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_variables",
+  "policyname": "experiment_variables_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_variables",
+  "policyname": "experiment_variables_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "experiment_variables",
+  "policyname": "experiment_variables_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lot_movements",
+  "policyname": "finished_lot_movements_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lot_movements",
+  "policyname": "finished_lot_movements_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lot_reservations",
+  "policyname": "finished_lot_reservations_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lot_reservations",
+  "policyname": "finished_lot_reservations_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lot_reservations",
+  "policyname": "finished_lot_reservations_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lot_reservations",
+  "policyname": "finished_lot_reservations_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lots",
+  "policyname": "finished_lots_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lots",
+  "policyname": "finished_lots_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lots",
+  "policyname": "finished_lots_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "finished_lots",
+  "policyname": "finished_lots_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_lots",
+  "policyname": "green_bean_lots_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_lots",
+  "policyname": "green_bean_lots_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_lots",
+  "policyname": "green_bean_lots_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_lots",
+  "policyname": "green_bean_lots_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_profiles",
+  "policyname": "green_bean_profiles_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_profiles",
+  "policyname": "green_bean_profiles_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_profiles",
+  "policyname": "green_bean_profiles_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "green_bean_profiles",
+  "policyname": "green_bean_profiles_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_balances",
+  "policyname": "inventory_balances_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_balances",
+  "policyname": "inventory_balances_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_balances",
+  "policyname": "inventory_balances_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_balances",
+  "policyname": "inventory_balances_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_document_lines",
+  "policyname": "inventory_document_lines_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_document_lines",
+  "policyname": "inventory_document_lines_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_document_lines",
+  "policyname": "inventory_document_lines_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_document_lines",
+  "policyname": "inventory_document_lines_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_documents",
+  "policyname": "inventory_documents_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_documents",
+  "policyname": "inventory_documents_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_documents",
+  "policyname": "inventory_documents_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_documents",
+  "policyname": "inventory_documents_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_movements",
+  "policyname": "inventory_movements_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "inventory_movements",
+  "policyname": "inventory_movements_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "locations",
+  "policyname": "locations_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "locations",
+  "policyname": "locations_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "locations",
+  "policyname": "locations_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "locations",
+  "policyname": "locations_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "order_items",
+  "policyname": "order_items_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "order_items",
+  "policyname": "order_items_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "order_items",
+  "policyname": "order_items_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "order_items",
+  "policyname": "order_items_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "orders",
+  "policyname": "orders_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "orders",
+  "policyname": "orders_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "orders",
+  "policyname": "orders_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "orders",
+  "policyname": "orders_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_bom_lines",
+  "policyname": "packaging_bom_lines_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_bom_lines",
+  "policyname": "packaging_bom_lines_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_bom_lines",
+  "policyname": "packaging_bom_lines_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_bom_lines",
+  "policyname": "packaging_bom_lines_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_boms",
+  "policyname": "packaging_boms_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_boms",
+  "policyname": "packaging_boms_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_boms",
+  "policyname": "packaging_boms_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_boms",
+  "policyname": "packaging_boms_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_materials",
+  "policyname": "packaging_materials_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_materials",
+  "policyname": "packaging_materials_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_materials",
+  "policyname": "packaging_materials_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "packaging_materials",
+  "policyname": "packaging_materials_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_inputs",
+  "policyname": "production_inputs_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_inputs",
+  "policyname": "production_inputs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_inputs",
+  "policyname": "production_inputs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_inputs",
+  "policyname": "production_inputs_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_outputs",
+  "policyname": "production_outputs_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_outputs",
+  "policyname": "production_outputs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_outputs",
+  "policyname": "production_outputs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_outputs",
+  "policyname": "production_outputs_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_runs",
+  "policyname": "production_runs_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_runs",
+  "policyname": "production_runs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_runs",
+  "policyname": "production_runs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "production_runs",
+  "policyname": "production_runs_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "products",
+  "policyname": "products_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "products",
+  "policyname": "products_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "products",
+  "policyname": "products_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "products",
+  "policyname": "products_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "profiles",
+  "policyname": "profiles_insert_own",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "(id = ( SELECT auth.uid() AS uid))"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "profiles",
+  "policyname": "profiles_select_own",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "(id = ( SELECT auth.uid() AS uid))",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "profiles",
+  "policyname": "profiles_update_own",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "(id = ( SELECT auth.uid() AS uid))",
+  "with_check": "(id = ( SELECT auth.uid() AS uid))"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_ingredients",
+  "policyname": "recipe_ingredients_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_ingredients",
+  "policyname": "recipe_ingredients_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_ingredients",
+  "policyname": "recipe_ingredients_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_ingredients",
+  "policyname": "recipe_ingredients_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_versions",
+  "policyname": "recipe_versions_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_versions",
+  "policyname": "recipe_versions_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_versions",
+  "policyname": "recipe_versions_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipe_versions",
+  "policyname": "recipe_versions_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipes",
+  "policyname": "recipes_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipes",
+  "policyname": "recipes_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipes",
+  "policyname": "recipes_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "recipes",
+  "policyname": "recipes_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_events",
+  "policyname": "roast_batch_events_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_events",
+  "policyname": "roast_batch_events_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_events",
+  "policyname": "roast_batch_events_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_events",
+  "policyname": "roast_batch_events_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_inputs",
+  "policyname": "roast_batch_inputs_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_inputs",
+  "policyname": "roast_batch_inputs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_inputs",
+  "policyname": "roast_batch_inputs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batch_inputs",
+  "policyname": "roast_batch_inputs_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batches",
+  "policyname": "roast_batches_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batches",
+  "policyname": "roast_batches_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batches",
+  "policyname": "roast_batches_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_batches",
+  "policyname": "roast_batches_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_experiments",
+  "policyname": "roast_experiments_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_experiments",
+  "policyname": "roast_experiments_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_experiments",
+  "policyname": "roast_experiments_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_experiments",
+  "policyname": "roast_experiments_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_files",
+  "policyname": "roast_files_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_files",
+  "policyname": "roast_files_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_files",
+  "policyname": "roast_files_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roast_files",
+  "policyname": "roast_files_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roasted_lots",
+  "policyname": "roasted_lots_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roasted_lots",
+  "policyname": "roasted_lots_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roasted_lots",
+  "policyname": "roasted_lots_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roasted_lots",
+  "policyname": "roasted_lots_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roaster_machines",
+  "policyname": "roaster_machines_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roaster_machines",
+  "policyname": "roaster_machines_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roaster_machines",
+  "policyname": "roaster_machines_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "roaster_machines",
+  "policyname": "roaster_machines_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_return_lines",
+  "policyname": "sales_return_lines_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_return_lines",
+  "policyname": "sales_return_lines_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_return_lines",
+  "policyname": "sales_return_lines_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_return_lines",
+  "policyname": "sales_return_lines_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_returns",
+  "policyname": "sales_returns_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_returns",
+  "policyname": "sales_returns_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_returns",
+  "policyname": "sales_returns_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "sales_returns",
+  "policyname": "sales_returns_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipment_lines",
+  "policyname": "shipment_lines_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipment_lines",
+  "policyname": "shipment_lines_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipment_lines",
+  "policyname": "shipment_lines_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipment_lines",
+  "policyname": "shipment_lines_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipments",
+  "policyname": "shipments_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipments",
+  "policyname": "shipments_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipments",
+  "policyname": "shipments_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "shipments",
+  "policyname": "shipments_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "skus",
+  "policyname": "skus_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "skus",
+  "policyname": "skus_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "skus",
+  "policyname": "skus_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "skus",
+  "policyname": "skus_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktake_lines",
+  "policyname": "stocktake_lines_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktake_lines",
+  "policyname": "stocktake_lines_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktake_lines",
+  "policyname": "stocktake_lines_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktake_lines",
+  "policyname": "stocktake_lines_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktakes",
+  "policyname": "stocktakes_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktakes",
+  "policyname": "stocktakes_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktakes",
+  "policyname": "stocktakes_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "stocktakes",
+  "policyname": "stocktakes_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_invites",
+  "policyname": "studio_invites_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_invites",
+  "policyname": "studio_invites_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_invites",
+  "policyname": "studio_invites_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "(private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text]) OR (lower(email) = lower(COALESCE(private.current_user_email(), ''::text))))",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_invites",
+  "policyname": "studio_invites_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "(private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text]) OR (lower(email) = lower(COALESCE(private.current_user_email(), ''::text))))",
+  "with_check": "true"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_members",
+  "policyname": "studio_members_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_members",
+  "policyname": "studio_members_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "(private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text]) OR ((user_id = ( SELECT auth.uid() AS uid)) AND (role = 'owner'::text)))"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_members",
+  "policyname": "studio_members_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studio_members",
+  "policyname": "studio_members_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studios",
+  "policyname": "studios_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(id, ARRAY['owner'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studios",
+  "policyname": "studios_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "(created_by = ( SELECT auth.uid() AS uid))"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studios",
+  "policyname": "studios_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "studios",
+  "policyname": "studios_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(id, ARRAY['owner'::text])",
+  "with_check": "private.has_studio_role(id, ARRAY['owner'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suggestion_runs",
+  "policyname": "suggestion_runs_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suggestion_runs",
+  "policyname": "suggestion_runs_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suggestion_runs",
+  "policyname": "suggestion_runs_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suggestion_runs",
+  "policyname": "suggestion_runs_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suppliers",
+  "policyname": "suppliers_delete",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "DELETE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suppliers",
+  "policyname": "suppliers_insert",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "INSERT",
+  "qual": null,
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suppliers",
+  "policyname": "suppliers_select",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "SELECT",
+  "qual": "private.is_studio_member(studio_id)",
+  "with_check": null
+ },
+ {
+  "schemaname": "public",
+  "tablename": "suppliers",
+  "policyname": "suppliers_update",
+  "permissive": "PERMISSIVE",
+  "roles": "{authenticated}",
+  "cmd": "UPDATE",
+  "qual": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])",
+  "with_check": "private.has_studio_role(studio_id, ARRAY['owner'::text, 'manager'::text, 'roaster'::text])"
+ }
+]

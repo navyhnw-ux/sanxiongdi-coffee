@@ -1,0 +1,686 @@
+[
+ {
+  "table_schema": "public",
+  "table_name": "audit_logs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "audit_logs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cost_entries",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cost_entries",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_observations",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_observations",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_scores",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_scores",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_sessions",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_sessions",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_template_versions",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_template_versions",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_templates",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "cupping_templates",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "curve_analysis_runs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "curve_analysis_runs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "customers",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "customers",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "experiment_results",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "experiment_results",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "experiment_variables",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "experiment_variables",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "finished_lot_movements",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "finished_lot_movements",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "finished_lot_reservations",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "finished_lot_reservations",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "finished_lots",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "finished_lots",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "green_bean_lots",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "green_bean_lots",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "green_bean_profiles",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "green_bean_profiles",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_balances",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_balances",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_document_lines",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_document_lines",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_documents",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_documents",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_movements",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "inventory_movements",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "locations",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "locations",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "order_items",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "order_items",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "orders",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "orders",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "packaging_bom_lines",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "packaging_bom_lines",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "packaging_boms",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "packaging_boms",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "packaging_materials",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "packaging_materials",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "production_inputs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "production_inputs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "production_outputs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "production_outputs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "production_runs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "production_runs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "products",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "products",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "profiles",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "profiles",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "recipe_ingredients",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "recipe_ingredients",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "recipe_versions",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "recipe_versions",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "recipes",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "recipes",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_batch_events",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_batch_events",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_batch_inputs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_batch_inputs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_batches",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_batches",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_experiments",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_experiments",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_files",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roast_files",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roasted_lots",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roasted_lots",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roaster_machines",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "roaster_machines",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "sales_return_lines",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "sales_return_lines",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "sales_returns",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "sales_returns",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "shipment_lines",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "shipment_lines",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "shipments",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "shipments",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "skus",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "skus",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "stocktake_lines",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "stocktake_lines",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "stocktakes",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "stocktakes",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_invites",
+  "grantee": "anon",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_invites",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_invites",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_members",
+  "grantee": "anon",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_members",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_members",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_rpc_idempotency",
+  "grantee": "anon",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_rpc_idempotency",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studio_rpc_idempotency",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studios",
+  "grantee": "anon",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studios",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "studios",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "suggestion_runs",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "suggestion_runs",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "suppliers",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "suppliers",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "v_inventory_balance_snapshot",
+  "grantee": "authenticated",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ },
+ {
+  "table_schema": "public",
+  "table_name": "v_inventory_balance_snapshot",
+  "grantee": "service_role",
+  "privs": "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+ }
+]

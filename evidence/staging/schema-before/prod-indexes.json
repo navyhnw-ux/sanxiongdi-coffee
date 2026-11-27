@@ -1,0 +1,1142 @@
+[
+ {
+  "tablename": "audit_logs",
+  "indexname": "audit_logs_owner_id_idx",
+  "indexdef": "CREATE INDEX audit_logs_owner_id_idx ON public.audit_logs USING btree (owner_id)"
+ },
+ {
+  "tablename": "audit_logs",
+  "indexname": "audit_logs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX audit_logs_pkey ON public.audit_logs USING btree (id)"
+ },
+ {
+  "tablename": "audit_logs",
+  "indexname": "audit_logs_studio_id_idx",
+  "indexdef": "CREATE INDEX audit_logs_studio_id_idx ON public.audit_logs USING btree (studio_id)"
+ },
+ {
+  "tablename": "cost_entries",
+  "indexname": "cost_entries_owner_id_idx",
+  "indexdef": "CREATE INDEX cost_entries_owner_id_idx ON public.cost_entries USING btree (owner_id)"
+ },
+ {
+  "tablename": "cost_entries",
+  "indexname": "cost_entries_pkey",
+  "indexdef": "CREATE UNIQUE INDEX cost_entries_pkey ON public.cost_entries USING btree (id)"
+ },
+ {
+  "tablename": "cost_entries",
+  "indexname": "cost_entries_production_run_id_idx",
+  "indexdef": "CREATE INDEX cost_entries_production_run_id_idx ON public.cost_entries USING btree (production_run_id)"
+ },
+ {
+  "tablename": "cost_entries",
+  "indexname": "cost_entries_studio_id_idx",
+  "indexdef": "CREATE INDEX cost_entries_studio_id_idx ON public.cost_entries USING btree (studio_id)"
+ },
+ {
+  "tablename": "cupping_observations",
+  "indexname": "cupping_observations_pkey",
+  "indexdef": "CREATE UNIQUE INDEX cupping_observations_pkey ON public.cupping_observations USING btree (id)"
+ },
+ {
+  "tablename": "cupping_observations",
+  "indexname": "cupping_observations_session_id_idx",
+  "indexdef": "CREATE INDEX cupping_observations_session_id_idx ON public.cupping_observations USING btree (session_id)"
+ },
+ {
+  "tablename": "cupping_observations",
+  "indexname": "cupping_observations_studio_id_idx",
+  "indexdef": "CREATE INDEX cupping_observations_studio_id_idx ON public.cupping_observations USING btree (studio_id)"
+ },
+ {
+  "tablename": "cupping_scores",
+  "indexname": "cupping_scores_pkey",
+  "indexdef": "CREATE UNIQUE INDEX cupping_scores_pkey ON public.cupping_scores USING btree (id)"
+ },
+ {
+  "tablename": "cupping_scores",
+  "indexname": "cupping_scores_session_id_attribute_key_key",
+  "indexdef": "CREATE UNIQUE INDEX cupping_scores_session_id_attribute_key_key ON public.cupping_scores USING btree (session_id, attribute_key)"
+ },
+ {
+  "tablename": "cupping_scores",
+  "indexname": "cupping_scores_studio_id_idx",
+  "indexdef": "CREATE INDEX cupping_scores_studio_id_idx ON public.cupping_scores USING btree (studio_id)"
+ },
+ {
+  "tablename": "cupping_sessions",
+  "indexname": "cupping_sessions_batch_idx",
+  "indexdef": "CREATE INDEX cupping_sessions_batch_idx ON public.cupping_sessions USING btree (roast_batch_id, created_at DESC)"
+ },
+ {
+  "tablename": "cupping_sessions",
+  "indexname": "cupping_sessions_lot_idx",
+  "indexdef": "CREATE INDEX cupping_sessions_lot_idx ON public.cupping_sessions USING btree (roasted_lot_id, created_at DESC)"
+ },
+ {
+  "tablename": "cupping_sessions",
+  "indexname": "cupping_sessions_owner_id_idx",
+  "indexdef": "CREATE INDEX cupping_sessions_owner_id_idx ON public.cupping_sessions USING btree (owner_id)"
+ },
+ {
+  "tablename": "cupping_sessions",
+  "indexname": "cupping_sessions_pkey",
+  "indexdef": "CREATE UNIQUE INDEX cupping_sessions_pkey ON public.cupping_sessions USING btree (id)"
+ },
+ {
+  "tablename": "cupping_sessions",
+  "indexname": "cupping_sessions_studio_id_idx",
+  "indexdef": "CREATE INDEX cupping_sessions_studio_id_idx ON public.cupping_sessions USING btree (studio_id)"
+ },
+ {
+  "tablename": "cupping_sessions",
+  "indexname": "cupping_sessions_template_version_id_idx",
+  "indexdef": "CREATE INDEX cupping_sessions_template_version_id_idx ON public.cupping_sessions USING btree (template_version_id)"
+ },
+ {
+  "tablename": "cupping_template_versions",
+  "indexname": "cupping_template_versions_pkey",
+  "indexdef": "CREATE UNIQUE INDEX cupping_template_versions_pkey ON public.cupping_template_versions USING btree (id)"
+ },
+ {
+  "tablename": "cupping_template_versions",
+  "indexname": "cupping_template_versions_studio_id_idx",
+  "indexdef": "CREATE INDEX cupping_template_versions_studio_id_idx ON public.cupping_template_versions USING btree (studio_id)"
+ },
+ {
+  "tablename": "cupping_template_versions",
+  "indexname": "cupping_template_versions_template_id_version_label_key",
+  "indexdef": "CREATE UNIQUE INDEX cupping_template_versions_template_id_version_label_key ON public.cupping_template_versions USING btree (template_id, version_label)"
+ },
+ {
+  "tablename": "cupping_templates",
+  "indexname": "cupping_templates_owner_id_name_key",
+  "indexdef": "CREATE UNIQUE INDEX cupping_templates_owner_id_name_key ON public.cupping_templates USING btree (owner_id, name)"
+ },
+ {
+  "tablename": "cupping_templates",
+  "indexname": "cupping_templates_pkey",
+  "indexdef": "CREATE UNIQUE INDEX cupping_templates_pkey ON public.cupping_templates USING btree (id)"
+ },
+ {
+  "tablename": "cupping_templates",
+  "indexname": "cupping_templates_studio_id_idx",
+  "indexdef": "CREATE INDEX cupping_templates_studio_id_idx ON public.cupping_templates USING btree (studio_id)"
+ },
+ {
+  "tablename": "curve_analysis_runs",
+  "indexname": "curve_analysis_runs_batch_idx",
+  "indexdef": "CREATE INDEX curve_analysis_runs_batch_idx ON public.curve_analysis_runs USING btree (roast_batch_id, created_at DESC)"
+ },
+ {
+  "tablename": "curve_analysis_runs",
+  "indexname": "curve_analysis_runs_owner_id_idx",
+  "indexdef": "CREATE INDEX curve_analysis_runs_owner_id_idx ON public.curve_analysis_runs USING btree (owner_id)"
+ },
+ {
+  "tablename": "curve_analysis_runs",
+  "indexname": "curve_analysis_runs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX curve_analysis_runs_pkey ON public.curve_analysis_runs USING btree (id)"
+ },
+ {
+  "tablename": "curve_analysis_runs",
+  "indexname": "curve_analysis_runs_roast_file_id_idx",
+  "indexdef": "CREATE INDEX curve_analysis_runs_roast_file_id_idx ON public.curve_analysis_runs USING btree (roast_file_id)"
+ },
+ {
+  "tablename": "curve_analysis_runs",
+  "indexname": "curve_analysis_runs_studio_id_idx",
+  "indexdef": "CREATE INDEX curve_analysis_runs_studio_id_idx ON public.curve_analysis_runs USING btree (studio_id)"
+ },
+ {
+  "tablename": "customers",
+  "indexname": "customers_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX customers_owner_id_code_key ON public.customers USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "customers",
+  "indexname": "customers_pkey",
+  "indexdef": "CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (id)"
+ },
+ {
+  "tablename": "customers",
+  "indexname": "customers_studio_id_idx",
+  "indexdef": "CREATE INDEX customers_studio_id_idx ON public.customers USING btree (studio_id)"
+ },
+ {
+  "tablename": "experiment_results",
+  "indexname": "experiment_results_control_cupping_session_id_idx",
+  "indexdef": "CREATE INDEX experiment_results_control_cupping_session_id_idx ON public.experiment_results USING btree (control_cupping_session_id)"
+ },
+ {
+  "tablename": "experiment_results",
+  "indexname": "experiment_results_experiment_id_idx",
+  "indexdef": "CREATE INDEX experiment_results_experiment_id_idx ON public.experiment_results USING btree (experiment_id)"
+ },
+ {
+  "tablename": "experiment_results",
+  "indexname": "experiment_results_pkey",
+  "indexdef": "CREATE UNIQUE INDEX experiment_results_pkey ON public.experiment_results USING btree (id)"
+ },
+ {
+  "tablename": "experiment_results",
+  "indexname": "experiment_results_studio_id_idx",
+  "indexdef": "CREATE INDEX experiment_results_studio_id_idx ON public.experiment_results USING btree (studio_id)"
+ },
+ {
+  "tablename": "experiment_results",
+  "indexname": "experiment_results_treatment_cupping_session_id_idx",
+  "indexdef": "CREATE INDEX experiment_results_treatment_cupping_session_id_idx ON public.experiment_results USING btree (treatment_cupping_session_id)"
+ },
+ {
+  "tablename": "experiment_variables",
+  "indexname": "experiment_variables_experiment_id_idx",
+  "indexdef": "CREATE INDEX experiment_variables_experiment_id_idx ON public.experiment_variables USING btree (experiment_id)"
+ },
+ {
+  "tablename": "experiment_variables",
+  "indexname": "experiment_variables_pkey",
+  "indexdef": "CREATE UNIQUE INDEX experiment_variables_pkey ON public.experiment_variables USING btree (id)"
+ },
+ {
+  "tablename": "experiment_variables",
+  "indexname": "experiment_variables_studio_id_idx",
+  "indexdef": "CREATE INDEX experiment_variables_studio_id_idx ON public.experiment_variables USING btree (studio_id)"
+ },
+ {
+  "tablename": "finished_lot_movements",
+  "indexname": "finished_lot_movements_lot_idx",
+  "indexdef": "CREATE INDEX finished_lot_movements_lot_idx ON public.finished_lot_movements USING btree (finished_lot_id, created_at DESC)"
+ },
+ {
+  "tablename": "finished_lot_movements",
+  "indexname": "finished_lot_movements_owner_id_idx",
+  "indexdef": "CREATE INDEX finished_lot_movements_owner_id_idx ON public.finished_lot_movements USING btree (owner_id)"
+ },
+ {
+  "tablename": "finished_lot_movements",
+  "indexname": "finished_lot_movements_pkey",
+  "indexdef": "CREATE UNIQUE INDEX finished_lot_movements_pkey ON public.finished_lot_movements USING btree (id)"
+ },
+ {
+  "tablename": "finished_lot_movements",
+  "indexname": "finished_lot_movements_studio_id_idx",
+  "indexdef": "CREATE INDEX finished_lot_movements_studio_id_idx ON public.finished_lot_movements USING btree (studio_id)"
+ },
+ {
+  "tablename": "finished_lot_reservations",
+  "indexname": "finished_lot_reservations_finished_lot_id_idx",
+  "indexdef": "CREATE INDEX finished_lot_reservations_finished_lot_id_idx ON public.finished_lot_reservations USING btree (finished_lot_id)"
+ },
+ {
+  "tablename": "finished_lot_reservations",
+  "indexname": "finished_lot_reservations_order_id_idx",
+  "indexdef": "CREATE INDEX finished_lot_reservations_order_id_idx ON public.finished_lot_reservations USING btree (order_id)"
+ },
+ {
+  "tablename": "finished_lot_reservations",
+  "indexname": "finished_lot_reservations_order_item_id_idx",
+  "indexdef": "CREATE INDEX finished_lot_reservations_order_item_id_idx ON public.finished_lot_reservations USING btree (order_item_id)"
+ },
+ {
+  "tablename": "finished_lot_reservations",
+  "indexname": "finished_lot_reservations_owner_id_idempotency_key_key",
+  "indexdef": "CREATE UNIQUE INDEX finished_lot_reservations_owner_id_idempotency_key_key ON public.finished_lot_reservations USING btree (owner_id, idempotency_key)"
+ },
+ {
+  "tablename": "finished_lot_reservations",
+  "indexname": "finished_lot_reservations_pkey",
+  "indexdef": "CREATE UNIQUE INDEX finished_lot_reservations_pkey ON public.finished_lot_reservations USING btree (id)"
+ },
+ {
+  "tablename": "finished_lot_reservations",
+  "indexname": "finished_lot_reservations_studio_id_idx",
+  "indexdef": "CREATE INDEX finished_lot_reservations_studio_id_idx ON public.finished_lot_reservations USING btree (studio_id)"
+ },
+ {
+  "tablename": "finished_lots",
+  "indexname": "finished_lots_owner_id_lot_code_key",
+  "indexdef": "CREATE UNIQUE INDEX finished_lots_owner_id_lot_code_key ON public.finished_lots USING btree (owner_id, lot_code)"
+ },
+ {
+  "tablename": "finished_lots",
+  "indexname": "finished_lots_pkey",
+  "indexdef": "CREATE UNIQUE INDEX finished_lots_pkey ON public.finished_lots USING btree (id)"
+ },
+ {
+  "tablename": "finished_lots",
+  "indexname": "finished_lots_sku_idx",
+  "indexdef": "CREATE INDEX finished_lots_sku_idx ON public.finished_lots USING btree (sku_id, created_at DESC)"
+ },
+ {
+  "tablename": "finished_lots",
+  "indexname": "finished_lots_studio_id_idx",
+  "indexdef": "CREATE INDEX finished_lots_studio_id_idx ON public.finished_lots USING btree (studio_id)"
+ },
+ {
+  "tablename": "green_bean_lots",
+  "indexname": "green_bean_lots_owner_id_supplier_id_supplier_lot_code_key",
+  "indexdef": "CREATE UNIQUE INDEX green_bean_lots_owner_id_supplier_id_supplier_lot_code_key ON public.green_bean_lots USING btree (owner_id, supplier_id, supplier_lot_code)"
+ },
+ {
+  "tablename": "green_bean_lots",
+  "indexname": "green_bean_lots_pkey",
+  "indexdef": "CREATE UNIQUE INDEX green_bean_lots_pkey ON public.green_bean_lots USING btree (id)"
+ },
+ {
+  "tablename": "green_bean_lots",
+  "indexname": "green_bean_lots_profile_id_idx",
+  "indexdef": "CREATE INDEX green_bean_lots_profile_id_idx ON public.green_bean_lots USING btree (profile_id)"
+ },
+ {
+  "tablename": "green_bean_lots",
+  "indexname": "green_bean_lots_studio_id_idx",
+  "indexdef": "CREATE INDEX green_bean_lots_studio_id_idx ON public.green_bean_lots USING btree (studio_id)"
+ },
+ {
+  "tablename": "green_bean_lots",
+  "indexname": "green_bean_lots_supplier_id_idx",
+  "indexdef": "CREATE INDEX green_bean_lots_supplier_id_idx ON public.green_bean_lots USING btree (supplier_id)"
+ },
+ {
+  "tablename": "green_bean_profiles",
+  "indexname": "green_bean_profiles_owner_id_name_key",
+  "indexdef": "CREATE UNIQUE INDEX green_bean_profiles_owner_id_name_key ON public.green_bean_profiles USING btree (owner_id, name)"
+ },
+ {
+  "tablename": "green_bean_profiles",
+  "indexname": "green_bean_profiles_pkey",
+  "indexdef": "CREATE UNIQUE INDEX green_bean_profiles_pkey ON public.green_bean_profiles USING btree (id)"
+ },
+ {
+  "tablename": "green_bean_profiles",
+  "indexname": "green_bean_profiles_studio_id_idx",
+  "indexdef": "CREATE INDEX green_bean_profiles_studio_id_idx ON public.green_bean_profiles USING btree (studio_id)"
+ },
+ {
+  "tablename": "inventory_balances",
+  "indexname": "inventory_balances_green_bean_lot_id_idx",
+  "indexdef": "CREATE INDEX inventory_balances_green_bean_lot_id_idx ON public.inventory_balances USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "inventory_balances",
+  "indexname": "inventory_balances_location_id_idx",
+  "indexdef": "CREATE INDEX inventory_balances_location_id_idx ON public.inventory_balances USING btree (location_id)"
+ },
+ {
+  "tablename": "inventory_balances",
+  "indexname": "inventory_balances_owner_id_green_bean_lot_id_location_id_key",
+  "indexdef": "CREATE UNIQUE INDEX inventory_balances_owner_id_green_bean_lot_id_location_id_key ON public.inventory_balances USING btree (owner_id, green_bean_lot_id, location_id)"
+ },
+ {
+  "tablename": "inventory_balances",
+  "indexname": "inventory_balances_pkey",
+  "indexdef": "CREATE UNIQUE INDEX inventory_balances_pkey ON public.inventory_balances USING btree (id)"
+ },
+ {
+  "tablename": "inventory_balances",
+  "indexname": "inventory_balances_studio_id_idx",
+  "indexdef": "CREATE INDEX inventory_balances_studio_id_idx ON public.inventory_balances USING btree (studio_id)"
+ },
+ {
+  "tablename": "inventory_document_lines",
+  "indexname": "inventory_document_lines_document_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX inventory_document_lines_document_id_line_no_key ON public.inventory_document_lines USING btree (document_id, line_no)"
+ },
+ {
+  "tablename": "inventory_document_lines",
+  "indexname": "inventory_document_lines_green_bean_lot_id_idx",
+  "indexdef": "CREATE INDEX inventory_document_lines_green_bean_lot_id_idx ON public.inventory_document_lines USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "inventory_document_lines",
+  "indexname": "inventory_document_lines_location_id_idx",
+  "indexdef": "CREATE INDEX inventory_document_lines_location_id_idx ON public.inventory_document_lines USING btree (location_id)"
+ },
+ {
+  "tablename": "inventory_document_lines",
+  "indexname": "inventory_document_lines_pkey",
+  "indexdef": "CREATE UNIQUE INDEX inventory_document_lines_pkey ON public.inventory_document_lines USING btree (id)"
+ },
+ {
+  "tablename": "inventory_document_lines",
+  "indexname": "inventory_document_lines_studio_id_idx",
+  "indexdef": "CREATE INDEX inventory_document_lines_studio_id_idx ON public.inventory_document_lines USING btree (studio_id)"
+ },
+ {
+  "tablename": "inventory_documents",
+  "indexname": "inventory_documents_owner_id_idempotency_key_key",
+  "indexdef": "CREATE UNIQUE INDEX inventory_documents_owner_id_idempotency_key_key ON public.inventory_documents USING btree (owner_id, idempotency_key)"
+ },
+ {
+  "tablename": "inventory_documents",
+  "indexname": "inventory_documents_pkey",
+  "indexdef": "CREATE UNIQUE INDEX inventory_documents_pkey ON public.inventory_documents USING btree (id)"
+ },
+ {
+  "tablename": "inventory_documents",
+  "indexname": "inventory_documents_reference_document_id_idx",
+  "indexdef": "CREATE INDEX inventory_documents_reference_document_id_idx ON public.inventory_documents USING btree (reference_document_id)"
+ },
+ {
+  "tablename": "inventory_documents",
+  "indexname": "inventory_documents_studio_id_idx",
+  "indexdef": "CREATE INDEX inventory_documents_studio_id_idx ON public.inventory_documents USING btree (studio_id)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_document_id_idx",
+  "indexdef": "CREATE INDEX inventory_movements_document_id_idx ON public.inventory_movements USING btree (document_id)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_document_line_id_idx",
+  "indexdef": "CREATE INDEX inventory_movements_document_line_id_idx ON public.inventory_movements USING btree (document_line_id)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_green_bean_lot_id_idx",
+  "indexdef": "CREATE INDEX inventory_movements_green_bean_lot_id_idx ON public.inventory_movements USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_location_id_idx",
+  "indexdef": "CREATE INDEX inventory_movements_location_id_idx ON public.inventory_movements USING btree (location_id)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_lot_idx",
+  "indexdef": "CREATE INDEX inventory_movements_lot_idx ON public.inventory_movements USING btree (owner_id, green_bean_lot_id, created_at)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_pkey",
+  "indexdef": "CREATE UNIQUE INDEX inventory_movements_pkey ON public.inventory_movements USING btree (id)"
+ },
+ {
+  "tablename": "inventory_movements",
+  "indexname": "inventory_movements_studio_id_idx",
+  "indexdef": "CREATE INDEX inventory_movements_studio_id_idx ON public.inventory_movements USING btree (studio_id)"
+ },
+ {
+  "tablename": "locations",
+  "indexname": "locations_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX locations_owner_id_code_key ON public.locations USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "locations",
+  "indexname": "locations_pkey",
+  "indexdef": "CREATE UNIQUE INDEX locations_pkey ON public.locations USING btree (id)"
+ },
+ {
+  "tablename": "locations",
+  "indexname": "locations_studio_id_idx",
+  "indexdef": "CREATE INDEX locations_studio_id_idx ON public.locations USING btree (studio_id)"
+ },
+ {
+  "tablename": "order_items",
+  "indexname": "order_items_order_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX order_items_order_id_line_no_key ON public.order_items USING btree (order_id, line_no)"
+ },
+ {
+  "tablename": "order_items",
+  "indexname": "order_items_pkey",
+  "indexdef": "CREATE UNIQUE INDEX order_items_pkey ON public.order_items USING btree (id)"
+ },
+ {
+  "tablename": "order_items",
+  "indexname": "order_items_sku_id_idx",
+  "indexdef": "CREATE INDEX order_items_sku_id_idx ON public.order_items USING btree (sku_id)"
+ },
+ {
+  "tablename": "order_items",
+  "indexname": "order_items_studio_id_idx",
+  "indexdef": "CREATE INDEX order_items_studio_id_idx ON public.order_items USING btree (studio_id)"
+ },
+ {
+  "tablename": "orders",
+  "indexname": "orders_customer_id_idx",
+  "indexdef": "CREATE INDEX orders_customer_id_idx ON public.orders USING btree (customer_id)"
+ },
+ {
+  "tablename": "orders",
+  "indexname": "orders_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX orders_owner_id_code_key ON public.orders USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "orders",
+  "indexname": "orders_owner_status_idx",
+  "indexdef": "CREATE INDEX orders_owner_status_idx ON public.orders USING btree (owner_id, status, created_at DESC)"
+ },
+ {
+  "tablename": "orders",
+  "indexname": "orders_pkey",
+  "indexdef": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)"
+ },
+ {
+  "tablename": "orders",
+  "indexname": "orders_studio_id_idx",
+  "indexdef": "CREATE INDEX orders_studio_id_idx ON public.orders USING btree (studio_id)"
+ },
+ {
+  "tablename": "packaging_bom_lines",
+  "indexname": "packaging_bom_lines_packaging_bom_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX packaging_bom_lines_packaging_bom_id_line_no_key ON public.packaging_bom_lines USING btree (packaging_bom_id, line_no)"
+ },
+ {
+  "tablename": "packaging_bom_lines",
+  "indexname": "packaging_bom_lines_pkey",
+  "indexdef": "CREATE UNIQUE INDEX packaging_bom_lines_pkey ON public.packaging_bom_lines USING btree (id)"
+ },
+ {
+  "tablename": "packaging_bom_lines",
+  "indexname": "packaging_bom_lines_studio_id_idx",
+  "indexdef": "CREATE INDEX packaging_bom_lines_studio_id_idx ON public.packaging_bom_lines USING btree (studio_id)"
+ },
+ {
+  "tablename": "packaging_boms",
+  "indexname": "packaging_boms_owner_id_idx",
+  "indexdef": "CREATE INDEX packaging_boms_owner_id_idx ON public.packaging_boms USING btree (owner_id)"
+ },
+ {
+  "tablename": "packaging_boms",
+  "indexname": "packaging_boms_pkey",
+  "indexdef": "CREATE UNIQUE INDEX packaging_boms_pkey ON public.packaging_boms USING btree (id)"
+ },
+ {
+  "tablename": "packaging_boms",
+  "indexname": "packaging_boms_recipe_version_id_key",
+  "indexdef": "CREATE UNIQUE INDEX packaging_boms_recipe_version_id_key ON public.packaging_boms USING btree (recipe_version_id)"
+ },
+ {
+  "tablename": "packaging_boms",
+  "indexname": "packaging_boms_sku_id_idx",
+  "indexdef": "CREATE INDEX packaging_boms_sku_id_idx ON public.packaging_boms USING btree (sku_id)"
+ },
+ {
+  "tablename": "packaging_boms",
+  "indexname": "packaging_boms_studio_id_idx",
+  "indexdef": "CREATE INDEX packaging_boms_studio_id_idx ON public.packaging_boms USING btree (studio_id)"
+ },
+ {
+  "tablename": "packaging_materials",
+  "indexname": "packaging_materials_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX packaging_materials_owner_id_code_key ON public.packaging_materials USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "packaging_materials",
+  "indexname": "packaging_materials_pkey",
+  "indexdef": "CREATE UNIQUE INDEX packaging_materials_pkey ON public.packaging_materials USING btree (id)"
+ },
+ {
+  "tablename": "packaging_materials",
+  "indexname": "packaging_materials_studio_id_idx",
+  "indexdef": "CREATE INDEX packaging_materials_studio_id_idx ON public.packaging_materials USING btree (studio_id)"
+ },
+ {
+  "tablename": "production_inputs",
+  "indexname": "production_inputs_green_bean_lot_id_idx",
+  "indexdef": "CREATE INDEX production_inputs_green_bean_lot_id_idx ON public.production_inputs USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "production_inputs",
+  "indexname": "production_inputs_packaging_material_id_idx",
+  "indexdef": "CREATE INDEX production_inputs_packaging_material_id_idx ON public.production_inputs USING btree (packaging_material_id)"
+ },
+ {
+  "tablename": "production_inputs",
+  "indexname": "production_inputs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX production_inputs_pkey ON public.production_inputs USING btree (id)"
+ },
+ {
+  "tablename": "production_inputs",
+  "indexname": "production_inputs_production_run_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX production_inputs_production_run_id_line_no_key ON public.production_inputs USING btree (production_run_id, line_no)"
+ },
+ {
+  "tablename": "production_inputs",
+  "indexname": "production_inputs_roasted_lot_id_idx",
+  "indexdef": "CREATE INDEX production_inputs_roasted_lot_id_idx ON public.production_inputs USING btree (roasted_lot_id)"
+ },
+ {
+  "tablename": "production_inputs",
+  "indexname": "production_inputs_studio_id_idx",
+  "indexdef": "CREATE INDEX production_inputs_studio_id_idx ON public.production_inputs USING btree (studio_id)"
+ },
+ {
+  "tablename": "production_outputs",
+  "indexname": "production_outputs_finished_lot_id_idx",
+  "indexdef": "CREATE INDEX production_outputs_finished_lot_id_idx ON public.production_outputs USING btree (finished_lot_id)"
+ },
+ {
+  "tablename": "production_outputs",
+  "indexname": "production_outputs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX production_outputs_pkey ON public.production_outputs USING btree (id)"
+ },
+ {
+  "tablename": "production_outputs",
+  "indexname": "production_outputs_production_run_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX production_outputs_production_run_id_line_no_key ON public.production_outputs USING btree (production_run_id, line_no)"
+ },
+ {
+  "tablename": "production_outputs",
+  "indexname": "production_outputs_roasted_lot_id_idx",
+  "indexdef": "CREATE INDEX production_outputs_roasted_lot_id_idx ON public.production_outputs USING btree (roasted_lot_id)"
+ },
+ {
+  "tablename": "production_outputs",
+  "indexname": "production_outputs_studio_id_idx",
+  "indexdef": "CREATE INDEX production_outputs_studio_id_idx ON public.production_outputs USING btree (studio_id)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX production_runs_owner_id_code_key ON public.production_runs USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_owner_id_idempotency_key_key",
+  "indexdef": "CREATE UNIQUE INDEX production_runs_owner_id_idempotency_key_key ON public.production_runs USING btree (owner_id, idempotency_key)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_owner_idx",
+  "indexdef": "CREATE INDEX production_runs_owner_idx ON public.production_runs USING btree (owner_id, created_at DESC)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_packaging_bom_id_idx",
+  "indexdef": "CREATE INDEX production_runs_packaging_bom_id_idx ON public.production_runs USING btree (packaging_bom_id)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX production_runs_pkey ON public.production_runs USING btree (id)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_recipe_version_id_idx",
+  "indexdef": "CREATE INDEX production_runs_recipe_version_id_idx ON public.production_runs USING btree (recipe_version_id)"
+ },
+ {
+  "tablename": "production_runs",
+  "indexname": "production_runs_studio_id_idx",
+  "indexdef": "CREATE INDEX production_runs_studio_id_idx ON public.production_runs USING btree (studio_id)"
+ },
+ {
+  "tablename": "products",
+  "indexname": "products_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX products_owner_id_code_key ON public.products USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "products",
+  "indexname": "products_pkey",
+  "indexdef": "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)"
+ },
+ {
+  "tablename": "products",
+  "indexname": "products_studio_id_idx",
+  "indexdef": "CREATE INDEX products_studio_id_idx ON public.products USING btree (studio_id)"
+ },
+ {
+  "tablename": "profiles",
+  "indexname": "profiles_pkey",
+  "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+ },
+ {
+  "tablename": "recipe_ingredients",
+  "indexname": "recipe_ingredients_component_sku_id_idx",
+  "indexdef": "CREATE INDEX recipe_ingredients_component_sku_id_idx ON public.recipe_ingredients USING btree (component_sku_id)"
+ },
+ {
+  "tablename": "recipe_ingredients",
+  "indexname": "recipe_ingredients_green_bean_lot_id_idx",
+  "indexdef": "CREATE INDEX recipe_ingredients_green_bean_lot_id_idx ON public.recipe_ingredients USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "recipe_ingredients",
+  "indexname": "recipe_ingredients_pkey",
+  "indexdef": "CREATE UNIQUE INDEX recipe_ingredients_pkey ON public.recipe_ingredients USING btree (id)"
+ },
+ {
+  "tablename": "recipe_ingredients",
+  "indexname": "recipe_ingredients_recipe_version_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX recipe_ingredients_recipe_version_id_line_no_key ON public.recipe_ingredients USING btree (recipe_version_id, line_no)"
+ },
+ {
+  "tablename": "recipe_ingredients",
+  "indexname": "recipe_ingredients_roasted_lot_id_idx",
+  "indexdef": "CREATE INDEX recipe_ingredients_roasted_lot_id_idx ON public.recipe_ingredients USING btree (roasted_lot_id)"
+ },
+ {
+  "tablename": "recipe_ingredients",
+  "indexname": "recipe_ingredients_studio_id_idx",
+  "indexdef": "CREATE INDEX recipe_ingredients_studio_id_idx ON public.recipe_ingredients USING btree (studio_id)"
+ },
+ {
+  "tablename": "recipe_versions",
+  "indexname": "recipe_versions_pkey",
+  "indexdef": "CREATE UNIQUE INDEX recipe_versions_pkey ON public.recipe_versions USING btree (id)"
+ },
+ {
+  "tablename": "recipe_versions",
+  "indexname": "recipe_versions_recipe_id_version_label_key",
+  "indexdef": "CREATE UNIQUE INDEX recipe_versions_recipe_id_version_label_key ON public.recipe_versions USING btree (recipe_id, version_label)"
+ },
+ {
+  "tablename": "recipe_versions",
+  "indexname": "recipe_versions_recipe_idx",
+  "indexdef": "CREATE INDEX recipe_versions_recipe_idx ON public.recipe_versions USING btree (recipe_id, created_at DESC)"
+ },
+ {
+  "tablename": "recipe_versions",
+  "indexname": "recipe_versions_studio_id_idx",
+  "indexdef": "CREATE INDEX recipe_versions_studio_id_idx ON public.recipe_versions USING btree (studio_id)"
+ },
+ {
+  "tablename": "recipes",
+  "indexname": "recipes_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX recipes_owner_id_code_key ON public.recipes USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "recipes",
+  "indexname": "recipes_pkey",
+  "indexdef": "CREATE UNIQUE INDEX recipes_pkey ON public.recipes USING btree (id)"
+ },
+ {
+  "tablename": "recipes",
+  "indexname": "recipes_product_id_idx",
+  "indexdef": "CREATE INDEX recipes_product_id_idx ON public.recipes USING btree (product_id)"
+ },
+ {
+  "tablename": "recipes",
+  "indexname": "recipes_studio_id_idx",
+  "indexdef": "CREATE INDEX recipes_studio_id_idx ON public.recipes USING btree (studio_id)"
+ },
+ {
+  "tablename": "roast_batch_events",
+  "indexname": "roast_batch_events_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roast_batch_events_pkey ON public.roast_batch_events USING btree (id)"
+ },
+ {
+  "tablename": "roast_batch_events",
+  "indexname": "roast_batch_events_roast_batch_id_idx",
+  "indexdef": "CREATE INDEX roast_batch_events_roast_batch_id_idx ON public.roast_batch_events USING btree (roast_batch_id)"
+ },
+ {
+  "tablename": "roast_batch_events",
+  "indexname": "roast_batch_events_studio_id_idx",
+  "indexdef": "CREATE INDEX roast_batch_events_studio_id_idx ON public.roast_batch_events USING btree (studio_id)"
+ },
+ {
+  "tablename": "roast_batch_inputs",
+  "indexname": "roast_batch_inputs_issue_document_id_idx",
+  "indexdef": "CREATE INDEX roast_batch_inputs_issue_document_id_idx ON public.roast_batch_inputs USING btree (issue_document_id)"
+ },
+ {
+  "tablename": "roast_batch_inputs",
+  "indexname": "roast_batch_inputs_location_id_idx",
+  "indexdef": "CREATE INDEX roast_batch_inputs_location_id_idx ON public.roast_batch_inputs USING btree (location_id)"
+ },
+ {
+  "tablename": "roast_batch_inputs",
+  "indexname": "roast_batch_inputs_lot_idx",
+  "indexdef": "CREATE INDEX roast_batch_inputs_lot_idx ON public.roast_batch_inputs USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "roast_batch_inputs",
+  "indexname": "roast_batch_inputs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roast_batch_inputs_pkey ON public.roast_batch_inputs USING btree (id)"
+ },
+ {
+  "tablename": "roast_batch_inputs",
+  "indexname": "roast_batch_inputs_roast_batch_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX roast_batch_inputs_roast_batch_id_line_no_key ON public.roast_batch_inputs USING btree (roast_batch_id, line_no)"
+ },
+ {
+  "tablename": "roast_batch_inputs",
+  "indexname": "roast_batch_inputs_studio_id_idx",
+  "indexdef": "CREATE INDEX roast_batch_inputs_studio_id_idx ON public.roast_batch_inputs USING btree (studio_id)"
+ },
+ {
+  "tablename": "roast_batches",
+  "indexname": "roast_batches_machine_id_idx",
+  "indexdef": "CREATE INDEX roast_batches_machine_id_idx ON public.roast_batches USING btree (machine_id)"
+ },
+ {
+  "tablename": "roast_batches",
+  "indexname": "roast_batches_owner_id_batch_code_key",
+  "indexdef": "CREATE UNIQUE INDEX roast_batches_owner_id_batch_code_key ON public.roast_batches USING btree (owner_id, batch_code)"
+ },
+ {
+  "tablename": "roast_batches",
+  "indexname": "roast_batches_owner_status_idx",
+  "indexdef": "CREATE INDEX roast_batches_owner_status_idx ON public.roast_batches USING btree (owner_id, status, created_at DESC)"
+ },
+ {
+  "tablename": "roast_batches",
+  "indexname": "roast_batches_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roast_batches_pkey ON public.roast_batches USING btree (id)"
+ },
+ {
+  "tablename": "roast_batches",
+  "indexname": "roast_batches_studio_id_idx",
+  "indexdef": "CREATE INDEX roast_batches_studio_id_idx ON public.roast_batches USING btree (studio_id)"
+ },
+ {
+  "tablename": "roast_experiments",
+  "indexname": "roast_experiments_control_roast_batch_id_idx",
+  "indexdef": "CREATE INDEX roast_experiments_control_roast_batch_id_idx ON public.roast_experiments USING btree (control_roast_batch_id)"
+ },
+ {
+  "tablename": "roast_experiments",
+  "indexname": "roast_experiments_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX roast_experiments_owner_id_code_key ON public.roast_experiments USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "roast_experiments",
+  "indexname": "roast_experiments_owner_idx",
+  "indexdef": "CREATE INDEX roast_experiments_owner_idx ON public.roast_experiments USING btree (owner_id, created_at DESC)"
+ },
+ {
+  "tablename": "roast_experiments",
+  "indexname": "roast_experiments_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roast_experiments_pkey ON public.roast_experiments USING btree (id)"
+ },
+ {
+  "tablename": "roast_experiments",
+  "indexname": "roast_experiments_studio_id_idx",
+  "indexdef": "CREATE INDEX roast_experiments_studio_id_idx ON public.roast_experiments USING btree (studio_id)"
+ },
+ {
+  "tablename": "roast_experiments",
+  "indexname": "roast_experiments_treatment_roast_batch_id_idx",
+  "indexdef": "CREATE INDEX roast_experiments_treatment_roast_batch_id_idx ON public.roast_experiments USING btree (treatment_roast_batch_id)"
+ },
+ {
+  "tablename": "roast_files",
+  "indexname": "roast_files_batch_idx",
+  "indexdef": "CREATE INDEX roast_files_batch_idx ON public.roast_files USING btree (roast_batch_id, created_at DESC)"
+ },
+ {
+  "tablename": "roast_files",
+  "indexname": "roast_files_owner_id_idx",
+  "indexdef": "CREATE INDEX roast_files_owner_id_idx ON public.roast_files USING btree (owner_id)"
+ },
+ {
+  "tablename": "roast_files",
+  "indexname": "roast_files_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roast_files_pkey ON public.roast_files USING btree (id)"
+ },
+ {
+  "tablename": "roast_files",
+  "indexname": "roast_files_studio_id_idx",
+  "indexdef": "CREATE INDEX roast_files_studio_id_idx ON public.roast_files USING btree (studio_id)"
+ },
+ {
+  "tablename": "roasted_lots",
+  "indexname": "roasted_lots_owner_id_lot_code_key",
+  "indexdef": "CREATE UNIQUE INDEX roasted_lots_owner_id_lot_code_key ON public.roasted_lots USING btree (owner_id, lot_code)"
+ },
+ {
+  "tablename": "roasted_lots",
+  "indexname": "roasted_lots_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roasted_lots_pkey ON public.roasted_lots USING btree (id)"
+ },
+ {
+  "tablename": "roasted_lots",
+  "indexname": "roasted_lots_roast_batch_id_idx",
+  "indexdef": "CREATE INDEX roasted_lots_roast_batch_id_idx ON public.roasted_lots USING btree (roast_batch_id)"
+ },
+ {
+  "tablename": "roasted_lots",
+  "indexname": "roasted_lots_studio_id_idx",
+  "indexdef": "CREATE INDEX roasted_lots_studio_id_idx ON public.roasted_lots USING btree (studio_id)"
+ },
+ {
+  "tablename": "roaster_machines",
+  "indexname": "roaster_machines_owner_id_name_key",
+  "indexdef": "CREATE UNIQUE INDEX roaster_machines_owner_id_name_key ON public.roaster_machines USING btree (owner_id, name)"
+ },
+ {
+  "tablename": "roaster_machines",
+  "indexname": "roaster_machines_pkey",
+  "indexdef": "CREATE UNIQUE INDEX roaster_machines_pkey ON public.roaster_machines USING btree (id)"
+ },
+ {
+  "tablename": "roaster_machines",
+  "indexname": "roaster_machines_studio_id_idx",
+  "indexdef": "CREATE INDEX roaster_machines_studio_id_idx ON public.roaster_machines USING btree (studio_id)"
+ },
+ {
+  "tablename": "sales_return_lines",
+  "indexname": "sales_return_lines_finished_lot_id_idx",
+  "indexdef": "CREATE INDEX sales_return_lines_finished_lot_id_idx ON public.sales_return_lines USING btree (finished_lot_id)"
+ },
+ {
+  "tablename": "sales_return_lines",
+  "indexname": "sales_return_lines_pkey",
+  "indexdef": "CREATE UNIQUE INDEX sales_return_lines_pkey ON public.sales_return_lines USING btree (id)"
+ },
+ {
+  "tablename": "sales_return_lines",
+  "indexname": "sales_return_lines_return_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX sales_return_lines_return_id_line_no_key ON public.sales_return_lines USING btree (return_id, line_no)"
+ },
+ {
+  "tablename": "sales_return_lines",
+  "indexname": "sales_return_lines_sku_id_idx",
+  "indexdef": "CREATE INDEX sales_return_lines_sku_id_idx ON public.sales_return_lines USING btree (sku_id)"
+ },
+ {
+  "tablename": "sales_return_lines",
+  "indexname": "sales_return_lines_studio_id_idx",
+  "indexdef": "CREATE INDEX sales_return_lines_studio_id_idx ON public.sales_return_lines USING btree (studio_id)"
+ },
+ {
+  "tablename": "sales_returns",
+  "indexname": "sales_returns_order_id_idx",
+  "indexdef": "CREATE INDEX sales_returns_order_id_idx ON public.sales_returns USING btree (order_id)"
+ },
+ {
+  "tablename": "sales_returns",
+  "indexname": "sales_returns_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX sales_returns_owner_id_code_key ON public.sales_returns USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "sales_returns",
+  "indexname": "sales_returns_owner_id_idempotency_key_key",
+  "indexdef": "CREATE UNIQUE INDEX sales_returns_owner_id_idempotency_key_key ON public.sales_returns USING btree (owner_id, idempotency_key)"
+ },
+ {
+  "tablename": "sales_returns",
+  "indexname": "sales_returns_pkey",
+  "indexdef": "CREATE UNIQUE INDEX sales_returns_pkey ON public.sales_returns USING btree (id)"
+ },
+ {
+  "tablename": "sales_returns",
+  "indexname": "sales_returns_shipment_id_idx",
+  "indexdef": "CREATE INDEX sales_returns_shipment_id_idx ON public.sales_returns USING btree (shipment_id)"
+ },
+ {
+  "tablename": "sales_returns",
+  "indexname": "sales_returns_studio_id_idx",
+  "indexdef": "CREATE INDEX sales_returns_studio_id_idx ON public.sales_returns USING btree (studio_id)"
+ },
+ {
+  "tablename": "shipment_lines",
+  "indexname": "shipment_lines_finished_lot_id_idx",
+  "indexdef": "CREATE INDEX shipment_lines_finished_lot_id_idx ON public.shipment_lines USING btree (finished_lot_id)"
+ },
+ {
+  "tablename": "shipment_lines",
+  "indexname": "shipment_lines_order_item_id_idx",
+  "indexdef": "CREATE INDEX shipment_lines_order_item_id_idx ON public.shipment_lines USING btree (order_item_id)"
+ },
+ {
+  "tablename": "shipment_lines",
+  "indexname": "shipment_lines_pkey",
+  "indexdef": "CREATE UNIQUE INDEX shipment_lines_pkey ON public.shipment_lines USING btree (id)"
+ },
+ {
+  "tablename": "shipment_lines",
+  "indexname": "shipment_lines_reservation_id_idx",
+  "indexdef": "CREATE INDEX shipment_lines_reservation_id_idx ON public.shipment_lines USING btree (reservation_id)"
+ },
+ {
+  "tablename": "shipment_lines",
+  "indexname": "shipment_lines_shipment_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX shipment_lines_shipment_id_line_no_key ON public.shipment_lines USING btree (shipment_id, line_no)"
+ },
+ {
+  "tablename": "shipment_lines",
+  "indexname": "shipment_lines_studio_id_idx",
+  "indexdef": "CREATE INDEX shipment_lines_studio_id_idx ON public.shipment_lines USING btree (studio_id)"
+ },
+ {
+  "tablename": "shipments",
+  "indexname": "shipments_order_idx",
+  "indexdef": "CREATE INDEX shipments_order_idx ON public.shipments USING btree (order_id, created_at DESC)"
+ },
+ {
+  "tablename": "shipments",
+  "indexname": "shipments_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX shipments_owner_id_code_key ON public.shipments USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "shipments",
+  "indexname": "shipments_owner_id_idempotency_key_key",
+  "indexdef": "CREATE UNIQUE INDEX shipments_owner_id_idempotency_key_key ON public.shipments USING btree (owner_id, idempotency_key)"
+ },
+ {
+  "tablename": "shipments",
+  "indexname": "shipments_pkey",
+  "indexdef": "CREATE UNIQUE INDEX shipments_pkey ON public.shipments USING btree (id)"
+ },
+ {
+  "tablename": "shipments",
+  "indexname": "shipments_studio_id_idx",
+  "indexdef": "CREATE INDEX shipments_studio_id_idx ON public.shipments USING btree (studio_id)"
+ },
+ {
+  "tablename": "skus",
+  "indexname": "skus_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX skus_owner_id_code_key ON public.skus USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "skus",
+  "indexname": "skus_pkey",
+  "indexdef": "CREATE UNIQUE INDEX skus_pkey ON public.skus USING btree (id)"
+ },
+ {
+  "tablename": "skus",
+  "indexname": "skus_product_id_idx",
+  "indexdef": "CREATE INDEX skus_product_id_idx ON public.skus USING btree (product_id)"
+ },
+ {
+  "tablename": "skus",
+  "indexname": "skus_studio_id_idx",
+  "indexdef": "CREATE INDEX skus_studio_id_idx ON public.skus USING btree (studio_id)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_finished_lot_id_idx",
+  "indexdef": "CREATE INDEX stocktake_lines_finished_lot_id_idx ON public.stocktake_lines USING btree (finished_lot_id)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_green_bean_lot_id_idx",
+  "indexdef": "CREATE INDEX stocktake_lines_green_bean_lot_id_idx ON public.stocktake_lines USING btree (green_bean_lot_id)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_location_id_idx",
+  "indexdef": "CREATE INDEX stocktake_lines_location_id_idx ON public.stocktake_lines USING btree (location_id)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_pkey",
+  "indexdef": "CREATE UNIQUE INDEX stocktake_lines_pkey ON public.stocktake_lines USING btree (id)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_roasted_lot_id_idx",
+  "indexdef": "CREATE INDEX stocktake_lines_roasted_lot_id_idx ON public.stocktake_lines USING btree (roasted_lot_id)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_stocktake_id_line_no_key",
+  "indexdef": "CREATE UNIQUE INDEX stocktake_lines_stocktake_id_line_no_key ON public.stocktake_lines USING btree (stocktake_id, line_no)"
+ },
+ {
+  "tablename": "stocktake_lines",
+  "indexname": "stocktake_lines_studio_id_idx",
+  "indexdef": "CREATE INDEX stocktake_lines_studio_id_idx ON public.stocktake_lines USING btree (studio_id)"
+ },
+ {
+  "tablename": "stocktakes",
+  "indexname": "stocktakes_owner_id_code_key",
+  "indexdef": "CREATE UNIQUE INDEX stocktakes_owner_id_code_key ON public.stocktakes USING btree (owner_id, code)"
+ },
+ {
+  "tablename": "stocktakes",
+  "indexname": "stocktakes_owner_idx",
+  "indexdef": "CREATE INDEX stocktakes_owner_idx ON public.stocktakes USING btree (owner_id, created_at DESC)"
+ },
+ {
+  "tablename": "stocktakes",
+  "indexname": "stocktakes_pkey",
+  "indexdef": "CREATE UNIQUE INDEX stocktakes_pkey ON public.stocktakes USING btree (id)"
+ },
+ {
+  "tablename": "stocktakes",
+  "indexname": "stocktakes_studio_id_idx",
+  "indexdef": "CREATE INDEX stocktakes_studio_id_idx ON public.stocktakes USING btree (studio_id)"
+ },
+ {
+  "tablename": "studio_invites",
+  "indexname": "studio_invites_email_idx",
+  "indexdef": "CREATE INDEX studio_invites_email_idx ON public.studio_invites USING btree (lower(email))"
+ },
+ {
+  "tablename": "studio_invites",
+  "indexname": "studio_invites_pkey",
+  "indexdef": "CREATE UNIQUE INDEX studio_invites_pkey ON public.studio_invites USING btree (id)"
+ },
+ {
+  "tablename": "studio_invites",
+  "indexname": "studio_invites_studio_id_idx",
+  "indexdef": "CREATE INDEX studio_invites_studio_id_idx ON public.studio_invites USING btree (studio_id)"
+ },
+ {
+  "tablename": "studio_invites",
+  "indexname": "studio_invites_token_hash_key",
+  "indexdef": "CREATE UNIQUE INDEX studio_invites_token_hash_key ON public.studio_invites USING btree (token_hash)"
+ },
+ {
+  "tablename": "studio_members",
+  "indexname": "studio_members_pkey",
+  "indexdef": "CREATE UNIQUE INDEX studio_members_pkey ON public.studio_members USING btree (id)"
+ },
+ {
+  "tablename": "studio_members",
+  "indexname": "studio_members_studio_id_idx",
+  "indexdef": "CREATE INDEX studio_members_studio_id_idx ON public.studio_members USING btree (studio_id)"
+ },
+ {
+  "tablename": "studio_members",
+  "indexname": "studio_members_studio_id_user_id_key",
+  "indexdef": "CREATE UNIQUE INDEX studio_members_studio_id_user_id_key ON public.studio_members USING btree (studio_id, user_id)"
+ },
+ {
+  "tablename": "studio_members",
+  "indexname": "studio_members_user_id_idx",
+  "indexdef": "CREATE INDEX studio_members_user_id_idx ON public.studio_members USING btree (user_id)"
+ },
+ {
+  "tablename": "studio_rpc_idempotency",
+  "indexname": "studio_rpc_idempotency_pkey",
+  "indexdef": "CREATE UNIQUE INDEX studio_rpc_idempotency_pkey ON public.studio_rpc_idempotency USING btree (studio_id, op, idempotency_key)"
+ },
+ {
+  "tablename": "studios",
+  "indexname": "studios_pkey",
+  "indexdef": "CREATE UNIQUE INDEX studios_pkey ON public.studios USING btree (id)"
+ },
+ {
+  "tablename": "suggestion_runs",
+  "indexname": "suggestion_runs_batch_idx",
+  "indexdef": "CREATE INDEX suggestion_runs_batch_idx ON public.suggestion_runs USING btree (roast_batch_id, created_at DESC)"
+ },
+ {
+  "tablename": "suggestion_runs",
+  "indexname": "suggestion_runs_owner_id_idx",
+  "indexdef": "CREATE INDEX suggestion_runs_owner_id_idx ON public.suggestion_runs USING btree (owner_id)"
+ },
+ {
+  "tablename": "suggestion_runs",
+  "indexname": "suggestion_runs_pkey",
+  "indexdef": "CREATE UNIQUE INDEX suggestion_runs_pkey ON public.suggestion_runs USING btree (id)"
+ },
+ {
+  "tablename": "suggestion_runs",
+  "indexname": "suggestion_runs_studio_id_idx",
+  "indexdef": "CREATE INDEX suggestion_runs_studio_id_idx ON public.suggestion_runs USING btree (studio_id)"
+ },
+ {
+  "tablename": "suppliers",
+  "indexname": "suppliers_owner_id_name_key",
+  "indexdef": "CREATE UNIQUE INDEX suppliers_owner_id_name_key ON public.suppliers USING btree (owner_id, name)"
+ },
+ {
+  "tablename": "suppliers",
+  "indexname": "suppliers_pkey",
+  "indexdef": "CREATE UNIQUE INDEX suppliers_pkey ON public.suppliers USING btree (id)"
+ },
+ {
+  "tablename": "suppliers",
+  "indexname": "suppliers_studio_id_idx",
+  "indexdef": "CREATE INDEX suppliers_studio_id_idx ON public.suppliers USING btree (studio_id)"
+ }
+]

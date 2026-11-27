@@ -1,0 +1,226 @@
+[
+ {
+  "tbl": "audit_logs",
+  "n": 0
+ },
+ {
+  "tbl": "auth.identities",
+  "n": 1
+ },
+ {
+  "tbl": "auth.users",
+  "n": 1
+ },
+ {
+  "tbl": "cost_entries",
+  "n": 0
+ },
+ {
+  "tbl": "cupping_observations",
+  "n": 0
+ },
+ {
+  "tbl": "cupping_scores",
+  "n": 0
+ },
+ {
+  "tbl": "cupping_sessions",
+  "n": 0
+ },
+ {
+  "tbl": "cupping_template_versions",
+  "n": 0
+ },
+ {
+  "tbl": "cupping_templates",
+  "n": 0
+ },
+ {
+  "tbl": "curve_analysis_runs",
+  "n": 0
+ },
+ {
+  "tbl": "customers",
+  "n": 0
+ },
+ {
+  "tbl": "experiment_results",
+  "n": 0
+ },
+ {
+  "tbl": "experiment_variables",
+  "n": 0
+ },
+ {
+  "tbl": "finished_lot_movements",
+  "n": 0
+ },
+ {
+  "tbl": "finished_lot_reservations",
+  "n": 0
+ },
+ {
+  "tbl": "finished_lots",
+  "n": 0
+ },
+ {
+  "tbl": "green_bean_lots",
+  "n": 0
+ },
+ {
+  "tbl": "green_bean_profiles",
+  "n": 0
+ },
+ {
+  "tbl": "inventory_balances",
+  "n": 0
+ },
+ {
+  "tbl": "inventory_document_lines",
+  "n": 0
+ },
+ {
+  "tbl": "inventory_documents",
+  "n": 0
+ },
+ {
+  "tbl": "inventory_movements",
+  "n": 0
+ },
+ {
+  "tbl": "locations",
+  "n": 1
+ },
+ {
+  "tbl": "order_items",
+  "n": 0
+ },
+ {
+  "tbl": "orders",
+  "n": 0
+ },
+ {
+  "tbl": "packaging_bom_lines",
+  "n": 0
+ },
+ {
+  "tbl": "packaging_boms",
+  "n": 0
+ },
+ {
+  "tbl": "packaging_materials",
+  "n": 0
+ },
+ {
+  "tbl": "production_inputs",
+  "n": 0
+ },
+ {
+  "tbl": "production_outputs",
+  "n": 0
+ },
+ {
+  "tbl": "production_runs",
+  "n": 0
+ },
+ {
+  "tbl": "products",
+  "n": 0
+ },
+ {
+  "tbl": "profiles",
+  "n": 1
+ },
+ {
+  "tbl": "recipe_ingredients",
+  "n": 0
+ },
+ {
+  "tbl": "recipe_versions",
+  "n": 0
+ },
+ {
+  "tbl": "recipes",
+  "n": 0
+ },
+ {
+  "tbl": "roast_batch_events",
+  "n": 0
+ },
+ {
+  "tbl": "roast_batch_inputs",
+  "n": 0
+ },
+ {
+  "tbl": "roast_batches",
+  "n": 0
+ },
+ {
+  "tbl": "roast_experiments",
+  "n": 0
+ },
+ {
+  "tbl": "roast_files",
+  "n": 0
+ },
+ {
+  "tbl": "roasted_lots",
+  "n": 0
+ },
+ {
+  "tbl": "roaster_machines",
+  "n": 0
+ },
+ {
+  "tbl": "sales_return_lines",
+  "n": 0
+ },
+ {
+  "tbl": "sales_returns",
+  "n": 0
+ },
+ {
+  "tbl": "shipment_lines",
+  "n": 0
+ },
+ {
+  "tbl": "shipments",
+  "n": 0
+ },
+ {
+  "tbl": "skus",
+  "n": 0
+ },
+ {
+  "tbl": "stocktake_lines",
+  "n": 0
+ },
+ {
+  "tbl": "stocktakes",
+  "n": 0
+ },
+ {
+  "tbl": "studio_invites",
+  "n": 0
+ },
+ {
+  "tbl": "studio_members",
+  "n": 1
+ },
+ {
+  "tbl": "studio_rpc_idempotency",
+  "n": 0
+ },
+ {
+  "tbl": "studios",
+  "n": 1
+ },
+ {
+  "tbl": "suggestion_runs",
+  "n": 0
+ },
+ {
+  "tbl": "suppliers",
+  "n": 0
+ }
+]

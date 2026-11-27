@@ -1,0 +1,5231 @@
+[
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 3,
+  "column_name": "action",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 4,
+  "column_name": "entity_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 5,
+  "column_name": "entity_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 6,
+  "column_name": "details_json",
+  "data_type": "jsonb",
+  "udt_name": "jsonb",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "audit_logs",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 3,
+  "column_name": "production_run_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 4,
+  "column_name": "kind",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 5,
+  "column_name": "amount_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 6,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 7,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 8,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cost_entries",
+  "ordinal_position": 9,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 2,
+  "column_name": "session_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 3,
+  "column_name": "kind",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'note'::text"
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 4,
+  "column_name": "label",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 5,
+  "column_name": "note",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 6,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cupping_observations",
+  "ordinal_position": 7,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_scores",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_scores",
+  "ordinal_position": 2,
+  "column_name": "session_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_scores",
+  "ordinal_position": 3,
+  "column_name": "attribute_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_scores",
+  "ordinal_position": 4,
+  "column_name": "score",
+  "data_type": "double precision",
+  "udt_name": "float8",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_scores",
+  "ordinal_position": 5,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 3,
+  "column_name": "roasted_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 4,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 5,
+  "column_name": "template_version_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 6,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'draft'::text"
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 7,
+  "column_name": "cupper_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 8,
+  "column_name": "roast_days",
+  "data_type": "double precision",
+  "udt_name": "float8",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 9,
+  "column_name": "brew_notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 10,
+  "column_name": "total_score",
+  "data_type": "double precision",
+  "udt_name": "float8",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 11,
+  "column_name": "quality_decision",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 12,
+  "column_name": "quality_applied",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 13,
+  "column_name": "previous_quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 14,
+  "column_name": "applied_quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 15,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 16,
+  "column_name": "submitted_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 17,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 18,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cupping_sessions",
+  "ordinal_position": 19,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 2,
+  "column_name": "template_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 3,
+  "column_name": "version_label",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 4,
+  "column_name": "attributes_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 5,
+  "column_name": "is_active",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "true"
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 6,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cupping_template_versions",
+  "ordinal_position": 7,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 3,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 4,
+  "column_name": "description",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 5,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 6,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 7,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "cupping_templates",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 3,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 4,
+  "column_name": "roast_file_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 5,
+  "column_name": "parser_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 6,
+  "column_name": "parser_version",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 7,
+  "column_name": "column_mapping_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 8,
+  "column_name": "samples_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 9,
+  "column_name": "quality_report_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 10,
+  "column_name": "ror_config_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 11,
+  "column_name": "ror_points_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 12,
+  "column_name": "phase_metrics_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 13,
+  "column_name": "imported_events_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 14,
+  "column_name": "candidate_events_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 15,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'ready'::text"
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 16,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 17,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "curve_analysis_runs",
+  "ordinal_position": 18,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 4,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 5,
+  "column_name": "contact_note",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 6,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 8,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "customers",
+  "ordinal_position": 9,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 2,
+  "column_name": "experiment_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 3,
+  "column_name": "summary",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 4,
+  "column_name": "control_cupping_session_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 5,
+  "column_name": "treatment_cupping_session_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 6,
+  "column_name": "outcome",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "experiment_results",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 2,
+  "column_name": "experiment_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 3,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 4,
+  "column_name": "control_value",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 5,
+  "column_name": "treatment_value",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 6,
+  "column_name": "unit",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 7,
+  "column_name": "is_primary",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "experiment_variables",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 3,
+  "column_name": "finished_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 4,
+  "column_name": "movement_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 5,
+  "column_name": "direction",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 6,
+  "column_name": "quantity_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 7,
+  "column_name": "quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 8,
+  "column_name": "balance_after_on_hand",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 9,
+  "column_name": "balance_after_reserved",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 10,
+  "column_name": "reference_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 11,
+  "column_name": "reference_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 12,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 13,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "finished_lot_movements",
+  "ordinal_position": 14,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 3,
+  "column_name": "order_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 4,
+  "column_name": "order_item_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 5,
+  "column_name": "finished_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 6,
+  "column_name": "quantity_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 7,
+  "column_name": "fulfilled_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 8,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'active'::text"
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 9,
+  "column_name": "idempotency_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 10,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 11,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "finished_lot_reservations",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 3,
+  "column_name": "sku_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 4,
+  "column_name": "lot_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 5,
+  "column_name": "quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'pending'::text"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 6,
+  "column_name": "on_hand_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 7,
+  "column_name": "unit_cost_per_bag_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 8,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 9,
+  "column_name": "production_run_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 10,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 11,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 12,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 13,
+  "column_name": "reserved_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 14,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 15,
+  "column_name": "pending_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 16,
+  "column_name": "released_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 17,
+  "column_name": "rejected_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "finished_lots",
+  "ordinal_position": 18,
+  "column_name": "quarantined_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 3,
+  "column_name": "profile_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 4,
+  "column_name": "supplier_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 5,
+  "column_name": "supplier_lot_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 6,
+  "column_name": "received_date",
+  "data_type": "date",
+  "udt_name": "date",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 7,
+  "column_name": "moisture_percent",
+  "data_type": "numeric",
+  "udt_name": "numeric",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 8,
+  "column_name": "moisture_method",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 9,
+  "column_name": "density_value",
+  "data_type": "numeric",
+  "udt_name": "numeric",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 10,
+  "column_name": "density_unit",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 11,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 12,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 13,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "green_bean_lots",
+  "ordinal_position": 14,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 3,
+  "column_name": "origin_country",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 4,
+  "column_name": "region",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 5,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 6,
+  "column_name": "process_method",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 7,
+  "column_name": "variety",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 8,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 9,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 10,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "green_bean_profiles",
+  "ordinal_position": 11,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 3,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 4,
+  "column_name": "location_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 5,
+  "column_name": "on_hand_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 6,
+  "column_name": "released_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 7,
+  "column_name": "pending_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 8,
+  "column_name": "quarantined_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 9,
+  "column_name": "rejected_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 10,
+  "column_name": "reserved_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 11,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "inventory_balances",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 2,
+  "column_name": "document_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 4,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 5,
+  "column_name": "location_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 6,
+  "column_name": "quantity_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 7,
+  "column_name": "quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 8,
+  "column_name": "unit_cost_per_gram_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 9,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "inventory_document_lines",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 3,
+  "column_name": "document_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 4,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 5,
+  "column_name": "idempotency_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 6,
+  "column_name": "reference_document_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 7,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 8,
+  "column_name": "posted_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 9,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 10,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "inventory_documents",
+  "ordinal_position": 11,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 3,
+  "column_name": "document_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 4,
+  "column_name": "document_line_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 5,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 6,
+  "column_name": "location_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 7,
+  "column_name": "movement_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 8,
+  "column_name": "quantity_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 9,
+  "column_name": "quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 10,
+  "column_name": "direction",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 11,
+  "column_name": "balance_after_on_hand",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 12,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "inventory_movements",
+  "ordinal_position": 13,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 4,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 5,
+  "column_name": "is_default",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 6,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "locations",
+  "ordinal_position": 7,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 2,
+  "column_name": "order_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 4,
+  "column_name": "sku_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 5,
+  "column_name": "quantity_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 6,
+  "column_name": "shipped_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 7,
+  "column_name": "unit_price_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 8,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "order_items",
+  "ordinal_position": 9,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 4,
+  "column_name": "customer_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 5,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'draft'::text"
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 6,
+  "column_name": "delivery_date",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 7,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 8,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 9,
+  "column_name": "confirmed_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 10,
+  "column_name": "cancelled_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 11,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 12,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "orders",
+  "ordinal_position": 13,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 2,
+  "column_name": "packaging_bom_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 4,
+  "column_name": "material_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 5,
+  "column_name": "material_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 6,
+  "column_name": "quantity_per_bag",
+  "data_type": "double precision",
+  "udt_name": "float8",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 7,
+  "column_name": "unit",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'pcs'::text"
+ },
+ {
+  "table_name": "packaging_bom_lines",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 3,
+  "column_name": "recipe_version_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 4,
+  "column_name": "sku_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 5,
+  "column_name": "net_weight_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 6,
+  "column_name": "label_version",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 7,
+  "column_name": "outer_pack_note",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 8,
+  "column_name": "allowed_loss_bps",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 9,
+  "column_name": "batch_date_rule",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 10,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 11,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "packaging_boms",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 4,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 5,
+  "column_name": "unit",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'pcs'::text"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 6,
+  "column_name": "on_hand_qty",
+  "data_type": "double precision",
+  "udt_name": "float8",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 7,
+  "column_name": "unit_cost_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 8,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 9,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 10,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 11,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "packaging_materials",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 2,
+  "column_name": "production_run_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 4,
+  "column_name": "input_kind",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 5,
+  "column_name": "display_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 6,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 7,
+  "column_name": "roasted_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 8,
+  "column_name": "packaging_material_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 9,
+  "column_name": "quantity_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 10,
+  "column_name": "quantity_count",
+  "data_type": "double precision",
+  "udt_name": "float8",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 11,
+  "column_name": "unit_cost_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 12,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "production_inputs",
+  "ordinal_position": 13,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 2,
+  "column_name": "production_run_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 4,
+  "column_name": "output_kind",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 5,
+  "column_name": "display_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 6,
+  "column_name": "roasted_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 7,
+  "column_name": "finished_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 8,
+  "column_name": "quantity_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 9,
+  "column_name": "quantity_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 10,
+  "column_name": "unit_cost_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 11,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "production_outputs",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 3,
+  "column_name": "run_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 4,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'draft'::text"
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 5,
+  "column_name": "recipe_version_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 6,
+  "column_name": "packaging_bom_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 7,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 8,
+  "column_name": "title",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 9,
+  "column_name": "target_input_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 10,
+  "column_name": "target_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 11,
+  "column_name": "actual_good_output_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 12,
+  "column_name": "actual_good_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 13,
+  "column_name": "loss_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 14,
+  "column_name": "loss_reason",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 15,
+  "column_name": "total_cost_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 16,
+  "column_name": "unit_cost_minor",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 17,
+  "column_name": "currency_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'CNY'::text"
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 18,
+  "column_name": "idempotency_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 19,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 20,
+  "column_name": "completed_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 21,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 22,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "production_runs",
+  "ordinal_position": 23,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 4,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 5,
+  "column_name": "flavor_direction",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 6,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 8,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "products",
+  "ordinal_position": 9,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "ordinal_position": 2,
+  "column_name": "display_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "ordinal_position": 3,
+  "column_name": "studio_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "ordinal_position": 4,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "profiles",
+  "ordinal_position": 5,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 2,
+  "column_name": "recipe_version_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 4,
+  "column_name": "ingredient_kind",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 5,
+  "column_name": "display_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 6,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 7,
+  "column_name": "roasted_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 8,
+  "column_name": "component_sku_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 9,
+  "column_name": "target_ratio_bps",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_ingredients",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 2,
+  "column_name": "recipe_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 3,
+  "column_name": "version_label",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 4,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'draft'::text"
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 5,
+  "column_name": "base_weight_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 6,
+  "column_name": "ratio_tolerance_bps",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "50"
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 7,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 8,
+  "column_name": "published_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 9,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 10,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "recipe_versions",
+  "ordinal_position": 11,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 3,
+  "column_name": "product_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 4,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 5,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 6,
+  "column_name": "production_mode",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 7,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 8,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 9,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "recipes",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 2,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 3,
+  "column_name": "event_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 4,
+  "column_name": "occurred_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 5,
+  "column_name": "source",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'manual'::text"
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 6,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roast_batch_events",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 2,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 4,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 5,
+  "column_name": "location_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 6,
+  "column_name": "planned_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 7,
+  "column_name": "issued_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 8,
+  "column_name": "returned_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 9,
+  "column_name": "issue_document_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batch_inputs",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 3,
+  "column_name": "batch_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 4,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 5,
+  "column_name": "machine_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 6,
+  "column_name": "operator_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 7,
+  "column_name": "planned_input_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 8,
+  "column_name": "actual_input_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 9,
+  "column_name": "drop_output_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 10,
+  "column_name": "output_measure_point",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 11,
+  "column_name": "target_notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 12,
+  "column_name": "cancel_reason",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 13,
+  "column_name": "roasted_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 14,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 15,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 16,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 17,
+  "column_name": "loss_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_batches",
+  "ordinal_position": 18,
+  "column_name": "loss_reason",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 4,
+  "column_name": "title",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 5,
+  "column_name": "hypothesis",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 6,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'planned'::text"
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 7,
+  "column_name": "control_roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 8,
+  "column_name": "treatment_roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 9,
+  "column_name": "primary_variable_name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 10,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 11,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 12,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roast_experiments",
+  "ordinal_position": 13,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 3,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 4,
+  "column_name": "original_filename",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 5,
+  "column_name": "content_type",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 6,
+  "column_name": "encoding",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 7,
+  "column_name": "byte_size",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 8,
+  "column_name": "sha256",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 9,
+  "column_name": "raw_text",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 10,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 11,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roast_files",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 3,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 4,
+  "column_name": "lot_code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 5,
+  "column_name": "quality_status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'pending'::text"
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 6,
+  "column_name": "on_hand_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 7,
+  "column_name": "measure_point",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 8,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 9,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roasted_lots",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 3,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 4,
+  "column_name": "capacity_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 5,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 6,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 7,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "roaster_machines",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 2,
+  "column_name": "return_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 4,
+  "column_name": "finished_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 5,
+  "column_name": "sku_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 6,
+  "column_name": "quantity_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_return_lines",
+  "ordinal_position": 7,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 4,
+  "column_name": "order_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 5,
+  "column_name": "shipment_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 6,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'pending_qc'::text"
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 7,
+  "column_name": "idempotency_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 8,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 9,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 10,
+  "column_name": "received_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 11,
+  "column_name": "resolved_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 12,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 13,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "sales_returns",
+  "ordinal_position": 14,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 2,
+  "column_name": "shipment_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 4,
+  "column_name": "order_item_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 5,
+  "column_name": "finished_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 6,
+  "column_name": "reservation_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 7,
+  "column_name": "quantity_bags",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipment_lines",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 4,
+  "column_name": "order_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 5,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'draft'::text"
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 6,
+  "column_name": "idempotency_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 7,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 8,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 9,
+  "column_name": "posted_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 10,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 11,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "shipments",
+  "ordinal_position": 12,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 3,
+  "column_name": "product_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 4,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 5,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 6,
+  "column_name": "net_weight_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 7,
+  "column_name": "unit_label",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'袋'::text"
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 8,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 9,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "skus",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 2,
+  "column_name": "stocktake_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 3,
+  "column_name": "line_no",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 4,
+  "column_name": "item_kind",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 5,
+  "column_name": "finished_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 6,
+  "column_name": "roasted_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 7,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 8,
+  "column_name": "location_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 9,
+  "column_name": "system_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 10,
+  "column_name": "counted_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 11,
+  "column_name": "variance",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 12,
+  "column_name": "reason",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktake_lines",
+  "ordinal_position": 13,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 3,
+  "column_name": "code",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 4,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'draft'::text"
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 5,
+  "column_name": "notes",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 6,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 7,
+  "column_name": "posted_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 8,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 9,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "stocktakes",
+  "ordinal_position": 10,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": "gen_random_uuid()"
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 2,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 3,
+  "column_name": "email",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 4,
+  "column_name": "role",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 5,
+  "column_name": "token_hash",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 6,
+  "column_name": "expires_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 7,
+  "column_name": "invited_by",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 8,
+  "column_name": "accepted_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 9,
+  "column_name": "revoked_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_invites",
+  "ordinal_position": 10,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": "gen_random_uuid()"
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 2,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 3,
+  "column_name": "user_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 4,
+  "column_name": "role",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 5,
+  "column_name": "status",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": "'active'::text"
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 6,
+  "column_name": "last_active_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_members",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "studio_rpc_idempotency",
+  "ordinal_position": 1,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_rpc_idempotency",
+  "ordinal_position": 2,
+  "column_name": "op",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_rpc_idempotency",
+  "ordinal_position": 3,
+  "column_name": "idempotency_key",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_rpc_idempotency",
+  "ordinal_position": 4,
+  "column_name": "result",
+  "data_type": "jsonb",
+  "udt_name": "jsonb",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studio_rpc_idempotency",
+  "ordinal_position": 5,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "studios",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": "gen_random_uuid()"
+ },
+ {
+  "table_name": "studios",
+  "ordinal_position": 2,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studios",
+  "ordinal_position": 3,
+  "column_name": "created_by",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "studios",
+  "ordinal_position": 4,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "studios",
+  "ordinal_position": 5,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 3,
+  "column_name": "roast_batch_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 4,
+  "column_name": "rule_version",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 5,
+  "column_name": "report_json",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 6,
+  "column_name": "is_demo",
+  "data_type": "boolean",
+  "udt_name": "bool",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 7,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "suggestion_runs",
+  "ordinal_position": 8,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 3,
+  "column_name": "name",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 4,
+  "column_name": "contact_note",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 5,
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 6,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "suppliers",
+  "ordinal_position": 7,
+  "column_name": "studio_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 1,
+  "column_name": "id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 2,
+  "column_name": "owner_id",
+  "data_type": "uuid",
+  "udt_name": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 3,
+  "column_name": "green_bean_lot_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 4,
+  "column_name": "location_id",
+  "data_type": "text",
+  "udt_name": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 5,
+  "column_name": "on_hand_grams",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 6,
+  "column_name": "released_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 7,
+  "column_name": "pending_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 8,
+  "column_name": "quarantined_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 9,
+  "column_name": "rejected_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 10,
+  "column_name": "reserved_qty",
+  "data_type": "integer",
+  "udt_name": "int4",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "v_inventory_balance_snapshot",
+  "ordinal_position": 11,
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "udt_name": "timestamptz",
+  "is_nullable": "YES",
+  "column_default": null
+ }
+]

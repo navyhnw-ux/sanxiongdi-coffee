@@ -1,0 +1,172 @@
+[
+ {
+  "version": "20261115005939",
+  "name": "sprint1_inventory",
+  "n_stmts": 1,
+  "chars": 4706,
+  "md5": "b686778b9f068c72a31ed7a4ec41f130",
+  "md5_nows": "d560e469fd3612e5f69361660e4bec54",
+  "head": "-- Sprint 1: 生豆档案 / Lot / 供应商 / 仓位 / 入库单 / 库存流水 / 余额投影\n-- 目标方言：PostgreSQL（Supabase）。id 为 text（应用层 UUID 字符串）；owner_id 为 uuid（= auth.uid()）。\n-- 数量单位：整数克。时间：timest",
+  "tail": " null,\n  action text not null,\n  entity_type text not null,\n  entity_id text not null,\n  details_json jsonb,\n  created_at timestamptz not null default now()\n);\n"
+ },
+ {
+  "version": "20261115005950",
+  "name": "sprint2_roast",
+  "n_stmts": 1,
+  "chars": 2603,
+  "md5": "292fbec74a23466ea85bbd8c97b59bb7",
+  "md5_nows": "4b896c8f6005749469fb097bd65f3b95",
+  "head": "-- Sprint 2: 烘焙批次、领料/退料关联、事件、熟豆批次\n-- 与 src/db/sqlite-schema.sql 对齐；接入真实 Supabase 时在目标库执行。\n\nCREATE TABLE IF NOT EXISTS roaster_machines (\n  id TEXT PRIMARY KEY,\n",
+  "tail": "at DESC);\n\nCREATE INDEX IF NOT EXISTS roast_batch_inputs_lot_idx\n  ON roast_batch_inputs (green_bean_lot_id);\n\n-- 提示：接 Supabase 后为 owner_id 启用 RLS（auth.uid()）。\n"
+ },
+ {
+  "version": "20261115010000",
+  "name": "sprint3_curves",
+  "n_stmts": 1,
+  "chars": 1383,
+  "md5": "67abaf6d1385084a51787e63b377391a",
+  "md5_nows": "b91175a28bc63ab1e2eafed41a8e262a",
+  "head": "-- Sprint 3: 原始曲线文件与分析运行（与 sqlite-schema 对齐）\n\nCREATE TABLE IF NOT EXISTS roast_files (\n  id TEXT PRIMARY KEY,\n  owner_id uuid not null,\n  roast_batch_id TEXT NO",
+  "tail": "_files (roast_batch_id, created_at DESC);\n\nCREATE INDEX IF NOT EXISTS curve_analysis_runs_batch_idx\n  ON curve_analysis_runs (roast_batch_id, created_at DESC);\n"
+ },
+ {
+  "version": "20261115010012",
+  "name": "sprint4_cupping",
+  "n_stmts": 1,
+  "chars": 3546,
+  "md5": "12763629722ae2ff6717f08898149a34",
+  "md5_nows": "2fa6561ca037252ee4b295d80a7d7287",
+  "head": "-- Sprint 4: 杯测模板/会话、受控实验、质量状态联动（与 sqlite-schema 对齐）\n\nCREATE TABLE IF NOT EXISTS cupping_templates (\n  id TEXT PRIMARY KEY,\n  owner_id uuid not null,\n  name TEX",
+  "tail": "cupping_sessions (roast_batch_id, created_at DESC);\n\nCREATE INDEX IF NOT EXISTS roast_experiments_owner_idx\n  ON roast_experiments (owner_id, created_at DESC);\n"
+ },
+ {
+  "version": "20261115010027",
+  "name": "sprint5_recipes",
+  "n_stmts": 1,
+  "chars": 6794,
+  "md5": "cd14ad12246d46b3192cb723cd1c194e",
+  "md5_nows": "bdc78559aa20a96f0494119bf18b4d24",
+  "head": "-- Sprint 5: 配方版本、拼配、包装 BOM、生产投入产出与成本（与 sqlite-schema 对齐）\n\nCREATE TABLE IF NOT EXISTS products (\n  id TEXT PRIMARY KEY,\n  owner_id uuid not null,\n  code TEXT NO",
+  "tail": "uns_owner_idx\n  ON production_runs (owner_id, created_at DESC);\n\nCREATE INDEX IF NOT EXISTS finished_lots_sku_idx\n  ON finished_lots (sku_id, created_at DESC);\n"
+ },
+ {
+  "version": "20261115010041",
+  "name": "sprint6_orders",
+  "n_stmts": 1,
+  "chars": 5824,
+  "md5": "396afe609f19b62974773cef9f8937c5",
+  "md5_nows": "961b59a54d9c63a9814cb72990195c69",
+  "head": "-- Sprint 6: 客户、订单、预留、出库、退货、盘点、成品流水（与 sqlite-schema 对齐）\n\nALTER TABLE finished_lots\n  ADD COLUMN IF NOT EXISTS reserved_bags INTEGER NOT NULL DEFAULT 0;\n\nCREATE ",
+  "tail": "x\n  ON finished_lot_movements (finished_lot_id, created_at DESC);\n\nCREATE INDEX IF NOT EXISTS stocktakes_owner_idx\n  ON stocktakes (owner_id, created_at DESC);\n"
+ },
+ {
+  "version": "20261115010051",
+  "name": "sprint7_suggestions",
+  "n_stmts": 1,
+  "chars": 527,
+  "md5": "da21c4f7eca27f5d9fe25501a2cbde13",
+  "md5_nows": "124f547ff166a73d0d73a121d5d4a798",
+  "head": "-- Sprint 7: 建议引擎试验 — 审计运行记录（禁止自动写入生产参数）\n-- 规则版本见 domain SUGGESTION_RULE_VERSION；L4 本轮不开放。\n\nCREATE TABLE IF NOT EXISTS suggestion_runs (\n  id TEXT PRIMARY KEY,\n",
+  "tail": " created_at timestamptz not null default now()\n);\n\nCREATE INDEX IF NOT EXISTS suggestion_runs_batch_idx\n  ON suggestion_runs (roast_batch_id, created_at DESC);\n"
+ },
+ {
+  "version": "20261115010214",
+  "name": "supabase_auth_rls",
+  "n_stmts": 1,
+  "chars": 31115,
+  "md5": "89dddaf5f70d41aa86e6e9c9c9604ae5",
+  "md5_nows": "6bd9fcb55e4652d74fec37451d29193f",
+  "head": "-- Supabase Auth + RLS（单租户工作室：authenticated 且 owner_id = auth.uid()）\n-- 禁止依赖 user_metadata 授权；inventory_movements 只追加。\n-- 视图 security_invoker = true；SECURITY DE",
+  "tail": "ublic.inventory_balances b;\n\ngrant select on public.v_inventory_balance_snapshot to authenticated;\nrevoke all on public.v_inventory_balance_snapshot from anon;\n"
+ },
+ {
+  "version": "20261115010759",
+  "name": "rls_initplan_and_fk_indexes_part1",
+  "n_stmts": 1,
+  "chars": 27342,
+  "md5": "761387a7c2f98db3b245d8a6be5a0ed7",
+  "md5_nows": "e562d647cfc7d8ec4c05a71fea260fe7",
+  "head": "-- RLS initplan + FK indexes\n-- 1) Rebuild all public RLS policies: auth.uid() -> (select auth.uid())\n-- 2) Index unindexed foreign keys (advisor unindexed_fore",
+  "tail": "ls_update_own on public.packaging_materials for update to authenticated using ((owner_id = (select auth.uid()))) with check ((owner_id = (select auth.uid())));\n"
+ },
+ {
+  "version": "20261115010837",
+  "name": "rls_initplan_and_fk_indexes_part2",
+  "n_stmts": 1,
+  "chars": 24989,
+  "md5": "aa1664c4a4a34990cf441f4de01cf62c",
+  "md5_nows": "ede9eccec4316c98831565aae945b673",
+  "head": "drop policy if exists prod_in_delete on public.production_inputs;\ncreate policy prod_in_delete on public.production_inputs for delete to authenticated using ((E",
+  "tail": "cy suppliers_update_own on public.suppliers for update to authenticated using ((owner_id = (select auth.uid()))) with check ((owner_id = (select auth.uid())));\n"
+ },
+ {
+  "version": "20261115010852",
+  "name": "rls_initplan_and_fk_indexes_part3",
+  "n_stmts": 1,
+  "chars": 6885,
+  "md5": "05d910d120245393760cc8682cb4261c",
+  "md5_nows": "d0e69a07b1c53a6a4613d0c63b7f5ce8",
+  "head": "-- ========== FK indexes (55) ==========\ncreate index if not exists cost_entries_production_run_id_idx on public.cost_entries (production_run_id);\ncreate index ",
+  "tail": "exists roast_files_owner_id_idx on public.roast_files (owner_id);\ncreate index if not exists suggestion_runs_owner_id_idx on public.suggestion_runs (owner_id);\n"
+ },
+ {
+  "version": "20261115014236",
+  "name": "studios_members_part1",
+  "n_stmts": 1,
+  "chars": 23561,
+  "md5": "23c3c099c304dcf481ad7ec52a3d326d",
+  "md5_nows": "69a5b8d0bb560356f41224c95d748822",
+  "head": "-- =============================================================================\n-- Studios + studio_members multi-tenant RLS\n-- ===============================",
+  "tail": "ines_studio_id_idx on public.stocktake_lines (studio_id);\ncreate index if not exists recipe_ingredients_studio_id_idx on public.recipe_ingredients (studio_id);\n"
+ },
+ {
+  "version": "20261115014256",
+  "name": "studios_members_part2",
+  "n_stmts": 1,
+  "chars": 10231,
+  "md5": "e1e50d5d1eef9a2daa286c84849ea1f9",
+  "md5_nows": "1286ef64d225e239270bdef926ea2ec6",
+  "head": "\n-- FK to studios (nullable until all rows backfilled; add when possible)\n\ndo $$ begin\n  alter table public.audit_logs\n    add constraint audit_logs_studio_id_f",
+  "tail": "    add constraint recipe_ingredients_studio_id_fkey foreign key (studio_id) references public.studios(id);\nexception when duplicate_object then null;\nend $$;\n\n"
+ },
+ {
+  "version": "20261115014358",
+  "name": "studios_members_part3",
+  "n_stmts": 1,
+  "chars": 25738,
+  "md5": "733e8ee8342d523b0abca4bc8d225759",
+  "md5_nows": "2560fede7429c60dbec9a22e9a7210ee",
+  "head": "-- ========== Drop existing public policies ==========\n\ndo $$\ndeclare pol record;\nbegin\n  for pol in\n    select policyname, tablename from pg_policies where sch",
+  "tail": "on_runs_delete on public.suggestion_runs for delete to authenticated\n  using (private.has_studio_role(studio_id, ARRAY['owner','manager','roaster']::text[]));\n\n"
+ },
+ {
+  "version": "20261115014423",
+  "name": "studios_members_part4",
+  "n_stmts": 1,
+  "chars": 15782,
+  "md5": "c93fe40fde456ee4bf72c2625e8a5e0f",
+  "md5_nows": "01a549f88e4930a85905bbbfd1447a45",
+  "head": "create policy suppliers_select on public.suppliers for select to authenticated\n  using (private.is_studio_member(studio_id));\ncreate policy suppliers_insert on ",
+  "tail": "ault, created_at)\n  values (gen_random_uuid()::text, new.id, sid, 'MAIN', '主仓', true, now())\n  on conflict (owner_id, code) do nothing;\n\n  return new;\nend;\n$$;\n"
+ },
+ {
+  "version": "20261124080607",
+  "name": "r82_accept_studio_invite",
+  "n_stmts": 1,
+  "chars": 2634,
+  "md5": "94499a51432e79d75d98b3e5a20c2c18",
+  "md5_nows": "77b629c6ec178d8f59c065fe29562596",
+  "head": "-- =============================================================================\n-- R8.2 P0-3：邀请加入 RLS 修正\n--\n-- 问题：受邀人尚未是成员时，studio_members_insert 要求\n--   has_s",
+  "tail": "d;\n\ncomment on function public.accept_studio_invite(text) is\n  'R8.2: invitee self-join via SECURITY DEFINER; bypasses studio_members_insert chicken-egg RLS.';\n"
+ },
+ {
+  "version": "20261124080617",
+  "name": "r82_inventory_rpc",
+  "n_stmts": 1,
+  "chars": 36853,
+  "md5": "b477abe8bc0cf35aae9f5fc5827f6487",
+  "md5_nows": "3ed07822e00ef09e44de9c3e1beb0012",
+  "head": "-- =============================================================================\n-- R8.2 P0-2：库存关键记账 Postgres RPC（原子事务）\n-- 只进仓库，不对线上 apply。ID 类型与现网一致（text）；鉴权 h",
+  "tail": "tion public.%I(uuid, jsonb) from public', fn);\n    execute format('grant execute on function public.%I(uuid, jsonb) to authenticated', fn);\n  end loop;\nend $$;\n"
+ }
+]

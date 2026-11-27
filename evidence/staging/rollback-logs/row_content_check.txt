@@ -1,0 +1,1 @@
+row-content exact match per table: {'auth.identities': True, 'auth.users': True, 'public.green_bean_profiles': True, 'public.locations': True, 'public.profiles': True, 'public.studio_members': True, 'public.studios': True, 'public.suppliers': True}
