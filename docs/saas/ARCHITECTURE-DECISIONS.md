@@ -1,11 +1,12 @@
 # 架构决策记录（ADR）— 三兄弟咖啡 OS SaaS（唯一 ADR 清单）
 
+> 2026-11-26（UTC+8）更新：按唯一任务书 V1.2 写入用户已批准的 ADR-007、ADR-008（原文照录自 `STAGING-EXECUTION-PLAN.md` Part A），并同步 A3 合并规则与 P-05 暂行要求。**M0 仍为 BLOCKED**；本更新不构成 M0 验收通过，不代表 H1 已修复，也不代表完整 iPad P1 已获准开工。最新产品路线以任务书 Part E 为准。
 > 2026-11-24（UTC+8）更新：写入用户已批准的 ADR-001～ADR-006（原文照录自 `STAGING-EXECUTION-PLAN.md` Part A）。
 > 原 P-01～P-30 与 P0 统一提交 D-01～D-60、K-01～K-16、R-01～R-42 **保持原编号与原文**，未重编号、未改写。
-> 按 A3：P-01、P-02、P-03、P-04、P-29 分别由 ADR-001～ADR-004、ADR-006 裁决；P-10 的 Staging 优先原则由 ADR-005 确认；其余 P 条仍为 **PENDING**（见 `PENDING-DECISIONS.md`）。
+> 按 A3：P-01、P-02、P-03、P-04、P-29 分别由 ADR-001～ADR-004、ADR-006 裁决；P-10 的 Staging 优先原则由 ADR-005 确认；多 Workspace 规则由 ADR-007 裁决；`/tablet` 根布局最小改动范围由 ADR-008 裁决。P-05 的业务规则已由 ADR-007 裁决，具体触发器/事务实现仍为 **PENDING**（见 `PENDING-DECISIONS.md`）。其余 P 条仍为 **PENDING**。
 > 下方第二部分保留原 SaaS 审计 ADR 文档全文；其中被 ADR 裁决的 P 条以本节为准。
 
-# 第一部分 — 已批准 ADR（ADR-001～006）
+# 第一部分 — 已批准 ADR（ADR-001～008）
 
 ## A1. 决策状态规则
 
@@ -64,15 +65,37 @@
 - Staging 演练前需建立可验证的逻辑备份、对象定义快照、策略/函数快照和恢复步骤。
 - 生产数据不得未经脱敏直接复制到 Staging；优先使用 schema-only、合成数据或脱敏数据。
 
+### ADR-007 — 多 Workspace 成员模型
+
+- 状态：**ACCEPTED**
+- 决策：一个 Auth 用户账号允许加入多个 Workspace；同一用户在不同 Workspace 中可以拥有不同角色和权限。
+- 成员关系：以 `studio_members`（现有 Workspace 成员关系表；最终以实际 schema 核验为准）为 Workspace 级授权依据。不得以 `profiles`、`owner_id`、用户 metadata 或“最早一条成员记录”推断当前 Workspace。
+- 注册规则：普通注册不自动创建空 Workspace。用户主动发起“创建工作室”流程时才创建 Tenant/Workspace；接受邀请的流程只加入邀请明确指定的 Workspace，不额外创建 Workspace。
+- 邀请规则：邀请必须绑定目标 Workspace、邀请邮箱/身份、预期角色、有效期和状态；接受时在服务端原子验证邀请状态、身份匹配、目标 Workspace 与角色，重复接受必须幂等。RPC 返回的实际角色必须传回调用方。
+- 当前 Workspace：用户登录后若有多个可用 Workspace，应提供明确选择；当前上下文通过 ADR-004 的服务端 httpOnly Cookie 管理。Cookie 只保存选择上下文，每次请求仍须校验 Auth session、Workspace 成员关系、Tenant 状态和权限。
+- 数据隔离：Workspace 成员关系不能替代 Tenant 边界。每个请求必须同时解析当前 Workspace 所属 Tenant；业务数据查询同时受 `tenant_id`、`studio_id` 和角色权限约束。
+- 用户被移除、离开 Workspace、邀请撤销/过期或 Tenant 停用后，当前上下文必须失效或被重新选择；不能继续沿用旧 Cookie 获得访问。
+- 不允许：注册时无条件创建空 Workspace；通过 `ORDER BY created_at LIMIT 1` 等方式选取成员；在客户端自行指定角色；把一个 Workspace 的角色沿用到另一个 Workspace。
+
+### ADR-008 — `/tablet` 根布局最小改动授权
+
+- 状态：**ACCEPTED / LIMITED-SCOPE**
+- 决策：批准在独立开发分支中对 `src/app/layout.tsx` 做最小修改，仅将 `/tablet` 路由纳入 `bareShell`（或项目实际等价的独立壳路由判断），使 iPad 页面不被现有 `AppShell` 包裹。
+- 修改范围：只允许新增 `/tablet` 路由匹配判断及必要的最小测试；不得重构根布局，不得改变其他路由的包裹行为、Web 导航、断点、Design System、登录流程或现有页面布局。
+- PWA：本授权不等于批准全站 PWA。manifest、Service Worker、缓存策略必须限定在 `/tablet` 路径范围；若需改动全站配置或根布局以外的共享行为，先提交差异说明并另行批准。
+- 分支要求：仅限隔离分支，不得直接提交 main；先输出改动前后路由行为矩阵及测试，再实施最小变更。
+- 验收：`/tablet` 不渲染 `AppShell`；现有 Web、登录、欢迎、邀请、auth 路由行为与基线一致；无意外全站缓存或 Service Worker 控制；回归测试通过。
+- 权限边界：本决策只授权上述根布局最小改动，不代表批准完整 P1 UI 开发、数据库迁移、API 写接口、生产部署或合并 main。
+
 ## A3. 与原 SaaS ADR 清单的合并规则
 
-原 `ARCHITECTURE-DECISIONS.md` 中 P-01、P-02、P-03、P-04、P-29 分别由 ADR-001 至 ADR-004、ADR-006 裁决。原 P-10 的 Staging 优先原则由 ADR-005 确认。
+原 `ARCHITECTURE-DECISIONS.md` 中 P-01、P-02、P-03、P-04、P-29 分别由 ADR-001 至 ADR-004、ADR-006 裁决。原 P-10 的 Staging 优先原则由 ADR-005 确认。多 Workspace 规则由 ADR-007 裁决；`/tablet` 根布局最小改动范围由 ADR-008 裁决。
 
 以下事项仍为 **PENDING**，不可由 Bot 自行推定：
 
 | 原编号 | 待裁决事项 | 暂行要求 |
 |---|---|---|
-| P-05 | 注册触发器是否改为只建 profile，租户由显式创建流程建立 | 暂不改生产注册行为；Staging 可实现候选方案并做兼容测试，但合并/上线前须用户确认 |
+| P-05 | 注册触发器是否改为只建 profile，租户由显式创建流程建立 | 业务规则已由 ADR-007 裁决：普通注册不自动建空 Workspace，接受邀请只加入目标 Workspace；具体触发器/事务实现仍须先在 Staging 验证 |
 | P-06 | 17 张子表是否也增加 tenant_id | 沿用原建议作为设计候选；先输出逐表清单和外键依赖，不直接定案 |
 | P-07 | 多门店库存/location_id 范围 | 暂按原文候选 B 设计验证，不改变余额模型 |
 | P-08 | 主键类型 | 原建议保持 text；如无冲突可作为实施建议，但须写入实施 ADR |
