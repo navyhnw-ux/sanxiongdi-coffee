@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { demoMembers, demoStudioMeta } from "@/data/studio-demo";
+import {
+  decideMemberMutation,
+  mapMemberWriteError,
+  memberErrorBody,
+  parseMemberPatchBody,
+  rejectUnappliedUpdate,
+} from "@/lib/h1-member-compat";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { StudioRole } from "@/lib/studio-roles";
@@ -84,8 +91,8 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const body = (await request.json()) as {
     memberId?: string;
-    role?: StudioRole;
-    status?: "active" | "removed";
+    role?: string;
+    status?: string;
   };
 
   if (!isSupabaseConfigured()) {
@@ -106,31 +113,93 @@ export async function PATCH(request: Request) {
     );
   }
 
-  if (!body.memberId) {
+  const parsed = parseMemberPatchBody(body);
+  if (!parsed.ok) {
+    return NextResponse.json(memberErrorBody(parsed), {
+      status: parsed.httpStatus,
+    });
+  }
+
+  const { data: target, error: targetError } = await supabase
+    .from("studio_members")
+    .select("id, studio_id, role, status")
+    .eq("id", parsed.memberId)
+    .maybeSingle();
+  if (targetError) {
     return NextResponse.json(
-      { ok: false, error: { code: "INVALID_INPUT", message: "缺少成员 id" } },
+      {
+        ok: false,
+        error: { code: "QUERY_FAILED", message: targetError.message },
+      },
+      { status: 400 },
+    );
+  }
+  if (!target?.studio_id) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: { code: "NOT_FOUND", message: "成员不存在或无权查看" },
+      },
+      { status: 404 },
+    );
+  }
+
+  const { data: actor, error: actorError } = await supabase
+    .from("studio_members")
+    .select("role")
+    .eq("studio_id", target.studio_id)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle();
+  if (actorError) {
+    return NextResponse.json(
+      { ok: false, error: { code: "QUERY_FAILED", message: actorError.message } },
       { status: 400 },
     );
   }
 
-  const patch: Record<string, string> = {};
-  if (body.role) patch.role = body.role;
-  if (body.status) patch.status = body.status;
-
-  const { error } = await supabase
-    .from("studio_members")
-    .update(patch)
-    .eq("id", body.memberId);
-
-  if (error) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: { code: "FORBIDDEN", message: error.message || "权限不足" },
-      },
-      { status: 403 },
-    );
+  const decision = decideMemberMutation({
+    actorRole: actor?.role,
+    targetRole: String(target.role ?? ""),
+    nextRole: parsed.role,
+    nextStatus: parsed.status,
+  });
+  if (!decision.ok) {
+    return NextResponse.json(memberErrorBody(decision), {
+      status: decision.httpStatus,
+    });
   }
 
-  return NextResponse.json({ ok: true, value: { id: body.memberId, ...patch } });
+  const patch: Record<string, string> = {};
+  if (parsed.role) patch.role = parsed.role;
+  if (parsed.status) patch.status = parsed.status;
+
+  const { data: updated, error } = await supabase
+    .from("studio_members")
+    .update(patch)
+    .eq("id", parsed.memberId)
+    .select("id, role, status")
+    .maybeSingle();
+
+  if (error) {
+    const mapped = mapMemberWriteError(error.message);
+    return NextResponse.json(memberErrorBody(mapped), {
+      status: mapped.httpStatus,
+    });
+  }
+  if (!updated) {
+    const rejected = rejectUnappliedUpdate();
+    return NextResponse.json(memberErrorBody(rejected), {
+      status: rejected.httpStatus,
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    value: {
+      id: updated.id,
+      role: updated.role,
+      status: updated.status,
+    },
+  });
 }

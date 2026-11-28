@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readRetainedAcceptRole } from "@/lib/h1-member-compat";
 import { hashInviteToken } from "@/lib/invite-token";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -81,9 +82,10 @@ export async function POST(request: Request) {
     data && typeof data === "object" && "studioId" in data
       ? String((data as { studioId: string }).studioId)
       : null;
+  const role = readRetainedAcceptRole(data);
 
   return NextResponse.json({
     ok: true,
-    value: { message: "已加入工作室", studioId },
+    value: { message: "已加入工作室", studioId, role },
   });
 }

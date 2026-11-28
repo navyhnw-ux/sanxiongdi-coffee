@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { generateInviteToken, inviteExpiresAt } from "@/lib/invite-token";
+import {
+  decideInviteCreate,
+  decideInviteRevoke,
+  mapMemberWriteError,
+  memberErrorBody,
+  rejectUnappliedUpdate,
+} from "@/lib/h1-member-compat";
 import { INVITEABLE_ROLES, type StudioRole } from "@/lib/studio-roles";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -95,9 +102,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let studioId = body.studioId;
+  let studioId = body.studioId?.trim() || undefined;
   if (!studioId) {
-    const { data: membership } = await supabase
+    const { data: membership, error: membershipError } = await supabase
       .from("studio_members")
       .select("studio_id,role")
       .eq("user_id", user.id)
@@ -105,6 +112,15 @@ export async function POST(request: Request) {
       .in("role", ["owner", "manager"])
       .limit(1)
       .maybeSingle();
+    if (membershipError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: { code: "QUERY_FAILED", message: membershipError.message },
+        },
+        { status: 400 },
+      );
+    }
     studioId = membership?.studio_id;
   }
   if (!studioId) {
@@ -115,6 +131,29 @@ export async function POST(request: Request) {
       },
       { status: 403 },
     );
+  }
+
+  const { data: actor, error: actorError } = await supabase
+    .from("studio_members")
+    .select("role")
+    .eq("studio_id", studioId)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle();
+  if (actorError) {
+    return NextResponse.json(
+      { ok: false, error: { code: "QUERY_FAILED", message: actorError.message } },
+      { status: 400 },
+    );
+  }
+  const inviteDecision = decideInviteCreate({
+    actorRole: actor?.role,
+    role,
+  });
+  if (!inviteDecision.ok) {
+    return NextResponse.json(memberErrorBody(inviteDecision), {
+      status: inviteDecision.httpStatus,
+    });
   }
 
   const { data, error } = await supabase
@@ -174,16 +213,65 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const { error } = await supabase
+  const { data: invite, error: readError } = await supabase
     .from("studio_invites")
-    .update({ revoked_at: new Date().toISOString() })
-    .eq("id", id);
-
-  if (error) {
+    .select("id, studio_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) {
     return NextResponse.json(
-      { ok: false, error: { code: "UPDATE_FAILED", message: error.message } },
+      { ok: false, error: { code: "QUERY_FAILED", message: readError.message } },
       { status: 400 },
     );
+  }
+  if (!invite?.studio_id) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: { code: "NOT_FOUND", message: "邀请不存在或无权查看" },
+      },
+      { status: 404 },
+    );
+  }
+
+  const { data: actor, error: actorError } = await supabase
+    .from("studio_members")
+    .select("role")
+    .eq("studio_id", invite.studio_id)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle();
+  if (actorError) {
+    return NextResponse.json(
+      { ok: false, error: { code: "QUERY_FAILED", message: actorError.message } },
+      { status: 400 },
+    );
+  }
+  const revokeDecision = decideInviteRevoke(actor?.role);
+  if (!revokeDecision.ok) {
+    return NextResponse.json(memberErrorBody(revokeDecision), {
+      status: revokeDecision.httpStatus,
+    });
+  }
+
+  const { data: updated, error } = await supabase
+    .from("studio_invites")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    const mapped = mapMemberWriteError(error.message);
+    return NextResponse.json(memberErrorBody(mapped), {
+      status: mapped.httpStatus,
+    });
+  }
+  if (!updated) {
+    const rejected = rejectUnappliedUpdate();
+    return NextResponse.json(memberErrorBody(rejected), {
+      status: rejected.httpStatus,
+    });
   }
   return NextResponse.json({ ok: true, value: { id, revoked: true } });
 }
