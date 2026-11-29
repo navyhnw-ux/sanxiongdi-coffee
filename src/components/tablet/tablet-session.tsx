@@ -18,7 +18,13 @@ import {
 } from "@/lib/tablet-follow";
 import type { StudioRole } from "@/lib/studio-roles";
 import { cn } from "@/lib/utils";
-import { TabletNotice, TabletRole, TabletStatusLine } from "./tablet-states";
+import {
+  TabletAlert,
+  TabletRole,
+  TabletSkeleton,
+  TabletStatusBoard,
+} from "./tablet-states";
+import { ROLE_LABEL } from "@/lib/studio-roles";
 
 export type TabletMembership = {
   studioId: string;
@@ -341,9 +347,8 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
   return (
     <TabletSessionProvider>
       <div className="tablet-shell flex min-h-dvh flex-col bg-background text-foreground">
-        <header className="border-b border-border px-[var(--tablet-pad)] py-4">
-          <p className="text-xs text-text-tertiary">三兄弟咖啡 · 跟随</p>
-          <h1 className="text-xl font-medium">焙烘师只读</h1>
+        <header className="border-b border-border px-[var(--tablet-pad)] py-3">
+          <p className="text-sm text-text-secondary">三兄弟咖啡 · 跟随</p>
         </header>
         <nav className="grid grid-cols-3 border-b border-border" aria-label="平板导航">
           {LINKS.map((link) => {
@@ -376,107 +381,143 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
 
 export function TabletGate({ children }: { children: React.ReactNode }) {
   const session = useTabletSession();
-  if (session.phase === "loading") {
-    return <TabletNotice title="正在加载" body="正在确认工作室与角色，尚未显示业务数据。" />;
-  }
-  if (session.phase === "unconfigured") {
-    return (
-      <TabletNotice
-        title="未连接云端"
-        body="当前没有云端会话。跟随页不显示伪造的炉温。请配置并登录后再选择工作室。"
-      />
-    );
-  }
-  if (session.phase === "unauthenticated") {
-    return (
-      <section className="flex flex-col gap-3">
-        <TabletNotice
-          title="未登录"
-          body="请先登录。未登录访问本页时，现有中间件会带到登录页并带上 next=/tablet。已经登录的人再打开登录页会被送回工作台首页，本页没有改这个行为。"
-        />
-        <Link
-          href="/login?next=/tablet"
-          className="flex min-h-11 items-center justify-center border border-border bg-bg-elevated"
-        >
-          去登录
-        </Link>
-      </section>
-    );
-  }
-  if (session.phase === "error") {
-    return (
-      <TabletNotice
-        title="服务端错误"
-        body={session.errorMessage ?? "读取失败。没有改用其他工作室的数据。"}
-        tone="danger"
-      />
-    );
-  }
-  if (session.phase === "forbidden") {
-    return (
-      <TabletNotice
-        title="权限不足或角色未知"
-        body={session.errorMessage ?? "已停止显示业务数据，也不会提供写入口。"}
-        tone="danger"
-      />
-    );
-  }
-  if (session.phase === "pick") {
-    return (
-      <section className="flex flex-col gap-3">
-        <TabletNotice
-          title="请选择工作室"
-          body={session.errorMessage ?? "没有有效的当前工作室。选择后由服务端复核成员关系。"}
-        />
-        {session.memberships.length === 0 ? (
-          <TabletNotice title="没有可加入的工作室" body="当前账号没有有效成员关系。" />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {session.memberships.map((item) => (
-              <li key={item.studioId}>
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-center justify-between border border-border bg-bg-elevated px-4 text-left"
-                  onClick={() => void session.switchStudio(item.studioId)}
-                >
-                  <span>{item.name}</span>
-                  <TabletRole role={item.role} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    );
-  }
+  const connection =
+    session.phase === "unconfigured"
+      ? "未连接云端"
+      : session.phase === "loading"
+        ? "正在确认"
+        : session.online
+          ? "在线"
+          : "网络断开";
+  const connectionTone =
+    session.phase === "unconfigured" || !session.online
+      ? "hold"
+      : session.phase === "loading"
+        ? "neutral"
+        : "pass";
+  const workspace =
+    session.phase === "unconfigured"
+      ? "未连接"
+      : session.studioName ?? "未选择";
+  const identity =
+    session.phase === "unauthenticated"
+      ? "未登录"
+      : session.email ?? "未知";
+  const role =
+    session.role ? ROLE_LABEL[session.role] : "未知";
+
   return (
     <div className="flex flex-col gap-[var(--tablet-gap)]">
-      <section className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <p className="text-xs text-text-tertiary">当前工作室</p>
-          <p className="text-lg">{session.studioName}</p>
-        </div>
-        <p className="text-sm text-text-secondary">
-          {session.email ?? "未取得邮箱"} · <TabletRole role={session.role} />
-        </p>
-      </section>
-      {!session.online ? (
-        <TabletNotice title="网络断开" body="浏览器报告离线。停止把已有数字当成当前炉温。" tone="warn" />
-      ) : null}
-      {session.stale ? (
-        <TabletNotice
-          title="数据过期"
-          body="超过刷新周期仍没有新的成功响应。下面如果还有数字，只是上次成功读到的快照。"
-          tone="warn"
-        />
-      ) : null}
-      <TabletStatusLine
-        online={session.online}
+      <TabletStatusBoard
+        workspace={workspace}
+        identity={identity}
+        role={role}
+        connection={connection}
+        connectionTone={connectionTone}
         lastSuccessAt={session.lastSuccessAt}
         lastDataAt={session.lastDataAt}
-        stale={session.stale}
+        stale={session.stale && session.phase === "ready"}
       />
-      {children}
+      {session.phase === "loading" ? <TabletSkeleton /> : null}
+      {session.phase === "unconfigured" ? (
+        <TabletAlert
+          tone="info"
+          title="未连接云端"
+          body="还没有云端会话。连接并登录后才能查看跟随数据。这里不会显示炉温。"
+        />
+      ) : null}
+      {session.phase === "unauthenticated" ? (
+        <section className="flex flex-col gap-3">
+          <TabletAlert tone="warning" title="未登录" body="请先登录后再查看跟随数据。" />
+          <Link
+            href="/login?next=/tablet"
+            className="flex min-h-11 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+          >
+            去登录
+          </Link>
+        </section>
+      ) : null}
+      {session.phase === "error" ? (
+        <section className="flex flex-col gap-3">
+          <TabletAlert
+            tone="danger"
+            title="暂时读不到数据"
+            body={session.errorMessage ?? "读取失败。没有改看其他工作室。"}
+          />
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border border-border bg-bg-elevated"
+            onClick={() => void session.refresh()}
+          >
+            重新读取
+          </button>
+        </section>
+      ) : null}
+      {session.phase === "forbidden" ? (
+        <TabletAlert
+          tone="danger"
+          title="不能查看"
+          body={session.errorMessage ?? "角色无法确认，已停止显示批次和库存。"}
+        />
+      ) : null}
+      {session.phase === "pick" ? (
+        <section className="flex flex-col gap-3">
+          <TabletAlert
+            tone="info"
+            title="请选择工作室"
+            body={session.errorMessage ?? "选择后才能查看这个工作室的批次和库存。"}
+          />
+          {session.memberships.length === 0 ? (
+            <TabletAlert tone="info" title="没有工作室" body="这个账号还没有可进入的工作室。" />
+          ) : (
+            <ul className="border border-border bg-bg-elevated">
+              {session.memberships.map((item) => (
+                <li key={item.studioId} className="border-b border-border last:border-b-0">
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full items-center justify-between px-3 text-left"
+                    onClick={() => void session.switchStudio(item.studioId)}
+                  >
+                    <span>{item.name}</span>
+                    <TabletRole role={item.role} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+      {session.phase === "ready" ? (
+        <>
+          {!session.online ? (
+            <TabletAlert
+              tone="warning"
+              title="网络断开"
+              body="当前没有网络。已显示的数字不是最新炉温。"
+            />
+          ) : null}
+          {session.stale ? (
+            <TabletAlert
+              tone="warning"
+              title="数据过期"
+              body="已经有一会儿没有成功刷新。下面的数字是上次读到的内容。"
+            />
+          ) : null}
+          {session.errorMessage ? (
+            <section className="flex flex-col gap-3">
+              <TabletAlert tone="warning" title="这次刷新没有成功" body={session.errorMessage} />
+              <button
+                type="button"
+                className="min-h-11 rounded-lg border border-border bg-bg-elevated"
+                onClick={() => void session.refresh()}
+              >
+                重新读取
+              </button>
+            </section>
+          ) : null}
+          {children}
+        </>
+      ) : null}
     </div>
   );
 }

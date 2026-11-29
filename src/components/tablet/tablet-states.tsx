@@ -1,46 +1,10 @@
+import type { ReactNode } from "react";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormAlert } from "@/components/ui/form-alert";
+import { SkeletonBlock } from "@/components/ui/skeleton-block";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ROLE_LABEL, type StudioRole } from "@/lib/studio-roles";
-
-export function TabletStatusLine({
-  online,
-  lastSuccessAt,
-  lastDataAt,
-  stale,
-}: {
-  online: boolean;
-  lastSuccessAt: string | null;
-  lastDataAt: string | null;
-  stale: boolean;
-}) {
-  return (
-    <dl className="grid gap-[var(--tablet-gap)] sm:grid-cols-2">
-      <div className="border border-border bg-bg-elevated px-3 py-3">
-        <dt className="text-xs text-text-tertiary">连接</dt>
-        <dd className="mt-1">
-          <StatusChip
-            label={online ? "在线" : "网络断开"}
-            tone={online ? "pass" : "hold"}
-          />
-        </dd>
-      </div>
-      <div className="border border-border bg-bg-elevated px-3 py-3">
-        <dt className="text-xs text-text-tertiary">刷新</dt>
-        <dd className="mt-1 text-sm text-text-secondary">定时刷新，不是实时曲线</dd>
-      </div>
-      <div className="border border-border bg-bg-elevated px-3 py-3">
-        <dt className="text-xs text-text-tertiary">最后成功请求</dt>
-        <dd className="mt-1 text-sm tabular-nums">{formatTabletTime(lastSuccessAt)}</dd>
-      </div>
-      <div className="border border-border bg-bg-elevated px-3 py-3">
-        <dt className="text-xs text-text-tertiary">最后数据更新</dt>
-        <dd className="mt-1 text-sm tabular-nums">
-          {formatTabletTime(lastDataAt)}
-          {stale ? <span className="ml-2 text-status-hold">已过期</span> : null}
-        </dd>
-      </div>
-    </dl>
-  );
-}
 
 export function formatTabletTime(value: string | null) {
   if (!value) return "尚无";
@@ -50,29 +14,101 @@ export function formatTabletTime(value: string | null) {
 }
 
 export function TabletRole({ role }: { role: StudioRole | null }) {
-  if (!role) return <span className="text-text-tertiary">角色未知</span>;
+  if (!role) return <span className="text-text-tertiary">未知</span>;
   return <span>{ROLE_LABEL[role]}</span>;
 }
 
-export function TabletNotice({
+export function TabletStatusBoard({
+  workspace,
+  identity,
+  role,
+  connection,
+  connectionTone,
+  lastSuccessAt,
+  lastDataAt,
+  stale,
+}: {
+  workspace: string;
+  identity: string;
+  role: string;
+  connection: string;
+  connectionTone: "pass" | "hold" | "warn" | "neutral";
+  lastSuccessAt: string | null;
+  lastDataAt: string | null;
+  stale: boolean;
+}) {
+  const cells: Array<{ label: string; value: ReactNode }> = [
+    { label: "工作室", value: workspace },
+    { label: "身份", value: identity },
+    { label: "角色", value: role },
+    {
+      label: "连接",
+      value: <StatusChip label={connection} tone={connectionTone} />,
+    },
+    {
+      label: "最后成功请求",
+      value: <span className="font-num tabular-nums">{formatTabletTime(lastSuccessAt)}</span>,
+    },
+    {
+      label: "最后数据更新",
+      value: (
+        <span className="font-num tabular-nums">
+          {formatTabletTime(lastDataAt)}
+          {stale ? <span className="ml-2 text-status-hold">已过期</span> : null}
+        </span>
+      ),
+    },
+  ];
+  return (
+    <dl className="grid grid-cols-2 border border-border bg-bg-elevated lg:grid-cols-3">
+      {cells.map((cell) => (
+        <div
+          key={cell.label}
+          className="flex min-h-11 flex-col justify-center border-b border-r border-border px-3 py-2"
+        >
+          <dt className="text-xs text-text-tertiary">{cell.label}</dt>
+          <dd className="mt-0.5 text-sm text-foreground">{cell.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function TabletSkeleton() {
+  return (
+    <div className="flex flex-col gap-2" aria-busy="true" aria-label="正在加载">
+      <SkeletonBlock className="h-11 w-full" />
+      <SkeletonBlock className="h-11 w-full" />
+      <SkeletonBlock className="h-11 w-2/3" />
+    </div>
+  );
+}
+
+export function TabletAlert({
+  tone,
   title,
   body,
-  tone = "neutral",
 }: {
+  tone: "danger" | "warning" | "info";
   title: string;
   body: string;
-  tone?: "neutral" | "warn" | "danger";
 }) {
-  const toneClass =
-    tone === "danger"
-      ? "border-status-hold text-status-hold"
-      : tone === "warn"
-        ? "border-accent-orange text-text-secondary"
-        : "border-border text-text-secondary";
   return (
-    <section className={`border bg-bg-elevated px-4 py-5 ${toneClass}`}>
-      <h2 className="text-base font-medium text-foreground">{title}</h2>
-      <p className="mt-2 text-sm leading-6">{body}</p>
-    </section>
+    <FormAlert tone={tone} title={title}>
+      {body}
+    </FormAlert>
+  );
+}
+
+export function TabletEmpty({ title, description }: { title: string; description: string }) {
+  return <EmptyState title={title} description={description} />;
+}
+
+export function TabletSampleMark() {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
+      <DemoBadge />
+      <span>界面样本，不是云端炉温。</span>
+    </p>
   );
 }

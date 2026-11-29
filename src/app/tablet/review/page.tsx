@@ -1,27 +1,40 @@
-import { TabletNotice, TabletStatusLine } from "@/components/tablet/tablet-states";
+import { TabletSampleMark, TabletStatusBoard } from "@/components/tablet/tablet-states";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormAlert } from "@/components/ui/form-alert";
+import { SkeletonBlock } from "@/components/ui/skeleton-block";
 
 /** 只用于核对界面状态。不是云端业务数据。 */
 export default function TabletReviewPage() {
   return (
     <div className="flex flex-col gap-[var(--tablet-gap)]">
-      <TabletNotice
-        title="界面状态样本"
-        body="下面每块都是固定文案，用来核对加载、空、权限、离线、过期和错误。不是云端炉温，也没有写入口。"
-      />
-      <TabletNotice title="正在加载" body="正在确认工作室与角色，尚未显示业务数据。" />
-      <TabletNotice title="没有批次" body="这一组目前是空的。" />
-      <TabletNotice title="权限不足或角色未知" body="已停止显示业务数据，也不会提供写入口。" tone="danger" />
-      <TabletNotice title="未登录" body="请先登录后再查看跟随数据。" />
-      <TabletNotice title="网络断开" body="浏览器报告离线。停止把已有数字当成当前炉温。" tone="warn" />
-      <TabletNotice
-        title="数据过期"
-        body="超过刷新周期仍没有新的成功响应。"
-        tone="warn"
-      />
-      <TabletNotice title="服务端错误" body="读取失败。没有改用其他工作室的数据。" tone="danger" />
-      <TabletNotice title="没有可信曲线" body="云端还没有曲线快照。这里不显示伪造的实时炉温。" />
-      <TabletStatusLine
-        online={false}
+      <TabletSampleMark />
+      <FormAlert tone="info" title="界面样本">
+        下面每块都是固定文案，用来核对加载、空、权限、离线、过期和错误。不是云端炉温。
+      </FormAlert>
+      <SkeletonBlock className="h-11 w-full" />
+      <EmptyState title="没有批次" description="这一组目前是空的。" />
+      <FormAlert tone="danger" title="不能查看">
+        角色无法确认，已停止显示批次和库存。
+      </FormAlert>
+      <FormAlert tone="warning" title="未登录">
+        请先登录后再查看跟随数据。
+      </FormAlert>
+      <FormAlert tone="warning" title="网络断开">
+        当前没有网络。已显示的数字不是最新炉温。
+      </FormAlert>
+      <FormAlert tone="warning" title="数据过期">
+        已经有一会儿没有成功刷新。
+      </FormAlert>
+      <FormAlert tone="danger" title="暂时读不到数据">
+        读取失败。没有改看其他工作室。
+      </FormAlert>
+      <EmptyState title="没有可信曲线" description="云端还没有这条批次的曲线。这里不显示炉温。" />
+      <TabletStatusBoard
+        workspace="界面样本"
+        identity="样本账号"
+        role="未知"
+        connection="网络断开"
+        connectionTone="hold"
         lastSuccessAt="2026-11-29T09:00:00.000Z"
         lastDataAt="2026-11-29T08:40:00.000Z"
         stale

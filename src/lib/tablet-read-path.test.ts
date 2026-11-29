@@ -46,7 +46,7 @@ describe("平板只读路径不会把快照写回云端", () => {
       .join("\n");
     expect(sources).not.toMatch(/AppShell/);
     expect(sources).not.toMatch(/manifest|serviceWorker|localStorage|indexedDB/i);
-    expect(sources).not.toMatch(/新建批次|领料|记事件|开始烘焙|下发/);
+    expect(sources).not.toMatch(/新建批次|领料|记事件|开始烘焙|下发|中间件/);
     const posts = sources.match(/method:\s*"POST"/g) ?? [];
     expect(posts).toHaveLength(1);
     expect(sources).toMatch(/\/api\/studio\/active/);

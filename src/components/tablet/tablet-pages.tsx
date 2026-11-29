@@ -4,13 +4,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CurveChart } from "@/components/curve/curve-chart";
 import type { RoastEvent, RoRPoint, RoastSample } from "@/domain/types";
+import { MetricBlock } from "@/components/ui/metric-block";
+import { Toolbar } from "@/components/ui/toolbar";
 import {
   latestSampleReading,
-  newestUpdatedAt,
   partitionBatches,
   TABLET_POLL_MS,
 } from "@/lib/tablet-follow";
-import { formatTabletTime, TabletNotice } from "./tablet-states";
+import {
+  formatTabletTime,
+  TabletAlert,
+  TabletEmpty,
+  TabletSkeleton,
+} from "./tablet-states";
 import { TabletGate, useTabletSession } from "./tablet-session";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -42,9 +48,9 @@ function BatchList({
     <section className="flex flex-col gap-2">
       <h2 className="text-base font-medium">{title}</h2>
       {rows.length === 0 ? (
-        <TabletNotice title="没有批次" body="这一组目前是空的。" />
+        <TabletEmpty title="没有批次" description="这一组目前是空的。" />
       ) : (
-        <ul className="flex flex-col border border-border">
+        <ul className="border border-border bg-bg-elevated">
           {rows.map((row) => (
             <li key={row.id} className="border-b border-border last:border-b-0">
               <Link
@@ -70,9 +76,11 @@ export function TabletHome() {
   const groups = partitionBatches(session.batches);
   return (
     <TabletGate>
-      <p className="text-sm text-text-secondary">
-        只读跟随。温度来自云端已写入的曲线快照，不连接烘豆机，也没有写入口。
-      </p>
+      <Toolbar
+        title="跟随"
+        description="查看已同步的批次和库存。定时刷新，不是机台直连。"
+      />
+      <MetricBlock label="进行中" value={String(groups.inProgress.length)} unit="炉" />
       <BatchList title="进行中" rows={groups.inProgress} />
       {session.memberships.length > 1 ? (
         <section className="flex flex-col gap-2">
@@ -102,6 +110,7 @@ export function TabletBatches() {
   const groups = partitionBatches(session.batches);
   return (
     <TabletGate>
+      <Toolbar title="批次" description="进行中的炉次，以及最近和历史记录。" />
       <BatchList title="进行中" rows={groups.inProgress} />
       <BatchList title="最近与历史" rows={groups.history} />
     </TabletGate>
@@ -119,6 +128,8 @@ type CurveValue = {
 export function TabletBatchDetail({ batchId }: { batchId: string }) {
   const session = useTabletSession();
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [events, setEvents] = useState<DetailEvent[]>([]);
   const [curve, setCurve] = useState<CurveValue>(null);
   const [curveAt, setCurveAt] = useState<string | null>(null);
@@ -148,7 +159,7 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
         };
         if (cancelled) return;
         if (!detailRes.ok || !detailJson.ok) {
-          setDetailError(detailJson.error?.message ?? "批次不可读");
+          setDetailError(detailJson.error?.message ?? "这条批次现在读不到。");
           setEvents([]);
           setCurve(null);
           return;
@@ -159,7 +170,9 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
         setCurveAt(curveJson.value?.updatedAt ?? detailJson.value?.updatedAt ?? null);
         setFetchedAt(new Date().toISOString());
       } catch {
-        if (!cancelled) setDetailError("网络断开，未能刷新这条批次");
+        if (!cancelled) setDetailError("网络断开，这条批次没有刷新。");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
     void load();
@@ -168,47 +181,60 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [batchId, session.phase]);
+  }, [batchId, session.phase, reloadKey]);
 
   const reading = latestSampleReading(curve?.samples);
-  const dataAt = newestUpdatedAt([curveAt, fetchedAt]);
+  const hasCurve = Boolean(reading && curve?.samples?.length);
 
   return (
     <TabletGate>
-      <p className="text-xs text-text-tertiary">
-        本页定时刷新。最后成功请求 {formatTabletTime(fetchedAt)} · 曲线更新{" "}
-        <span className="tabular-nums">{formatTabletTime(dataAt)}</span>
-      </p>
+      <Toolbar
+        title="批次详情"
+        description={
+          hasCurve
+            ? `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}，曲线更新 ${formatTabletTime(curveAt)}。`
+            : `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}。这条批次没有曲线。`
+        }
+      />
+      {loading && !fetchedAt ? <TabletSkeleton /> : null}
       {detailError ? (
-        <TabletNotice title="批次不可用" body={detailError} tone="danger" />
+        <section className="flex flex-col gap-3">
+          <TabletAlert tone="danger" title="批次不可用" body={detailError} />
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border border-border bg-bg-elevated"
+            onClick={() => {
+              setLoading(true);
+              setReloadKey((value) => value + 1);
+            }}
+          >
+            重新读取
+          </button>
+        </section>
       ) : null}
-      <section className="grid grid-cols-2 gap-[var(--tablet-gap)]">
-        <div className="border border-border bg-bg-elevated px-3 py-3">
-          <p className="text-xs text-text-tertiary">BT</p>
-          <p className="text-2xl tabular-nums">{reading?.btC ?? "—"}</p>
-        </div>
-        <div className="border border-border bg-bg-elevated px-3 py-3">
-          <p className="text-xs text-text-tertiary">ET</p>
-          <p className="text-2xl tabular-nums">{reading?.etC ?? "—"}</p>
-        </div>
-      </section>
       {reading && curve?.samples?.length ? (
-        <CurveChart
-          samples={curve.samples}
-          rorPoints={curve.rorPoints ?? []}
-          events={curve.importedEvents ?? []}
-          compact
-        />
+        <>
+          <div className="grid grid-cols-2 gap-[var(--tablet-gap)]">
+            <MetricBlock label="BT" value={formatTemp(reading.btC)} unit="°C" />
+            <MetricBlock label="ET" value={formatTemp(reading.etC)} unit="°C" />
+          </div>
+          <CurveChart
+            samples={curve.samples}
+            rorPoints={curve.rorPoints ?? []}
+            events={curve.importedEvents ?? []}
+            compact
+          />
+        </>
       ) : (
-        <TabletNotice
+        <TabletEmpty
           title="没有可信曲线"
-          body="云端还没有这条批次的曲线快照。这里不显示伪造的实时炉温。"
+          description="云端还没有这条批次的曲线。这里不显示炉温。"
         />
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">事件</h2>
         {events.length === 0 ? (
-          <TabletNotice title="没有事件" body="这条批次还没有已写入云端的事件。" />
+          <TabletEmpty title="没有事件" description="这条批次还没有已同步的事件。" />
         ) : (
           <ol className="flex flex-col border border-border">
             {events.map((event) => (
@@ -232,6 +258,11 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
 type GreenRow = { id: string; code: string; name: string; grams: number };
 type RoastedRow = { id: string; code: string; batchCode: string; grams: number };
 
+function formatTemp(value: number | null) {
+  if (value == null || Number.isNaN(value)) return "—";
+  return String(Math.round(value));
+}
+
 function sumBalances(value: unknown) {
   if (!value || typeof value !== "object") return 0;
   const balances = (value as { balances?: Array<{ onHandGrams?: number }> }).balances;
@@ -245,6 +276,7 @@ export function TabletInventory() {
   const [roasted, setRoasted] = useState<RoastedRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (session.phase !== "ready") return;
@@ -308,20 +340,32 @@ export function TabletInventory() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [session.phase]);
+  }, [session.phase, reloadKey]);
 
   return (
     <TabletGate>
-      <p className="text-xs text-text-tertiary">
-        只读库存。最后成功请求 <span className="tabular-nums">{formatTabletTime(fetchedAt)}</span>
-      </p>
-      {error ? <TabletNotice title="库存不可用" body={error} tone="danger" /> : null}
+      <Toolbar
+        title="库存"
+        description={`只读。上次读到 ${formatTabletTime(fetchedAt)}。`}
+      />
+      {error ? (
+        <section className="flex flex-col gap-3">
+          <TabletAlert tone="danger" title="库存不可用" body={error} />
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border border-border bg-bg-elevated"
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            重新读取
+          </button>
+        </section>
+      ) : null}
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">生豆</h2>
         {green.length === 0 ? (
-          <TabletNotice title="没有生豆" body="当前工作室没有可读的生豆批次。" />
+          <TabletEmpty title="没有生豆" description="当前工作室没有可读的生豆。" />
         ) : (
-          <ul className="flex flex-col border border-border">
+          <ul className="border border-border bg-bg-elevated">
             {green.map((row) => (
               <li
                 key={row.id}
@@ -330,7 +374,7 @@ export function TabletInventory() {
                 <span>
                   {row.code} · {row.name}
                 </span>
-                <span className="tabular-nums">{row.grams} g</span>
+                <span className="font-num tabular-nums">{row.grams} g</span>
               </li>
             ))}
           </ul>
@@ -339,9 +383,9 @@ export function TabletInventory() {
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">熟豆</h2>
         {roasted.length === 0 ? (
-          <TabletNotice title="没有熟豆" body="当前工作室没有可读的熟豆批次。" />
+          <TabletEmpty title="没有熟豆" description="当前工作室没有可读的熟豆。" />
         ) : (
-          <ul className="flex flex-col border border-border">
+          <ul className="border border-border bg-bg-elevated">
             {roasted.map((row) => (
               <li
                 key={row.id}
@@ -351,7 +395,7 @@ export function TabletInventory() {
                   {row.code}
                   {row.batchCode ? ` · ${row.batchCode}` : ""}
                 </span>
-                <span className="tabular-nums">{row.grams} g</span>
+                <span className="font-num tabular-nums">{row.grams} g</span>
               </li>
             ))}
           </ul>
