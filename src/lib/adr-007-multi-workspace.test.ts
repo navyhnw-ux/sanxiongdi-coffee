@@ -220,17 +220,10 @@ describe("ADR-007 已有仓库定义（只读 SQL 与源码，不执行）", () 
   });
 });
 
-describe("ADR-007 已知缺口（跳过，避免本轮 CI 失败；不改产品）", () => {
-  it.skip("普通注册触发器仍会插入工作室（P-05 实现仍 PENDING）", () => {
-    const from = studiosMigration.lastIndexOf(
-      "create or replace function private.handle_new_user",
-    );
-    const fn = studiosMigration.slice(from);
-    expect(fn).not.toMatch(/insert into public\.studios/i);
-  });
-
-  it.skip("当前工作室仍可能取第一条成员，而不是显式选择", () => {
+describe("ADR-007 当前工作室不再取第一条成员", () => {
+  it("运行时、成员列表、邀请、同步和取消写入都不按 created_at 取第一条", () => {
     const runtime = readRepo("src/db/runtime.ts");
+    const context = readRepo("src/lib/active-studio-context.ts");
     const membersGet =
       readRepo("src/app/api/studio/members/route.ts").split(
         "export async function GET",
@@ -245,16 +238,30 @@ describe("ADR-007 已知缺口（跳过，避免本轮 CI 失败；不改产品�
       )[1]?.split("export async function POST")[0] ?? "";
     const trusted = readRepo("src/lib/trusted-write.ts");
 
-    expect(runtime).not.toMatch(/\.order\("created_at"/);
-    expect(runtime).not.toMatch(/\.limit\(1\)/);
-    expect(membersGet).not.toMatch(/\.limit\(1\)/);
-    expect(invitePost).not.toMatch(/\.limit\(1\)/);
-    expect(syncGet).not.toMatch(/\.limit\(1\)/);
-    expect(trusted).not.toMatch(/\.limit\(1\)/);
+    for (const source of [runtime, context, membersGet, invitePost, syncGet, trusted]) {
+      expect(source).not.toMatch(/\.limit\(1\)/);
+    }
+    for (const source of [runtime, context, invitePost, syncGet, trusted]) {
+      expect(source).not.toMatch(/\.order\("created_at"/);
+    }
+    expect(membersGet).toMatch(/active\.studioId/);
+    expect(readRepo("src/lib/active-studio.ts")).toMatch(/active_studio_id/);
+    expect(context).toMatch(/ACTIVE_STUDIO_COOKIE/);
+    expect(context).not.toMatch(/localStorage/);
+    expect(runtime).toMatch(/resolveActiveMembership/);
   });
+});
 
-  it.skip("仓库里的接受邀请函数在冲突时仍覆盖角色，未保留更高角色", () => {
-    expect(acceptMigration).not.toMatch(/set role = excluded\.role/);
+describe("ADR-007 已知缺口", () => {
+  it.skip("P-05 尚未 Staging 验证：历史注册触发器仍会建工作室，候选迁移不得视为完成", () => {
+    const from = studiosMigration.lastIndexOf(
+      "create or replace function private.handle_new_user",
+    );
+    const historical = studiosMigration.slice(from);
+    expect(historical).toMatch(/insert into public\.studios/i);
+    expect(
+      readRepo("supabase/migrations/20261129_p05_candidate_signup_profile_only.sql"),
+    ).toMatch(/STAGING_VERIFIED/);
   });
 });
 

@@ -136,7 +136,10 @@ describe("H1 路由与仓库 SQL 的静态边界（不连接数据库）", () =>
     }
     expect(members).toMatch(/decideMemberMutation/);
     expect(members).toMatch(/rejectUnappliedUpdate/);
-    expect(members).toMatch(/\.limit\(1\)/);
+    expect(members).toMatch(/resolveActiveMembership/);
+    expect(members.split("export async function GET")[1]?.split("export async function PATCH")[0] ?? "").not.toMatch(
+      /\.limit\(1\)/,
+    );
     expect(accept).toMatch(/readRetainedAcceptRole/);
     expect(invites).toMatch(/decideInviteRevoke/);
     expect(invites).toMatch(/rejectUnappliedUpdate/);

@@ -7,6 +7,7 @@ import {
   memberErrorBody,
   rejectUnappliedUpdate,
 } from "@/lib/h1-member-compat";
+import { resolveActiveMembership } from "@/lib/active-studio-context";
 import { INVITEABLE_ROLES, type StudioRole } from "@/lib/studio-roles";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -104,33 +105,14 @@ export async function POST(request: Request) {
 
   let studioId = body.studioId?.trim() || undefined;
   if (!studioId) {
-    const { data: membership, error: membershipError } = await supabase
-      .from("studio_members")
-      .select("studio_id,role")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .in("role", ["owner", "manager"])
-      .limit(1)
-      .maybeSingle();
-    if (membershipError) {
+    const active = await resolveActiveMembership(supabase, user.id);
+    if (!active.ok) {
       return NextResponse.json(
-        {
-          ok: false,
-          error: { code: "QUERY_FAILED", message: membershipError.message },
-        },
-        { status: 400 },
+        { ok: false, error: { code: active.code, message: active.message } },
+        { status: active.httpStatus },
       );
     }
-    studioId = membership?.studio_id;
-  }
-  if (!studioId) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: { code: "FORBIDDEN", message: "权限不足：需要管理或老板" },
-      },
-      { status: 403 },
-    );
+    studioId = active.studioId;
   }
 
   const { data: actor, error: actorError } = await supabase

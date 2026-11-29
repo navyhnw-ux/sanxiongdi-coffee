@@ -89,8 +89,12 @@ function main() {
   const pendingApply = missingOnRemote.filter((f) =>
     f.includes("r82_"),
   );
+  // 仓库里的 H1 S6 / P-05 候选尚未授权远程 apply，不能算漂移，也不能算已通过。
+  const candidateHeld = missingOnRemote.filter(
+    (f) => f.includes("h1_s6_") || f.includes("p05_candidate_"),
+  );
   const unexplainedMissing = missingOnRemote.filter(
-    (f) => !f.includes("r82_"),
+    (f) => !f.includes("r82_") && !f.includes("h1_s6_") && !f.includes("p05_candidate_"),
   );
 
   console.log("migration-align: 只读对比结果");
@@ -98,6 +102,11 @@ function main() {
   console.log(`  远程已覆盖权威文件: ${remoteCanonical.size}`);
   if (pendingApply.length) {
     console.log(`  待用户确认后 apply: ${pendingApply.join(", ")}`);
+  }
+  if (candidateHeld.length) {
+    console.log(
+      `  候选迁移未授权远程 apply（不得视为已通过）: ${candidateHeld.join(", ")}`,
+    );
   }
   if (unexplainedMissing.length) {
     console.error(

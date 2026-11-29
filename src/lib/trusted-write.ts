@@ -1,5 +1,6 @@
+import { resolveActiveMembership } from "@/lib/active-studio-context";
 import { WriteForbiddenError } from "@/db/runtime";
-import { canWriteBusiness, type StudioRole } from "@/lib/studio-roles";
+import { canWriteBusiness } from "@/lib/studio-roles";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   createServerSupabaseClient,
@@ -24,16 +25,12 @@ export async function assertTrustedCancel(): Promise<void> {
   }
 
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("studio_members")
-    .select("role")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle();
-
-  const role = data?.role;
-  if (error || typeof role !== "string" || !canWriteBusiness(role as StudioRole)) {
-    throw new WriteForbiddenError("只读或无法确认的角色不能取消批次。");
+  const active = await resolveActiveMembership(supabase, user.id);
+  if (!active.ok || !canWriteBusiness(active.role)) {
+    throw new WriteForbiddenError(
+      active.ok
+        ? "只读或无法确认的角色不能取消批次。"
+        : "请先选择当前工作室后再取消批次。",
+    );
   }
 }

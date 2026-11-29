@@ -7,6 +7,7 @@ import {
   parseMemberPatchBody,
   rejectUnappliedUpdate,
 } from "@/lib/h1-member-compat";
+import { resolveActiveMembership } from "@/lib/active-studio-context";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { StudioRole } from "@/lib/studio-roles";
@@ -34,25 +35,18 @@ export async function GET() {
     );
   }
 
-  const { data: membership } = await supabase
-    .from("studio_members")
-    .select("studio_id,role,studios(id,name)")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle();
-
-  if (!membership?.studio_id) {
+  const active = await resolveActiveMembership(supabase, user.id);
+  if (!active.ok) {
     return NextResponse.json(
-      { ok: false, error: { code: "NO_STUDIO", message: "尚未加入工作室" } },
-      { status: 404 },
+      { ok: false, error: { code: active.code, message: active.message } },
+      { status: active.httpStatus },
     );
   }
 
   const { data: members, error } = await supabase
     .from("studio_members")
     .select("id,user_id,role,status,last_active_at,created_at")
-    .eq("studio_id", membership.studio_id)
+    .eq("studio_id", active.studioId)
     .neq("status", "removed")
     .order("created_at", { ascending: true });
 
@@ -63,17 +57,13 @@ export async function GET() {
     );
   }
 
-  const studio = Array.isArray(membership.studios)
-    ? membership.studios[0]
-    : membership.studios;
-
   return NextResponse.json({
     ok: true,
     value: {
       studio: {
-        id: membership.studio_id,
-        name: (studio as { name?: string } | null)?.name ?? "工作室",
-        role: membership.role as StudioRole,
+        id: active.studioId,
+        name: active.studioName ?? "工作室",
+        role: active.role,
       },
       members: (members ?? []).map((m) => ({
         id: m.id,

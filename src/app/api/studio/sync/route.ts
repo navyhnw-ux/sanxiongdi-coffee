@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { demoSyncState } from "@/data/studio-demo";
+import { resolveActiveMembership } from "@/lib/active-studio-context";
 import { isSupabaseConfigured, getSupabaseUrl } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -34,17 +35,7 @@ export async function GET() {
     });
   }
 
-  const { data: membership } = await supabase
-    .from("studio_members")
-    .select("studio_id,role,last_active_at,studios(name)")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle();
-
-  const studio = Array.isArray(membership?.studios)
-    ? membership?.studios[0]
-    : membership?.studios;
+  const active = await resolveActiveMembership(supabase, user.id);
 
   return NextResponse.json({
     ok: true,
@@ -52,16 +43,17 @@ export async function GET() {
       mode: "cloud",
       projectUrl: getSupabaseUrl(),
       userEmail: user.email ?? null,
-      studioName: (studio as { name?: string } | null)?.name ?? null,
-      studioId: membership?.studio_id ?? null,
-      role: membership?.role ?? null,
+      studioName: active.ok ? active.studioName : null,
+      studioId: active.ok ? active.studioId : null,
+      role: active.ok ? active.role : null,
+      activeStudio: active.ok,
+      reason: active.ok ? null : active.message,
       lastPullAt: new Date().toISOString(),
       lastPushAt: new Date().toISOString(),
       pendingChanges: 0,
       online: true,
       devices: demoSyncState.devices,
       conflicts: [],
-      reason: null,
     },
   });
 }
@@ -89,11 +81,19 @@ export async function POST() {
     );
   }
 
-  // Touch last_active_at as a sync heartbeat
+  const active = await resolveActiveMembership(supabase, user.id);
+  if (!active.ok) {
+    return NextResponse.json(
+      { ok: false, error: { code: active.code, message: active.message } },
+      { status: active.httpStatus },
+    );
+  }
+
   await supabase
     .from("studio_members")
     .update({ last_active_at: new Date().toISOString() })
     .eq("user_id", user.id)
+    .eq("studio_id", active.studioId)
     .eq("status", "active");
 
   return NextResponse.json({
