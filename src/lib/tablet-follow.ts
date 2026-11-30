@@ -66,6 +66,77 @@ export function partitionBatches<T extends { status: string; updatedAt: string }
   };
 }
 
+/** 界面时间固定用北京时间，不跟浏览器或截图机器的本地时区。 */
+export const TABLET_TIME_ZONE = "Asia/Shanghai";
+
+export function formatTabletTime(value: string | null): string {
+  if (!value) return "尚无";
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) return "无法解析";
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: TABLET_TIME_ZONE,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date(ms));
+}
+
+/**
+ * 没有成功读过时，加载和失败都不能显示空数据。
+ * 已经成功过再失败，仍按上次的条数显示。
+ */
+export function listSurface(input: {
+  loading: boolean;
+  failed: boolean;
+  hasSuccess: boolean;
+  count: number;
+}): "loading" | "error" | "empty" | "ready" {
+  if (!input.hasSuccess && input.loading) return "loading";
+  if (!input.hasSuccess && input.failed) return "error";
+  if (input.hasSuccess && input.count === 0) return "empty";
+  if (input.hasSuccess) return "ready";
+  return "loading";
+}
+
+/** 详情还没成功时不判断曲线空不空；接口失败不等于没有曲线。 */
+export function curveSurface(input: {
+  detailVisible: boolean;
+  curveFailed: boolean;
+  sampleCount: number;
+}): "hidden" | "error" | "empty" | "chart" {
+  if (!input.detailVisible) return "hidden";
+  if (input.sampleCount > 0) return "chart";
+  if (input.curveFailed) return "error";
+  return "empty";
+}
+
+export function eventSurface(input: {
+  detailVisible: boolean;
+  eventCount: number;
+}): "hidden" | "empty" | "list" {
+  if (!input.detailVisible) return "hidden";
+  if (input.eventCount === 0) return "empty";
+  return "list";
+}
+
+export function detailHeadline(input: {
+  loadingWithoutData: boolean;
+  failedWithoutData: boolean;
+  hasCurve: boolean;
+  curveFailed: boolean;
+}): "loading" | "failed" | "curve" | "curve-error" | "curve-kept" | "no-curve" {
+  if (input.loadingWithoutData) return "loading";
+  if (input.failedWithoutData) return "failed";
+  if (input.curveFailed && input.hasCurve) return "curve-kept";
+  if (input.curveFailed) return "curve-error";
+  if (input.hasCurve) return "curve";
+  return "no-curve";
+}
+
 export function newestUpdatedAt(values: Array<string | null | undefined>) {
   let best: string | null = null;
   let bestMs = Number.NEGATIVE_INFINITY;

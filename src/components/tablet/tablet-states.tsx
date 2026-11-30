@@ -5,13 +5,9 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { SkeletonBlock } from "@/components/ui/skeleton-block";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ROLE_LABEL, type StudioRole } from "@/lib/studio-roles";
+import { formatTabletTime } from "@/lib/tablet-follow";
 
-export function formatTabletTime(value: string | null) {
-  if (!value) return "尚无";
-  const ms = Date.parse(value);
-  if (Number.isNaN(ms)) return "无法解析";
-  return new Date(ms).toLocaleString("zh-CN", { hour12: false });
-}
+export { formatTabletTime };
 
 export function TabletRole({ role }: { role: StudioRole | null }) {
   if (!role) return <span className="text-text-tertiary">未知</span>;
@@ -50,7 +46,7 @@ export function TabletStatusBoard({
       value: <span className="font-num tabular-nums">{formatTabletTime(lastSuccessAt)}</span>,
     },
     {
-      label: "最后数据更新",
+      label: "批次最近修改",
       value: (
         <span className="font-num tabular-nums">
           {formatTabletTime(lastDataAt)}
@@ -60,6 +56,7 @@ export function TabletStatusBoard({
     },
   ];
   return (
+    <div className="flex flex-col gap-2">
     <dl className="grid grid-cols-2 border border-border bg-bg-elevated lg:grid-cols-3">
       {cells.map((cell) => (
         <div
@@ -71,6 +68,10 @@ export function TabletStatusBoard({
         </div>
       ))}
     </dl>
+    <p className="text-xs text-text-tertiary">
+      批次最近修改来自已读到的批次记录，不是电脑端推送成功的时间。
+    </p>
+    </div>
   );
 }
 

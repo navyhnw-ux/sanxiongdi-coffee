@@ -7,7 +7,11 @@ import type { RoastEvent, RoRPoint, RoastSample } from "@/domain/types";
 import { MetricBlock } from "@/components/ui/metric-block";
 import { Toolbar } from "@/components/ui/toolbar";
 import {
+  curveSurface,
+  detailHeadline,
+  eventSurface,
   latestSampleReading,
+  listSurface,
   partitionBatches,
   TABLET_POLL_MS,
 } from "@/lib/tablet-follow";
@@ -78,7 +82,7 @@ export function TabletHome() {
     <TabletGate>
       <Toolbar
         title="跟随"
-        description="查看已同步的批次和库存。定时刷新，不是机台直连。"
+        description="查看当前工作室里已读到的批次和库存。定时刷新，不是机台直连。"
       />
       <MetricBlock label="进行中" value={String(groups.inProgress.length)} unit="炉" />
       <BatchList title="进行中" rows={groups.inProgress} />
@@ -128,6 +132,7 @@ type CurveValue = {
 export function TabletBatchDetail({ batchId }: { batchId: string }) {
   const session = useTabletSession();
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [curveError, setCurveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [events, setEvents] = useState<DetailEvent[]>([]);
@@ -160,14 +165,21 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
         if (cancelled) return;
         if (!detailRes.ok || !detailJson.ok) {
           setDetailError(detailJson.error?.message ?? "这条批次现在读不到。");
-          setEvents([]);
-          setCurve(null);
           return;
         }
         setDetailError(null);
         setEvents(detailJson.value?.events ?? []);
-        setCurve(curveRes.ok && curveJson.ok ? curveJson.value ?? null : null);
-        setCurveAt(curveJson.value?.updatedAt ?? detailJson.value?.updatedAt ?? null);
+        if (!curveRes.ok || !curveJson.ok) {
+          setCurveError(curveJson.error?.message ?? "曲线这次没有读到。");
+        } else {
+          setCurveError(null);
+          setCurve(curveJson.value ?? null);
+          setCurveAt(
+            curveJson.value && typeof curveJson.value.updatedAt === "string"
+              ? curveJson.value.updatedAt
+              : null,
+          );
+        }
         setFetchedAt(new Date().toISOString());
       } catch {
         if (!cancelled) setDetailError("网络断开，这条批次没有刷新。");
@@ -184,19 +196,40 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
   }, [batchId, session.phase, reloadKey]);
 
   const reading = latestSampleReading(curve?.samples);
-  const hasCurve = Boolean(reading && curve?.samples?.length);
+  const sampleCount = curve?.samples?.length ?? 0;
+  const hasSuccess = fetchedAt !== null;
+  const headline = detailHeadline({
+    loadingWithoutData: loading && !hasSuccess,
+    failedWithoutData: Boolean(detailError) && !hasSuccess,
+    hasCurve: sampleCount > 0,
+    curveFailed: Boolean(curveError),
+  });
+  const curveView = curveSurface({
+    detailVisible: hasSuccess,
+    curveFailed: Boolean(curveError),
+    sampleCount,
+  });
+  const eventsView = eventSurface({
+    detailVisible: hasSuccess,
+    eventCount: events.length,
+  });
+  const toolbar =
+    headline === "loading"
+      ? "正在读取这条批次。"
+      : headline === "failed"
+        ? "这次没有读到批次。"
+        : headline === "curve-error"
+          ? `上次读到 ${formatTabletTime(fetchedAt)}。曲线这次没有读到。`
+          : headline === "curve-kept"
+            ? `上次读到 ${formatTabletTime(fetchedAt)}。曲线这次没有刷新，下面仍是上次的曲线记录 ${formatTabletTime(curveAt)}。`
+            : headline === "curve"
+              ? `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}，曲线记录 ${formatTabletTime(curveAt)}。`
+              : `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}。这条批次没有曲线。`;
 
   return (
     <TabletGate>
-      <Toolbar
-        title="批次详情"
-        description={
-          hasCurve
-            ? `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}，曲线更新 ${formatTabletTime(curveAt)}。`
-            : `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}。这条批次没有曲线。`
-        }
-      />
-      {loading && !fetchedAt ? <TabletSkeleton /> : null}
+      <Toolbar title="批次详情" description={toolbar} />
+      {loading && !hasSuccess ? <TabletSkeleton /> : null}
       {detailError ? (
         <section className="flex flex-col gap-3">
           <TabletAlert tone="danger" title="批次不可用" body={detailError} />
@@ -212,8 +245,18 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
           </button>
         </section>
       ) : null}
-      {reading && curve?.samples?.length ? (
+      {curveView === "error" ? (
+        <TabletAlert
+          tone="danger"
+          title="曲线没有读到"
+          body={curveError ?? "曲线这次没有读到。这不是空曲线。"}
+        />
+      ) : null}
+      {curveView === "chart" && reading && curve?.samples ? (
         <>
+          {curveError ? (
+            <TabletAlert tone="warning" title="曲线没有刷新" body={curveError} />
+          ) : null}
           <div className="grid grid-cols-2 gap-[var(--tablet-gap)]">
             <MetricBlock label="BT" value={formatTemp(reading.btC)} unit="°C" />
             <MetricBlock label="ET" value={formatTemp(reading.etC)} unit="°C" />
@@ -225,32 +268,35 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
             compact
           />
         </>
-      ) : (
+      ) : null}
+      {curveView === "empty" ? (
         <TabletEmpty
           title="没有可信曲线"
           description="云端还没有这条批次的曲线。这里不显示炉温。"
         />
+      ) : null}
+      {eventsView === "hidden" ? null : (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-base font-medium">事件</h2>
+          {eventsView === "empty" ? (
+            <TabletEmpty title="没有事件" description="这条批次还没有事件。" />
+          ) : (
+            <ol className="flex flex-col border border-border">
+              {events.map((event) => (
+                <li
+                  key={event.id}
+                  className="flex min-h-11 items-center justify-between border-b border-border px-3 last:border-b-0"
+                >
+                  <span>{EVENT_LABEL[event.eventType] ?? event.eventType}</span>
+                  <span className="font-num tabular-nums text-sm text-text-secondary">
+                    {formatTabletTime(event.occurredAt)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       )}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-medium">事件</h2>
-        {events.length === 0 ? (
-          <TabletEmpty title="没有事件" description="这条批次还没有已同步的事件。" />
-        ) : (
-          <ol className="flex flex-col border border-border">
-            {events.map((event) => (
-              <li
-                key={event.id}
-                className="flex min-h-11 items-center justify-between border-b border-border px-3 last:border-b-0"
-              >
-                <span>{EVENT_LABEL[event.eventType] ?? event.eventType}</span>
-                <span className="tabular-nums text-sm text-text-secondary">
-                  {formatTabletTime(event.occurredAt)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
     </TabletGate>
   );
 }
@@ -275,6 +321,7 @@ export function TabletInventory() {
   const [green, setGreen] = useState<GreenRow[]>([]);
   const [roasted, setRoasted] = useState<RoastedRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -332,6 +379,8 @@ export function TabletInventory() {
         setFetchedAt(new Date().toISOString());
       } catch {
         if (!cancelled) setError("网络断开，库存未能刷新");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
     void load();
@@ -342,65 +391,93 @@ export function TabletInventory() {
     };
   }, [session.phase, reloadKey]);
 
+  const hasSuccess = fetchedAt !== null;
+  const greenView = listSurface({
+    loading,
+    failed: Boolean(error),
+    hasSuccess,
+    count: green.length,
+  });
+  const roastedView = listSurface({
+    loading,
+    failed: Boolean(error),
+    hasSuccess,
+    count: roasted.length,
+  });
+
   return (
     <TabletGate>
       <Toolbar
         title="库存"
-        description={`只读。上次读到 ${formatTabletTime(fetchedAt)}。`}
+        description={
+          hasSuccess
+            ? `只读。上次读到 ${formatTabletTime(fetchedAt)}。`
+            : loading
+              ? "正在读取库存。"
+              : "这次没有读到库存。"
+        }
       />
+      {greenView === "loading" ? <TabletSkeleton /> : null}
       {error ? (
         <section className="flex flex-col gap-3">
           <TabletAlert tone="danger" title="库存不可用" body={error} />
           <button
             type="button"
             className="min-h-11 rounded-lg border border-border bg-bg-elevated"
-            onClick={() => setReloadKey((value) => value + 1)}
+            onClick={() => {
+              if (!hasSuccess) setLoading(true);
+              setReloadKey((value) => value + 1);
+            }}
           >
             重新读取
           </button>
         </section>
       ) : null}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-medium">生豆</h2>
-        {green.length === 0 ? (
-          <TabletEmpty title="没有生豆" description="当前工作室没有可读的生豆。" />
-        ) : (
-          <ul className="border border-border bg-bg-elevated">
-            {green.map((row) => (
-              <li
-                key={row.id}
-                className="flex min-h-11 items-center justify-between border-b border-border px-3 last:border-b-0"
-              >
-                <span>
-                  {row.code} · {row.name}
-                </span>
-                <span className="font-num tabular-nums">{row.grams} g</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-medium">熟豆</h2>
-        {roasted.length === 0 ? (
-          <TabletEmpty title="没有熟豆" description="当前工作室没有可读的熟豆。" />
-        ) : (
-          <ul className="border border-border bg-bg-elevated">
-            {roasted.map((row) => (
-              <li
-                key={row.id}
-                className="flex min-h-11 items-center justify-between border-b border-border px-3 last:border-b-0"
-              >
-                <span>
-                  {row.code}
-                  {row.batchCode ? ` · ${row.batchCode}` : ""}
-                </span>
-                <span className="font-num tabular-nums">{row.grams} g</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {greenView === "empty" || greenView === "ready" ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-base font-medium">生豆</h2>
+          {greenView === "empty" ? (
+            <TabletEmpty title="没有生豆" description="当前工作室没有可读的生豆。" />
+          ) : (
+            <ul className="border border-border bg-bg-elevated">
+              {green.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex min-h-11 items-center justify-between border-b border-border px-3 last:border-b-0"
+                >
+                  <span>
+                    {row.code} · {row.name}
+                  </span>
+                  <span className="font-num tabular-nums">{row.grams} g</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+      {roastedView === "empty" || roastedView === "ready" ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-base font-medium">熟豆</h2>
+          {roastedView === "empty" ? (
+            <TabletEmpty title="没有熟豆" description="当前工作室没有可读的熟豆。" />
+          ) : (
+            <ul className="border border-border bg-bg-elevated">
+              {roasted.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex min-h-11 items-center justify-between border-b border-border px-3 last:border-b-0"
+                >
+                  <span>
+                    {row.code}
+                    {row.batchCode ? ` · ${row.batchCode}` : ""}
+                  </span>
+                  <span className="font-num tabular-nums">{row.grams} g</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </TabletGate>
   );
 }
