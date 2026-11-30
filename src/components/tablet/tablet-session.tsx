@@ -154,7 +154,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     const successAt = new Date().toISOString();
     setBatches(rows);
     setLastSuccessAt(successAt);
-    setLastDataAt(newestUpdatedAt(rows.map((row) => row.updatedAt)) ?? successAt);
+    setLastDataAt(newestUpdatedAt(rows.map((row) => row.updatedAt)));
     setPhase("ready");
     setErrorMessage(null);
   }, []);
