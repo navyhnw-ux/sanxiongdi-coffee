@@ -128,6 +128,7 @@ type CurveValue = {
 export function TabletBatchDetail({ batchId }: { batchId: string }) {
   const session = useTabletSession();
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [curveError, setCurveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [events, setEvents] = useState<DetailEvent[]>([]);
@@ -166,8 +167,13 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
         }
         setDetailError(null);
         setEvents(detailJson.value?.events ?? []);
-        setCurve(curveRes.ok && curveJson.ok ? curveJson.value ?? null : null);
-        setCurveAt(curveJson.value?.updatedAt ?? detailJson.value?.updatedAt ?? null);
+        if (!curveRes.ok || !curveJson.ok) {
+          setCurveError(curveJson.error?.message ?? "曲线读取失败，请稍后重试。");
+        } else {
+          setCurveError(null);
+          setCurve(curveJson.value ?? null);
+          setCurveAt(curveJson.value?.updatedAt ?? null);
+        }
         setFetchedAt(new Date().toISOString());
       } catch {
         if (!cancelled) setDetailError("网络断开，这条批次没有刷新。");
@@ -212,7 +218,10 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
           </button>
         </section>
       ) : null}
-      {reading && curve?.samples?.length ? (
+      {!loading && !detailError && curveError ? (
+        <TabletAlert tone="danger" title="曲线读取失败" body={curveError} />
+      ) : null}
+      {!loading && !detailError && !curveError && reading && curve?.samples?.length ? (
         <>
           <div className="grid grid-cols-2 gap-[var(--tablet-gap)]">
             <MetricBlock label="BT" value={formatTemp(reading.btC)} unit="°C" />
@@ -225,13 +234,14 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
             compact
           />
         </>
-      ) : (
+      ) : null}
+      {!loading && !detailError && !curveError && !hasCurve ? (
         <TabletEmpty
           title="没有可信曲线"
-          description="云端还没有这条批次的曲线。这里不显示炉温。"
+          description="云端当前没有这条批次的有效曲线采样。这里不显示炉温。"
         />
-      )}
-      <section className="flex flex-col gap-2">
+      ) : null}
+      {!loading && !detailError ? <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">事件</h2>
         {events.length === 0 ? (
           <TabletEmpty title="没有事件" description="这条批次还没有已同步的事件。" />
@@ -250,7 +260,7 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
             ))}
           </ol>
         )}
-      </section>
+      </section> : null}
     </TabletGate>
   );
 }
@@ -275,6 +285,7 @@ export function TabletInventory() {
   const [green, setGreen] = useState<GreenRow[]>([]);
   const [roasted, setRoasted] = useState<RoastedRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -332,6 +343,8 @@ export function TabletInventory() {
         setFetchedAt(new Date().toISOString());
       } catch {
         if (!cancelled) setError("网络断开，库存未能刷新");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
     void load();
@@ -360,9 +373,10 @@ export function TabletInventory() {
           </button>
         </section>
       ) : null}
+      {loading && !fetchedAt ? <TabletSkeleton /> : null}
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">生豆</h2>
-        {green.length === 0 ? (
+        {loading && !fetchedAt ? null : error ? null : green.length === 0 ? (
           <TabletEmpty title="没有生豆" description="当前工作室没有可读的生豆。" />
         ) : (
           <ul className="border border-border bg-bg-elevated">
@@ -382,7 +396,7 @@ export function TabletInventory() {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">熟豆</h2>
-        {roasted.length === 0 ? (
+        {loading && !fetchedAt ? null : error ? null : roasted.length === 0 ? (
           <TabletEmpty title="没有熟豆" description="当前工作室没有可读的熟豆。" />
         ) : (
           <ul className="border border-border bg-bg-elevated">
