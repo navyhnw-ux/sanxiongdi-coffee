@@ -28,6 +28,8 @@ const CANONICAL_FILES = [
   "20261115_studios_members.sql",
   "20261116_r82_accept_studio_invite.sql",
   "20261116_r82_inventory_rpc.sql",
+  "20261129_h1_s6_accept_keep_role.sql",
+  "20261129_p05_candidate_signup_profile_only.sql",
 ];
 
 /**

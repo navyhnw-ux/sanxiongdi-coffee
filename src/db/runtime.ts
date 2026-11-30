@@ -11,8 +11,8 @@ import {
   getAuthUser,
 } from "@/lib/supabase/server";
 import { pullStudioData, pushStudioData } from "@/db/cloud-bridge";
+import { resolveActiveMembership } from "@/lib/active-studio-context";
 import {
-  isStudioRole,
   pickDataOwnerId,
   shouldPushAfterRequest,
   type StudioAccess,
@@ -79,50 +79,31 @@ async function resolveStudioAccess(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<StudioAccess> {
-  const { data: membership, error } = await supabase
-    .from("studio_members")
-    .select("studio_id,role,studios(created_by)")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const active = await resolveActiveMembership(supabase, userId);
+  if (!active.ok) {
+    if (active.code === "QUERY_FAILED") {
+      throw new Error(`读取工作室成员失败: ${active.message}`);
+    }
+    throw new ForbiddenError(active.message);
+  }
 
+  const { data: members, error } = await supabase
+    .from("studio_members")
+    .select("user_id,role,status")
+    .eq("studio_id", active.studioId);
   if (error) {
     throw new Error(`读取工作室成员失败: ${error.message}`);
   }
-  if (!membership?.studio_id) {
-    throw new ForbiddenError("未加入任何工作室，请先接受邀请或创建工作室");
-  }
-
-  const roleRaw = String(membership.role ?? "");
-  if (!isStudioRole(roleRaw)) {
-    throw new ForbiddenError("成员角色无效");
-  }
-  const role: StudioRole = roleRaw;
-
-  const studio = Array.isArray(membership.studios)
-    ? membership.studios[0]
-    : membership.studios;
-  const createdBy =
-    studio && typeof studio === "object" && "created_by" in studio
-      ? String((studio as { created_by?: string }).created_by ?? "")
-      : "";
-
-  const { data: members } = await supabase
-    .from("studio_members")
-    .select("user_id,role,status")
-    .eq("studio_id", membership.studio_id);
 
   const dataOwnerId = pickDataOwnerId(
     (members ?? []) as StudioMemberRow[],
-    createdBy || null,
+    active.createdBy,
   );
 
   return {
     userId,
-    studioId: membership.studio_id,
-    role,
+    studioId: active.studioId,
+    role: active.role,
     dataOwnerId,
   };
 }
