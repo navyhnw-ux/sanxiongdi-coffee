@@ -53,6 +53,17 @@ describe("平板只读路径不会把快照写回云端", () => {
     expect(sources).not.toMatch(/\/api\/roast-batches\/\$\{[^}]*\}\/(events|issue|start|finish)/);
   });
 
+  it("平板页面先展示加载态，接口失败不得伪装成空数据", () => {
+    const pages = readRepo("src/components/tablet/tablet-pages.tsx");
+    const states = readRepo("src/components/tablet/tablet-states.tsx");
+    expect(pages).toMatch(/loading && !fetchedAt \? <TabletSkeleton \/>/);
+    expect(pages).toMatch(/curveError \? \(/);
+    expect(pages).toMatch(/曲线响应无法解析/);
+    expect(pages).toMatch(/loading && !fetchedAt \? null : error \? null : green\.length === 0/);
+    expect(pages).not.toMatch(/这条批次没有曲线。/);
+    expect(states).toMatch(/timeZone: "Asia\/Shanghai"/);
+  });
+
   it("成员列表接口不把第一条成员当成当前工作室", () => {
     const source = readRepo("src/app/api/studio/memberships/route.ts");
     expect(source).not.toMatch(/\.limit\(1\)/);
