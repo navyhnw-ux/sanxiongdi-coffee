@@ -10,7 +10,10 @@ export function formatTabletTime(value: string | null) {
   if (!value) return "尚无";
   const ms = Date.parse(value);
   if (Number.isNaN(ms)) return "无法解析";
-  return new Date(ms).toLocaleString("zh-CN", { hour12: false });
+  return new Date(ms).toLocaleString("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    hour12: false,
+  });
 }
 
 export function TabletRole({ role }: { role: StudioRole | null }) {
