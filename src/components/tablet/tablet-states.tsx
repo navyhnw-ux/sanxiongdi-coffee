@@ -53,7 +53,7 @@ export function TabletStatusBoard({
       value: <span className="font-num tabular-nums">{formatTabletTime(lastSuccessAt)}</span>,
     },
     {
-      label: "最后数据更新",
+      label: "最新批次记录变更",
       value: (
         <span className="font-num tabular-nums">
           {formatTabletTime(lastDataAt)}
