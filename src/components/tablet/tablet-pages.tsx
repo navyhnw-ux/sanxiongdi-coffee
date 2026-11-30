@@ -153,7 +153,10 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
           value?: { events?: DetailEvent[]; updatedAt?: string };
           error?: { message?: string };
         };
-        const curveJson = (await curveRes.json()) as {
+        const curveJson = (await curveRes.json().catch(() => ({
+          ok: false,
+          error: { message: "曲线响应无法解析。" },
+        }))) as {
           ok: boolean;
           value?: CurveValue;
           error?: { message?: string };
@@ -198,8 +201,8 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
         title="批次详情"
         description={
           hasCurve
-            ? `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}，曲线更新 ${formatTabletTime(curveAt)}。`
-            : `定时刷新。上次读到 ${formatTabletTime(fetchedAt)}。这条批次没有曲线。`
+            ? `定时刷新。上次成功读取 ${formatTabletTime(fetchedAt)}，曲线数据时间 ${formatTabletTime(curveAt)}。`
+            : `定时刷新。上次成功读取 ${formatTabletTime(fetchedAt)}。`
         }
       />
       {loading && !fetchedAt ? <TabletSkeleton /> : null}
@@ -298,8 +301,10 @@ export function TabletInventory() {
           fetch("/api/green-bean-lots", { method: "GET", cache: "no-store" }),
           fetch("/api/roasted-lots", { method: "GET", cache: "no-store" }),
         ]);
-        const greenJson = (await greenRes.json()) as { ok: boolean; value?: unknown[] };
-        const roastedJson = (await roastedRes.json()) as { ok: boolean; value?: unknown[] };
+        const [greenJson, roastedJson] = await Promise.all([
+          greenRes.json().catch(() => ({ ok: false })),
+          roastedRes.json().catch(() => ({ ok: false })),
+        ]) as Array<{ ok: boolean; value?: unknown[] }>;
         if (cancelled) return;
         if (!greenRes.ok || !greenJson.ok || !roastedRes.ok || !roastedJson.ok) {
           setError("库存读取失败");
