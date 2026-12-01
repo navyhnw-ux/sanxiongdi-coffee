@@ -1,24 +1,25 @@
-> 本文件是 2026-11-30 资料包的盘点记录。拟上传的文件已按清单写入本 PR；「尚未 push / 开 PR」等准备阶段措辞以 `DEV-SUMMARY.md` 第 6 节为准。
+> 本文件是 2026-11-30 资料包的盘点记录。2026-12-01 事实校准：这批资料已由 PR #6 合入 `staging/saas-m0-h1`（合并提交 `49f915b2`），未进 `main`，未部署。下文若仍写「拟上传」「建议日后」，指的是当时的清单结构；现状以本段和 `DEV-SUMMARY.md` 第 6 节为准。
 
 # 资料包清单（github-docs-pack-20261130）
 
 整理时间：2026-11-30 Asia/Shanghai。  
 目标仓库：私有 `navyhnw-ux/sanxiongdi-coffee`。  
-**本包只是准备好的上传稿。尚未 git commit、push、开 PR、合并或部署。未克隆该仓库。**
+**当前事实（2026-12-01 核对）：这批资料已经由 PR #6 合入 `staging/saas-m0-h1`，合并提交 `49f915b2cf1c22d79cc85b88e75680b8d5188ef0`（2026-11-30 11:17 Asia/Shanghai）。未进 `main`，未部署。** 整理当时写过「本包只是准备好的上传稿。尚未 git commit、push、开 PR、合并或部署。未克隆该仓库。」那段话只保留为上传前的历史记载，不再当作现状。
 
 对照过的 GitHub 引用（本次 MCP 只读）：
 
 | 引用 | SHA | 用途 |
 |------|-----|------|
 | `main` / tag `v0.9.0` / `integration-ui-ai-v1` | `b5e2ad1db8436abaa0eb65be26e764f9a4b953d8` | 正式代码基线 |
-| `staging/saas-m0-h1` | `2292255c2483efd3da807583955d084d85bd04d9` | 隔离文档分支；本包建议的日后 PR base |
-| PR #5 head `cursor/h1-member-compat-adr007-008-a07e` | `30b6682e653675d9bfc3d40c187069b179c64b24` | 未合并代码 |
+| `staging/saas-m0-h1` 当前 HEAD | `49f915b2cf1c22d79cc85b88e75680b8d5188ef0` | PR #6 合并提交（2026-11-30 11:17 Asia/Shanghai）；未进 main |
+| V1.2 升级历史提交（不是分支当前 HEAD） | `2292255c2483efd3da807583955d084d85bd04d9` | 2026-11-28 01:11。本包当初从这个 SHA 拉文档分支；不要再把它写成当前 HEAD，或当作新的拉分支起点 |
+| PR #5 head `cursor/h1-member-compat-adr007-008-a07e` | `dd533f1b0770d3db0521307fe6019f681afa6b33` | 仍开放、未合并；base 分支仍是 `staging/saas-m0-h1`。先前 head 是 `30b6682e653675d9bfc3d40c187069b179c64b24`。加载、错误、空状态修复在 `dd533f1`，不是 P1-A 完成 |
 | PR #4 head `docs/unified-spec-v1` | `fdc02099ff64fc8e7989e8c550efea76f3043baf` | 未合并文档 |
 | 补充对照（非「选定必须去重」集，但已用于避免误报缺失） | PR #2 `fb1f771b`；`docs/store-ops-plan-v3` `67611726`；`cursor/m0-debug-record-2026-11-25-9767` `da42a218` | 见各节 |
 
-日后上传建议（未执行）：从 `staging/saas-m0-h1` 拉新分支，对 `staging/saas-m0-h1` 开 PR，标题写明「不要合并到 main」。不要覆盖 GitHub 上较新的同名文件。
+上传结果（已执行）：PR #6 已把本包合入 `staging/saas-m0-h1`，合并提交 `49f915b2`，未进 `main`，未部署，没有和 PR #5 的代码混在一次合并里。标题里写了「不要合并到 main」。不要覆盖 GitHub 上较新的同名文件这一条仍然有效。原先「日后上传建议（未执行）：从 `staging/saas-m0-h1` 拉新分支，对 `staging/saas-m0-h1` 开 PR」是上传前的写法，步骤已经完成。
 
-`copies/` 目录按「拟写入仓库的路径」摆放。两份新文档在本包的 `docs/status/2026-11-30/`，拟直接上传到仓库同一路径。
+`copies/` 目录按「拟写入仓库的路径」摆放。两份新文档在本包的 `docs/status/2026-11-30/`。这些路径已由 PR #6 写入仓库，未进 `main`。
 
 ---
 
@@ -128,7 +129,9 @@
 
 ---
 
-## E. 建议的日后 PR 文件清单（拟新增）
+## E. 当时建议的 PR 文件清单
+
+下列清单是当时建议新增的文件。PR #6 实际合入的是含 3 份说明在内的 27 个文件，合并提交 `49f915b2`，未进 `main`，未部署。
 
 1. `docs/status/2026-11-30/DEV-SUMMARY.md`
 2. `docs/status/2026-11-30/NEXT-PLAN.md`
