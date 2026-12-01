@@ -7,54 +7,109 @@ import { cn } from "@/lib/utils";
 import type { FlowStageNode } from "@/data/production-flow-demo";
 
 const TODAY = [
-  { label: "今日烘焙批次", value: "3", unit: "炉", tone: "warn" as const },
-  { label: "待杯测批次", value: "1", unit: "场", tone: "warn" as const },
-  { label: "待放行重量", value: "96", unit: "kg", tone: "pass" as const },
-  { label: "异常隔离重量", value: "24", unit: "kg", tone: "hold" as const },
+  { id: "roast", label: "今日烘焙批次", value: "3", unit: "炉", tone: "warn" as const },
+  { id: "cupping", label: "待杯测批次", value: "1", unit: "场", tone: "warn" as const },
+  { id: "release", label: "待放行重量", value: "96", unit: "kg", tone: "pass" as const },
+  { id: "hold", label: "异常隔离重量", value: "24", unit: "kg", tone: "hold" as const },
 ];
 
-function OverviewEmpty() {
+const OVERVIEW_COPY = "点选节点下钻详情；未选中时看当日主指标。";
+
+function CollapseToggle({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid="flow-overview-toggle"
+      aria-expanded={!collapsed}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-bg-subtle",
+        collapsed && "px-1.5 py-3",
+      )}
+    >
+      {collapsed ? (
+        <span className="[writing-mode:vertical-rl] tracking-wide">今日概览</span>
+      ) : (
+        "收起概览"
+      )}
+    </button>
+  );
+}
+
+function OverviewEmpty({
+  collapsed = false,
+  onToggleCollapsed,
+}: {
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+}) {
+  if (collapsed && onToggleCollapsed) {
+    return (
+      <aside
+        className="flex h-full min-h-0 flex-col items-center border-l border-border bg-bg-elevated py-3"
+        data-testid="flow-detail-overview"
+        data-collapsed="true"
+      >
+        <CollapseToggle collapsed onToggle={onToggleCollapsed} />
+      </aside>
+    );
+  }
+
   return (
     <aside
-      className="flex h-full flex-col border-l border-border bg-bg-elevated p-5"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-y-auto border-l border-border bg-bg-elevated"
       data-testid="flow-detail-overview"
     >
-      <p className="font-display text-[28px] font-light tracking-tight text-foreground">
-        今日概览
-      </p>
-      <p className="mt-1 text-sm text-text-secondary">
-        点选节点下钻详情；未选中时看当日主指标。
-      </p>
-      <div className="mt-3">
-        <DemoBadge />
-      </div>
-      <div className="mt-5 space-y-3">
-        {TODAY.map((item) => (
-          <div
-            key={item.label}
-            className="rounded-xl border border-border bg-background px-4 py-4 shadow-[0_8px_24px_rgb(36_30_25/0.04)]"
-          >
-            <p className="text-xs text-text-tertiary">{item.label}</p>
-            <p className="mt-1 flex items-baseline gap-1.5">
-              <span className="font-num text-4xl tabular-nums text-foreground">
-                {item.value}
-              </span>
-              <span className="text-xs text-text-tertiary">{item.unit}</span>
-            </p>
-            <div className="mt-2">
-              <StatusChip
-                label={
-                  item.tone === "hold"
-                    ? "异常"
-                    : item.tone === "warn"
-                      ? "待处理"
-                      : "正常"
-                }
-                tone={item.tone}
-              />
+      <div className="flex min-w-0 flex-col gap-3 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="font-display min-w-0 text-[28px] font-light tracking-tight text-foreground">
+            今日概览
+          </p>
+          {onToggleCollapsed ? (
+            <CollapseToggle collapsed={false} onToggle={onToggleCollapsed} />
+          ) : null}
+        </div>
+        <p className="break-words text-sm leading-relaxed text-pretty text-text-secondary">
+          {OVERVIEW_COPY}
+        </p>
+        <div>
+          <DemoBadge />
+        </div>
+        <div className="space-y-3">
+          {TODAY.map((item) => (
+            <div
+              key={item.id}
+              data-testid={`flow-overview-metric-${item.id}`}
+              className="rounded-xl border border-border bg-background px-4 py-4 shadow-[0_8px_24px_rgb(36_30_25/0.04)]"
+            >
+              <p className="text-xs text-text-tertiary">{item.label}</p>
+              <p className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-num text-4xl tabular-nums text-foreground">
+                  {item.value}
+                </span>
+                <span className="text-xs text-text-tertiary">{item.unit}</span>
+              </p>
+              <div className="mt-2">
+                <StatusChip
+                  label={
+                    item.tone === "hold"
+                      ? "异常"
+                      : item.tone === "warn"
+                        ? "待处理"
+                        : "正常"
+                  }
+                  tone={item.tone}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </aside>
   );
@@ -63,15 +118,26 @@ function OverviewEmpty() {
 export function FlowDetailPanel({
   stage,
   onClose,
+  collapsed = false,
+  onToggleCollapsed,
 }: {
   stage: FlowStageNode | null;
   onClose: () => void;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
-  if (!stage) return <OverviewEmpty />;
+  if (!stage || collapsed) {
+    return (
+      <OverviewEmpty
+        collapsed={collapsed}
+        onToggleCollapsed={onToggleCollapsed}
+      />
+    );
+  }
 
   return (
     <aside
-      className="flex h-full flex-col gap-4 overflow-y-auto border-l border-border bg-bg-elevated p-5"
+      className="flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-y-auto border-l border-border bg-bg-elevated p-5"
       data-testid="flow-detail-panel"
     >
       <div className="flex items-start justify-between gap-3">
@@ -83,13 +149,18 @@ export function FlowDetailPanel({
             {stage.label}
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-bg-subtle"
-        >
-          收起
-        </button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {onToggleCollapsed ? (
+            <CollapseToggle collapsed={false} onToggle={onToggleCollapsed} />
+          ) : null}
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-bg-subtle"
+          >
+            收起
+          </button>
+        </div>
       </div>
       <DemoBadge />
 
