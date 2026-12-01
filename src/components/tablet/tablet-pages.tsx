@@ -148,7 +148,10 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
             cache: "no-store",
           }),
         ]);
-        const detailJson = (await detailRes.json()) as {
+        const detailJson = (await detailRes.json().catch(() => ({
+          ok: false,
+          error: { message: "批次响应无法解析，请稍后重试。" },
+        }))) as {
           ok: boolean;
           value?: { events?: DetailEvent[]; updatedAt?: string };
           error?: { message?: string };
@@ -206,7 +209,7 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
         }
       />
       {loading && !fetchedAt ? <TabletSkeleton /> : null}
-      {detailError ? (
+      {!loading && detailError ? (
         <section className="flex flex-col gap-3">
           <TabletAlert tone="danger" title="批次不可用" body={detailError} />
           <button
@@ -244,8 +247,9 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
           description="云端当前没有这条批次的有效曲线采样。这里不显示炉温。"
         />
       ) : null}
-      {!loading && !detailError ? <section className="flex flex-col gap-2">
-        <h2 className="text-base font-medium">事件</h2>
+      {!loading && !detailError ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-base font-medium">事件</h2>
         {events.length === 0 ? (
           <TabletEmpty title="没有事件" description="这条批次还没有已同步的事件。" />
         ) : (
@@ -263,7 +267,8 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
             ))}
           </ol>
         )}
-      </section> : null}
+        </section>
+      ) : null}
     </TabletGate>
   );
 }
