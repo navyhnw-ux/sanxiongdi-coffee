@@ -1,0 +1,293 @@
+/*
+  色值对齐 Web 令牌（src/app/globals.css）：
+  背景 #f8f7f1、主色 #314235、咖啡棕 #795c46、边框 #e7e3d9、
+  文字 #241e19 / #534b43、合格 #3d6b4f、预警 #c47a3c、隔离 #b7473c。
+  这是消费者端技术预览，不是新的视觉方向。
+*/
+page,
+body {
+  background: #f8f7f1;
+  color: #241e19;
+  font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  font-size: 28px;
+  line-height: 1.5;
+}
+
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px 32px 180px;
+}
+
+.h1 {
+  display: block;
+  margin: 8px 0 12px;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.h2 {
+  display: block;
+  margin: 28px 0 12px;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.muted,
+.field-label {
+  color: #534b43;
+  font-size: 24px;
+}
+
+.banner {
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border: 1px solid #e7e3d9;
+  background: #f0e8e0;
+  color: #795c46;
+  font-size: 24px;
+}
+
+.card,
+.field,
+.empty,
+.notice {
+  margin-bottom: 16px;
+  padding: 24px;
+  border: 1px solid #e7e3d9;
+  background: #fffcf7;
+}
+
+.card-title,
+.empty-title,
+.price,
+.muted,
+.stock {
+  display: block;
+}
+
+.card-title,
+.empty-title {
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.card .price,
+.card .muted,
+.card .stock {
+  margin-top: 8px;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.row .card-title,
+.row .price,
+.row .muted,
+.row .stock {
+  display: inline;
+  width: auto;
+  margin-top: 0;
+}
+
+.price {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  font-size: 32px;
+  font-weight: 600;
+  color: #314235;
+}
+
+.stock {
+  font-size: 24px;
+}
+
+.stock.ok {
+  color: #3d6b4f;
+}
+
+.stock.no {
+  color: #b7473c;
+}
+
+.tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tag {
+  padding: 4px 12px;
+  border: 1px solid #e7e3d9;
+  color: #534b43;
+  font-size: 22px;
+}
+
+.photo-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  margin-bottom: 16px;
+  border: 1px dashed #e7e3d9;
+  color: #6b645b;
+  background: #f1efe8;
+  font-size: 24px;
+}
+
+.btn,
+.btn-secondary,
+.btn-quiet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  margin: 12px 0 0;
+  padding: 0 24px;
+  border-radius: 0;
+  font-size: 30px;
+  line-height: 88px;
+}
+
+.btn {
+  border: 1px solid #314235;
+  background: #314235;
+  color: #f6f3e9;
+}
+
+.btn-secondary {
+  border: 1px solid #314235;
+  background: transparent;
+  color: #314235;
+}
+
+.btn-quiet {
+  border: 1px solid #e7e3d9;
+  background: transparent;
+  color: #241e19;
+}
+
+.btn[disabled],
+.btn-secondary[disabled] {
+  opacity: 0.45;
+}
+
+.actions {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+}
+
+.actions .btn,
+.actions .btn-secondary {
+  flex: 1;
+  width: auto;
+  margin-top: 0;
+}
+
+.stepper {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.stepper-btn {
+  width: 88px;
+  min-height: 88px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #e7e3d9;
+  background: #fffcf7;
+  color: #241e19;
+  font-size: 36px;
+  line-height: 88px;
+}
+
+.qty {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sku {
+  margin: 0 12px 12px 0;
+  min-height: 88px;
+  padding: 0 20px;
+  border: 1px solid #e7e3d9;
+  background: #fffcf7;
+  color: #241e19;
+  font-size: 26px;
+  line-height: 88px;
+}
+
+.sku.on {
+  border-color: #314235;
+  background: #314235;
+  color: #f6f3e9;
+}
+
+.sku-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.field-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.input,
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  margin-top: 8px;
+  padding: 20px;
+  border: 1px solid #e7e3d9;
+  background: #fffcf7;
+  color: #241e19;
+  font-size: 28px;
+}
+
+.textarea {
+  min-height: 160px;
+}
+
+.notice {
+  background: #f8f1e6;
+  color: #795c46;
+}
+
+.error {
+  display: block;
+  margin: 12px 0;
+  color: #b7473c;
+}
+
+.link {
+  color: #314235;
+}
+
+.timeline-item {
+  padding: 8px 0;
+  border-bottom: 1px solid #e7e3d9;
+}

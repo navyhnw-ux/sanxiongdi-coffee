@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { GET as getMembers } from "@/app/api/studio/members/route";
+import { findForbiddenJsonTokens, findForbiddenKeys } from "@/domain/mp/whitelist";
+import { resetMpGatewayForTests } from "@/services/mp/singleton";
+import { POST as previewLogin } from "./auth/preview-login/route";
+import { POST as createOrder, GET as listOrders } from "./orders/route";
+import { GET as getOrder } from "./orders/[id]/route";
+import { POST as createAddress } from "./addresses/route";
+import { GET as catalog } from "./catalog/products/route";
+
+function jsonRequest(url: string, body: unknown, headers: Record<string, string> = {}) {
+  return new Request(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("mp routes", () => {
+  beforeEach(() => {
+    resetMpGatewayForTests();
+  });
+
+  it("serves demo catalog without login and blocks cross-customer order reads", async () => {
+    const listed = await catalog(new Request("http://localhost/api/mp/v1/catalog/products"));
+    expect(listed.status).toBe(200);
+    const catalogJson = await listed.json();
+    expect(catalogJson.value.demoLabel).toBe("演示数据");
+    expect(findForbiddenKeys(catalogJson)).toEqual([]);
+    expect(findForbiddenJsonTokens(JSON.stringify(catalogJson))).toEqual([]);
+
+    const loginA = await previewLogin(
+      jsonRequest("http://localhost/api/mp/v1/auth/preview-login", { previewSubject: "route-a" }),
+    );
+    const loginB = await previewLogin(
+      jsonRequest("http://localhost/api/mp/v1/auth/preview-login", { previewSubject: "route-b" }),
+    );
+    const bodyA = await loginA.json();
+    const bodyB = await loginB.json();
+    const sessionA = bodyA.value.session as string;
+    const sessionB = bodyB.value.session as string;
+
+    const address = await createAddress(
+      jsonRequest(
+        "http://localhost/api/mp/v1/addresses",
+        {
+          name: "陈一",
+          phone: "13800138000",
+          province: "上海市",
+          city: "上海市",
+          district: "徐汇区",
+          detail: "演示路 1 号",
+          isDefault: true,
+        },
+        { authorization: `Bearer ${sessionA}`, "idempotency-key": "route-addr-01" },
+      ),
+    );
+    const addressBody = await address.json();
+    const created = await createOrder(
+      jsonRequest(
+        "http://localhost/api/mp/v1/orders",
+        {
+          items: [{ skuId: "demo_bean_a_250", quantity: 1, unitPriceMinor: 100 }],
+          addressId: addressBody.value.address.id,
+          expectedTotalMinor: 6800,
+        },
+        { authorization: `Bearer ${sessionA}`, "idempotency-key": "route-order-01" },
+      ),
+    );
+    expect(created.status).toBe(201);
+    const orderBody = await created.json();
+    expect(orderBody.value.order.totalText).toBe("¥68.00");
+    expect(orderBody.value.order.items[0].unitPriceMinor).toBe(6800);
+
+    const foreign = await getOrder(
+      new Request("http://localhost/api/mp/v1/orders/" + orderBody.value.order.id, {
+        headers: { authorization: `Bearer ${sessionB}` },
+      }),
+      { params: Promise.resolve({ id: orderBody.value.order.id as string }) },
+    );
+    expect(foreign.status).toBe(404);
+    const ownList = await listOrders(
+      new Request("http://localhost/api/mp/v1/orders", {
+        headers: { authorization: `Bearer ${sessionB}` },
+      }),
+    );
+    const ownJson = await ownList.json();
+    expect(ownJson.value.items).toEqual([]);
+
+    const members = await getMembers(
+      new Request("http://localhost/api/studio/members", {
+        headers: { authorization: `Bearer ${sessionA}` },
+      }),
+    );
+    expect(members.status).toBe(403);
+    const membersJson = await members.json();
+    expect(JSON.stringify(membersJson)).not.toContain("阿诚");
+    expect(JSON.stringify(membersJson)).not.toContain("cheng@sanxiongdi.local");
+    expect(findForbiddenKeys(membersJson)).toEqual([]);
+  });
+});

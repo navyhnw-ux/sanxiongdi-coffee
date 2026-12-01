@@ -45,3 +45,10 @@ next-env.d.ts
 
 # local sqlite persistence (Sprint 1 replaceable store)
 .data/
+
+# WeChat mini-program (apps/miniprogram) build output. Source stays tracked.
+/apps/miniprogram/node_modules
+/apps/miniprogram/dist
+/apps/miniprogram/.swc
+/apps/miniprogram/.temp
+/apps/miniprogram/.taro

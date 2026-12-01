@@ -1,10 +1,24 @@
 import { NextResponse } from "next/server";
+import { isMiniProgramAuthorization } from "@/domain/mp/access";
 import { demoMembers, demoStudioMeta } from "@/data/studio-demo";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { StudioRole } from "@/lib/studio-roles";
 
-export async function GET() {
+function rejectConsumerSession(request: Request) {
+  if (!isMiniProgramAuthorization(request.headers.get("authorization"))) return null;
+  return NextResponse.json(
+    {
+      ok: false,
+      error: { code: "FORBIDDEN", message: "消费者身份不能查看工作室成员" },
+    },
+    { status: 403 },
+  );
+}
+
+export async function GET(request: Request) {
+  const rejected = rejectConsumerSession(request);
+  if (rejected) return rejected;
   if (!isSupabaseConfigured()) {
     return NextResponse.json({
       ok: true,
@@ -82,6 +96,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  const rejected = rejectConsumerSession(request);
+  if (rejected) return rejected;
   const body = (await request.json()) as {
     memberId?: string;
     role?: StudioRole;

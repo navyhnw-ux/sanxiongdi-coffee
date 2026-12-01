@@ -12,5 +12,6 @@ export default defineConfig([
     "node_modules/**",
     "next-env.d.ts",
     ".cursor/**",
+    "apps/miniprogram/**",
   ]),
 ]);
