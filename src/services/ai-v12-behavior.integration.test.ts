@@ -304,6 +304,15 @@ describe("AI V1.2 behavior", () => {
     db.prepare(
       `UPDATE roast_batches SET analysis_entity_key = ? WHERE id = ?`,
     ).run(keyA, b.id);
+    // 同一曲线文件会得到相同实体键；去重保留 created_at 较新的一条。
+    // 同毫秒插入时排序不稳定，这里把时间戳拉开。
+    const t0 = Date.parse("2026-11-01T00:00:00.000Z");
+    const stamp = db.prepare(
+      `UPDATE roast_batches SET created_at = ? WHERE id = ?`,
+    );
+    stamp.run(new Date(t0).toISOString(), a.id);
+    stamp.run(new Date(t0 + 1000).toISOString(), b.id);
+    stamp.run(new Date(t0 + 2000).toISOString(), c.id);
 
     const similar = generateBatchSuggestions(db, a.id);
     expect(similar.ok).toBe(true);

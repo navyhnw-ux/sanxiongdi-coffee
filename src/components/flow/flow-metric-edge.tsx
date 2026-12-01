@@ -23,7 +23,9 @@ export type MetricEdgeData = {
   /** 0–1 along path, or 'start'/'end' via number */
   labelPosition?: number;
   labelOffsetY?: number;
-  /** 自定义折线点（画布坐标）— 隔离绕行 */
+  /** 画布坐标上的标注锚点；优先于沿路径比例 */
+  labelPoint?: { x: number; y: number };
+  /** 自定义折线点（画布坐标）— 隔离绕行 / 退回重焙 */
   bypassPoints?: { x: number; y: number }[];
 };
 
@@ -87,7 +89,8 @@ function FlowMetricEdgeInner({
 
   if (bypass && bypass.length >= 2) {
     path = pointsToPath(bypass);
-    const mid = labelAt(bypass, data?.labelPosition ?? 0.45);
+    const mid =
+      data?.labelPoint ?? labelAt(bypass, data?.labelPosition ?? 0.45);
     labelX = mid.x;
     labelY = mid.y + (data?.labelOffsetY ?? 0);
   } else if (hold) {
@@ -105,8 +108,8 @@ function FlowMetricEdgeInner({
     labelX = lx;
     labelY = ly + (data?.labelOffsetY ?? -12);
   } else if (isReturn) {
-    // 回流虚线：在节点下方留出折线，避免贴底边穿过卡片
-    const dip = Math.max(sourceY, targetY) + 40;
+    // 回流虚线走得更低，避开主链标注；正式路径由 bypassPoints 给出
+    const dip = Math.max(sourceY, targetY) + 72;
     const pts = [
       { x: sourceX, y: sourceY },
       { x: sourceX, y: dip },

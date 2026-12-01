@@ -23,11 +23,19 @@ import { FlowMetricEdge, type MetricRfEdge } from "@/components/flow/flow-metric
 import { FlowMobileSteps } from "@/components/flow/flow-mobile-steps";
 import { FlowStageNode, type StageRfNode } from "@/components/flow/flow-stage-node";
 import { FlowTimeline } from "@/components/flow/flow-timeline";
+import { FlowViewSwitch } from "@/components/flow/flow-view-switch";
+import {
+  DEFAULT_FLOW_VIEW,
+  type FlowCanvasView,
+} from "@/components/flow/flow-view";
 import {
   buildHoldBypassPath,
   buildReleaseHoldBypassPath,
+  buildReturnBypassPath,
   getNodeRects,
+  holdBypassLabelAnchor,
   layoutProductionFlow,
+  returnBypassLabelAnchor,
 } from "@/components/flow/layout-with-dagre";
 import { RoasterIsometric } from "@/components/flow/roaster-isometric";
 import {
@@ -68,19 +76,18 @@ const EDGE_HANDLES: Record<
   "e-release-roasted": {
     sourceHandle: "bottom",
     targetHandle: "top",
-    labelOffsetY: 8,
+    labelOffsetY: -22,
   },
   "e-roasted-ship": { sourceHandle: "right", targetHandle: "left" },
   "e-qc-quarantine": {
     sourceHandle: "bottom",
     targetHandle: "top",
-    labelOffsetY: -10,
+    labelOffsetY: -18,
   },
   "e-cupping-roast": {
     sourceHandle: "bottom",
     targetHandle: "bottom-tgt",
-    labelOffsetY: 18,
-    labelPosition: 0.45,
+    labelOffsetY: -16,
   },
   "e-release-quarantine": {
     sourceHandle: "bottom",
@@ -126,10 +133,17 @@ function buildGraph(selectedId: string | null) {
     releaseHoldBypass = buildReleaseHoldBypassPath(release, quarantine, rects);
   }
 
-  // 问题源头→质检 也可走 bypass 下缘，避免穿过排产卡
+  const cupping = rects.find((r) => r.id === "cupping");
+  const roast = rects.find((r) => r.id === "roast");
+  let returnBypass: { x: number; y: number }[] | undefined;
+  if (cupping && roast) {
+    returnBypass = buildReturnBypassPath(cupping, roast, rects);
+  }
+
+  // 问题源头→质检走顶行下方，避开隔离红线的横向段
   let intakeQcBypass: { x: number; y: number }[] | undefined;
   if (showHold && intake && qc) {
-    const midY = intake.y + intake.h + 40;
+    const midY = intake.y + intake.h + 78;
     intakeQcBypass = [
       { x: intake.x + intake.w, y: intake.y + intake.h / 2 },
       { x: intake.x + intake.w + 28, y: intake.y + intake.h / 2 },
@@ -153,9 +167,17 @@ function buildGraph(selectedId: string | null) {
           holdSet.has(e.target)));
     const handles = EDGE_HANDLES[e.id] ?? {};
     let bypassPoints: { x: number; y: number }[] | undefined;
-    if (e.id === "e-qc-quarantine" && holdBypass) bypassPoints = holdBypass;
+    let labelPoint: { x: number; y: number } | undefined;
+    if (e.id === "e-qc-quarantine" && holdBypass && quarantine) {
+      bypassPoints = holdBypass;
+      labelPoint = holdBypassLabelAnchor(holdBypass, quarantine);
+    }
     if (e.id === "e-release-quarantine" && releaseHoldBypass)
       bypassPoints = releaseHoldBypass;
+    if (e.id === "e-cupping-roast" && returnBypass) {
+      bypassPoints = returnBypass;
+      labelPoint = returnBypassLabelAnchor(returnBypass);
+    }
     if (e.id === "e-intake-qc" && intakeQcBypass && showHold)
       bypassPoints = intakeQcBypass;
     const isHoldEdge = e.kind === "hold" || onHoldPath;
@@ -178,6 +200,7 @@ function buildGraph(selectedId: string | null) {
         brief: e.brief,
         labelPosition: handles.labelPosition,
         labelOffsetY: handles.labelOffsetY,
+        labelPoint,
         bypassPoints,
       },
       markerEnd: {
@@ -245,7 +268,7 @@ function FlowCanvas({
 
   return (
     <div
-      className="relative h-full min-h-[540px] w-full overflow-hidden"
+      className="relative h-full min-h-0 w-full overflow-hidden"
       data-testid="flow-canvas"
     >
       <ReactFlow
@@ -258,8 +281,8 @@ function FlowCanvas({
           setBriefEdgeId(null);
           onSelect(null);
         }}
-        minZoom={0.65}
-        maxZoom={1.2}
+        minZoom={0.35}
+        maxZoom={1.25}
         proOptions={{ hideAttribution: true }}
         nodesDraggable={false}
         nodesConnectable={false}
@@ -281,6 +304,8 @@ export function ProductionFlowOverview({
   initialSelectedId?: string | null;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const [view, setView] = useState<FlowCanvasView>(DEFAULT_FLOW_VIEW);
+  const [overviewOpen, setOverviewOpen] = useState(true);
   const selected = selectedId ? getFlowStage(selectedId) ?? null : null;
   const holdActive = Boolean(selected?.isHoldPath);
 
@@ -292,7 +317,7 @@ export function ProductionFlowOverview({
   }, [selectedId]);
 
   return (
-    <div className="flow-overview -mx-4 flex min-h-[calc(100dvh-7rem)] flex-col bg-background md:-mx-6">
+    <div className="flow-overview -mx-4 flex min-h-[calc(100dvh-7rem)] flex-col bg-background md:-mx-6 md:h-[calc(100dvh-7rem)]">
       <header className="border-b border-border px-4 pb-5 pt-2 md:px-6">
         <div className="flex items-start justify-between gap-6">
           <div className="min-w-0 max-w-2xl flex-1">
@@ -307,6 +332,7 @@ export function ProductionFlowOverview({
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <DemoBadge />
+              <FlowViewSwitch view={view} onChange={setView} />
               <button
                 type="button"
                 data-testid="select-hold-path"
@@ -348,13 +374,38 @@ export function ProductionFlowOverview({
         ) : null}
       </div>
 
-      <div className="hidden min-h-0 flex-1 md:grid md:grid-cols-[minmax(0,1fr)_280px]">
-        <ReactFlowProvider>
-          <FlowCanvas selectedId={selectedId} onSelect={setSelectedId} />
-        </ReactFlowProvider>
+      <div
+        className={cn(
+          "hidden min-h-0 flex-1 md:grid",
+          overviewOpen
+            ? "md:grid-cols-[minmax(0,1fr)_22rem]"
+            : "md:grid-cols-[minmax(0,1fr)_3rem]",
+        )}
+      >
+        {view === "topology" ? (
+          <ReactFlowProvider>
+            <FlowCanvas selectedId={selectedId} onSelect={setSelectedId} />
+          </ReactFlowProvider>
+        ) : (
+          <div
+            className="h-full min-h-0 overflow-y-auto px-4 py-4 md:px-6"
+            data-testid="flow-steps-desktop"
+          >
+            <div className="mx-auto max-w-xl">
+              <FlowMobileSteps
+                stages={FLOW_STAGES}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                showHoldPath={holdActive}
+              />
+            </div>
+          </div>
+        )}
         <FlowDetailPanel
           stage={selected}
           onClose={() => setSelectedId(null)}
+          collapsed={!overviewOpen}
+          onToggleCollapsed={() => setOverviewOpen((open) => !open)}
         />
       </div>
 

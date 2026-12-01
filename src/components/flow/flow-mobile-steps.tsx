@@ -33,7 +33,7 @@ export function FlowMobileSteps({
   const quarantine = byId.get("quarantine");
 
   return (
-    <ol className="space-y-0 md:hidden" aria-label="生产流程步骤">
+    <ol className="space-y-0" aria-label="生产流程步骤">
       {main.map((stage, i) => {
         const onPath = showHoldPath && stage.isHoldPath;
         return (

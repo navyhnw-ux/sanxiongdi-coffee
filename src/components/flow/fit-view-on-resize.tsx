@@ -11,8 +11,8 @@ export function FitViewOnResize() {
   useEffect(() => {
     const run = () =>
       fitView({
-        padding: 0.12,
-        minZoom: 0.75,
+        padding: 0.16,
+        minZoom: 0.35,
         maxZoom: 1.05,
         duration: primed.current ? 120 : 0,
       });
@@ -33,8 +33,8 @@ export function FitViewOnResize() {
       clearTimeout(t);
       t = setTimeout(() => {
         fitView({
-          padding: 0.12,
-          minZoom: 0.75,
+          padding: 0.16,
+          minZoom: 0.35,
           maxZoom: 1.05,
           duration: 120,
         });
@@ -57,7 +57,7 @@ export function FitViewButton() {
       type="button"
       data-testid="fit-view-btn"
       onClick={() =>
-        fitView({ padding: 0.12, minZoom: 0.75, maxZoom: 1.05, duration: 200 })
+        fitView({ padding: 0.16, minZoom: 0.35, maxZoom: 1.05, duration: 200 })
       }
       className="absolute bottom-3 left-3 z-10 min-h-11 rounded-lg border border-border bg-bg-elevated px-3 text-xs font-medium text-text-secondary shadow-sm hover:bg-bg-subtle"
     >
