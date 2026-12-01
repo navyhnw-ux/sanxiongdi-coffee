@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { loggedInLoginDestination } from "@/lib/tablet-login-next";
+import { isTabletPwaShellAsset } from "@/lib/tablet-pwa-policy";
 import {
   getSupabasePublishableKey,
   getSupabaseUrl,
@@ -24,6 +26,14 @@ function isPublicPath(pathname: string) {
 export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", request.nextUrl.pathname);
+  const { pathname } = request.nextUrl;
+
+  // 壳脚本和清单不含身份。不能被登录页的 HTML 替换，否则 Service Worker 会装错。
+  if (isTabletPwaShellAsset(pathname)) {
+    return NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+  }
 
   // 无云端凭据：整站走本地 SQLite，不强制登录
   if (!isSupabaseConfigured()) {
@@ -63,8 +73,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
   if (!user && !isPublicPath(pathname) && !pathname.startsWith("/_next")) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
@@ -82,9 +90,10 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && pathname === "/login") {
+    const destination = loggedInLoginDestination(request.nextUrl.searchParams.get("next"));
     const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
+    url.pathname = destination.pathname;
+    url.search = destination.search;
     return NextResponse.redirect(url);
   }
 
