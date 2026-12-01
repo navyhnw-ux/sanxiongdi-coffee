@@ -59,6 +59,8 @@ describe("平板只读路径不会把快照写回云端", () => {
     expect(pages).toMatch(/loading && !fetchedAt \? <TabletSkeleton \/>/);
     expect(pages).toMatch(/curveError \? \(/);
     expect(pages).toMatch(/曲线响应无法解析/);
+    expect(pages).toMatch(/批次响应无法解析/);
+    expect(pages).toMatch(/!loading && detailError/);
     expect(pages).toMatch(/loading && !fetchedAt \? null : error \? null : green\.length === 0/);
     expect(pages).not.toMatch(/这条批次没有曲线。/);
     expect(states).toMatch(/timeZone: "Asia\/Shanghai"/);
