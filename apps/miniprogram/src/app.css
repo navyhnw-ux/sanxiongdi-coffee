@@ -559,3 +559,23 @@ page, body { background:#f7f5ef; color:#29251f; }
 .empty { padding:58px 12px; text-align:center; }
 .empty-mark { display:block; color:#ad9273; font-size:34px; }
 .empty-title { margin:12px 0; color:#343b32; font-family:"Songti SC","Noto Serif SC",serif; font-size:30px; }
+
+
+.product-page { padding-top:24px; }
+.product-detail-kicker { display:block; margin-top:34px; color:#987653; font-size:19px; letter-spacing:3px; }
+.product-detail-title { display:block; margin-top:10px; color:#2e382f; font-family:"Songti SC","Noto Serif SC",serif; font-size:46px; line-height:1.3; }
+.product-detail-en { display:block; margin-top:8px; color:#82796c; font-size:21px; letter-spacing:1px; }
+.product-detail-price { display:flex; align-items:baseline; justify-content:space-between; margin-top:24px; padding-bottom:24px; }
+.product-detail-price .price-lg { color:#314235; font-size:46px; }
+.product-detail-description { display:block; color:#5d594f; font-size:24px; line-height:1.8; }
+.detail-divider { height:1px; margin:34px 0; background:#e3ddcf; }
+.product-page .section-title { margin:8px 0 14px; font-size:34px; }
+.product-page .sku { min-width:120px; border-radius:4px; }
+.selected-sku { display:flex; align-items:center; justify-content:space-between; margin-top:14px; }
+.selected-sku .price { margin:0; }
+.detail-note { display:block; margin-top:14px; color:#465246; font-family:"Songti SC","Noto Serif SC",serif; font-size:27px; line-height:1.7; }
+.detail-disclaimer { display:block; margin-top:16px; color:#998c7a; font-size:18px; line-height:1.6; }
+.product-dock { gap:10px; }
+.product-dock .stepper { flex:0 0 auto; }
+.product-dock .btn,.product-dock .btn-secondary { min-width:0; padding:0 14px; font-size:22px; }
+.product-dock .stepper-btn { width:54px; min-height:64px; line-height:64px; }
