@@ -3,7 +3,47 @@ import TsconfigPathsPlugin from "tsconfig-paths-webpack-plugin";
 import devConfig from "./dev";
 import prodConfig from "./prod";
 
+function resolveApiBaseUrl(): string {
+  const configured = process.env.TARO_APP_API_BASE?.trim();
+  const development = process.env.NODE_ENV === "development";
+  const raw = configured || (development ? "http://127.0.0.1:3847" : "");
+
+  if (!raw) {
+    throw new Error(
+      "TARO_APP_API_BASE is required for production builds. Set it to the HTTPS URL of the deployed Three Brothers Coffee API.",
+    );
+  }
+
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("TARO_APP_API_BASE must be a valid absolute URL.");
+  }
+
+  if (url.username || url.password) {
+    throw new Error("TARO_APP_API_BASE must not contain embedded credentials.");
+  }
+
+  const localH5Preview =
+    process.env.TARO_ENV !== "weapp" &&
+    !development &&
+    (url.hostname === "localhost" ||
+      url.hostname === "127.0.0.1" ||
+      url.hostname === "[::1]");
+
+  if (url.protocol !== "https:" && !localH5Preview) {
+    throw new Error(
+      "TARO_APP_API_BASE must use HTTPS. Only a local H5 preview may use an HTTP localhost URL; WeChat builds always require HTTPS.",
+    );
+  }
+
+  return url.toString().replace(/\/$/, "");
+}
+
 export default defineConfig<"webpack5">(async (merge) => {
+  const apiBaseUrl = resolveApiBaseUrl();
+  const isDevelopment = process.env.NODE_ENV === "development";
   const baseConfig: UserConfigExport<"webpack5"> = {
     projectName: "sanxiongdi-miniprogram",
     date: "2026-12-01",
@@ -17,10 +57,11 @@ export default defineConfig<"webpack5">(async (merge) => {
     sourceRoot: "src",
     outputRoot: "dist",
     plugins: [],
+    cache: {
+      enable: false,
+    },
     defineConstants: {
-      TARO_APP_API_BASE: JSON.stringify(
-        process.env.TARO_APP_API_BASE || "http://127.0.0.1:3847",
-      ),
+      TARO_APP_API_BASE: JSON.stringify(apiBaseUrl),
     },
     copy: {
       patterns: [],
@@ -28,9 +69,6 @@ export default defineConfig<"webpack5">(async (merge) => {
     },
     framework: "react",
     compiler: "webpack5",
-    cache: {
-      enable: false,
-    },
     mini: {
       postcss: {
         pxtransform: { enable: true, config: {} },
@@ -65,7 +103,7 @@ export default defineConfig<"webpack5">(async (merge) => {
     },
   };
 
-  if (process.env.NODE_ENV === "development") {
+  if (isDevelopment) {
     return merge({}, baseConfig, devConfig);
   }
   return merge({}, baseConfig, prodConfig);

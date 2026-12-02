@@ -19,6 +19,7 @@ export function explainDomainError(
       "质量状态不允许该操作：杯测未完成不可放行熟豆；仅已放行库存可预留/销售分配。",
     CONFLICT: "单据状态冲突：可能已过账或幂等键已被占用。",
     NOT_FOUND: "找不到对应记录：请确认 Lot、仓位或单据仍存在。",
+    COST_UNAVAILABLE: "无法计算成本：请先补齐生豆入库成本与烘焙出豆记录。",
   };
 
   if (code && code in known) {

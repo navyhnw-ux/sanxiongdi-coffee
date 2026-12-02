@@ -108,7 +108,7 @@ describe("multi-lot issue through the existing transaction", () => {
   });
 
   // 合并 r8.2（23da9c1 P0-1：withTransaction 遇 Result.err 回滚）后，核心已整单回滚。
-  // HTTP / UI 仍对多行领料 409 拦截，本测试只锁定核心不再留下第一行扣账。
+  // 入口不再对多行领料返回 409；本测试锁定失败时不会留下第一行扣账。
   it("rolls back the first line when the second line is short (r8.2 P0-1)", () => {
     const db = openMemoryDatabase();
     const a = releasedLot(db, "LOT-A2", 5000);
@@ -138,6 +138,6 @@ describe("multi-lot issue through the existing transaction", () => {
     expect(after.value.batch.status).toBe("draft");
     expect(after.value.inputs.every((line) => line.issuedGrams === 0)).toBe(true);
     expect(after.value.inputs.every((line) => !line.issueDocumentId)).toBe(true);
-    expect(multiLineIssueRefusal(2)).toBeTruthy();
+    expect(multiLineIssueRefusal(2)).toBeNull();
   });
 });

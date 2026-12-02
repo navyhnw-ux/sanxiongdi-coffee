@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { CurveChart } from "@/components/curve/curve-chart";
 import type { RoastEvent, RoRPoint, RoastSample } from "@/domain/types";
@@ -52,22 +54,26 @@ function BatchList({
   rows: Array<{ id: string; batchCode: string; status: string; updatedAt: string }>;
 }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-base font-medium">{title}</h2>
+    <section className="tablet-section">
+      <div className="tablet-section-heading">
+        <h2>{title}</h2>
+        <span>{rows.length} 条</span>
+      </div>
       {rows.length === 0 ? (
         <TabletEmpty title="没有批次" description="这一组目前是空的。" />
       ) : (
-        <ul className="border border-border bg-bg-elevated">
+        <ul className="tablet-list">
           {rows.map((row) => (
-            <li key={row.id} className="border-b border-border last:border-b-0">
+            <li key={row.id} className="tablet-list-item">
               <Link
                 href={`/tablet/batches/${row.id}`}
-                className="flex min-h-11 items-center justify-between gap-3 px-3"
+                className="tablet-list-link"
               >
-                <span className="font-medium">{row.batchCode}</span>
-                <span className="text-sm text-text-secondary">
-                  {STATUS_LABEL[row.status] ?? row.status}
-                  <span className="ml-3 tabular-nums">{formatTabletTime(row.updatedAt)}</span>
+                <span className="tablet-list-code">{row.batchCode}</span>
+                <span className="tablet-list-meta">
+                  <span className="tablet-list-status">{STATUS_LABEL[row.status] ?? row.status}</span>
+                  <span>{formatTabletTime(row.updatedAt)}</span>
+                  <span className="tablet-list-arrow" aria-hidden="true">→</span>
                 </span>
               </Link>
             </li>
@@ -513,6 +519,50 @@ export function TabletInventory() {
           )}
         </section>
       ) : null}
+    </TabletGate>
+  );
+}
+
+
+export function TabletRoast() {
+  const session = useTabletSession();
+  const groups = partitionBatches(session.batches);
+  return (
+    <TabletGate>
+      <div className="tablet-ops-page">
+        <Toolbar title="烘焙操作" description="从生豆计划、领料、烘焙事件到重量确认，进入现有批次业务流程。" />
+        <section className="tablet-ops-panel">
+          <h2>新建烘焙</h2>
+          <p className="text-sm text-text-secondary">选择生豆批次、仓位和计划投豆量。创建草稿不扣库存；确认领料后才会扣减已放行可用量。</p>
+          <Link href="/tablet/roast/new" className={cn(buttonVariants({ size: "lg" }), "min-h-12 w-full")}>新建烘焙计划</Link>
+        </section>
+        <section className="tablet-ops-panel">
+          <h2>进行中 · {groups.inProgress.length} 炉</h2>
+          {groups.inProgress.length ? (
+            <ul className="tablet-ops-list">
+              {groups.inProgress.map((batch) => (
+                <li key={batch.id}>
+                  <span><strong>{batch.batchCode}</strong><small>{STATUS_LABEL[batch.status] ?? batch.status} · {formatTabletTime(batch.updatedAt)}</small></span>
+                  <Link href={`/tablet/roast/${batch.id}`} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>继续操作</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <TabletEmpty title="暂无进行中的烘焙" description="创建计划后，批次会出现在这里。" />}
+        </section>
+        <section className="tablet-ops-panel">
+          <h2>最近批次</h2>
+          {groups.history.length ? (
+            <ul className="tablet-ops-list">
+              {groups.history.slice(0, 8).map((batch) => (
+                <li key={batch.id}>
+                  <span><strong>{batch.batchCode}</strong><small>{STATUS_LABEL[batch.status] ?? batch.status} · {formatTabletTime(batch.updatedAt)}</small></span>
+                  <Link href={`/tablet/roast/${batch.id}`} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>查看</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <TabletEmpty title="暂无历史批次" description="完成的烘焙记录会保留在这里。" />}
+        </section>
+      </div>
     </TabletGate>
   );
 }

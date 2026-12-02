@@ -1,6 +1,7 @@
 export default defineAppConfig({
   pages: [
     "pages/home/index",
+    "pages/trace/index",
     "pages/catalog/index",
     "pages/orders/index",
     "pages/mine/index",

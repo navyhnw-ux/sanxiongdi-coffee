@@ -1,0 +1,218 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { describe, expect, it } from "vitest";
+
+const studio = "11111111-1111-4111-8111-111111111111";
+const owner = "22222222-2222-4222-8222-222222222222";
+
+async function loadDrafts(db: PGlite) {
+  await db.exec(`
+    do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+      if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+      if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
+    end $$;
+    create table public.studios (id uuid primary key, created_by uuid);
+    create table public.products (
+      id text primary key,
+      studio_id uuid,
+      owner_id uuid,
+      name text
+    );
+    create table public.skus (
+      id text primary key,
+      product_id text references public.products(id),
+      studio_id uuid,
+      owner_id uuid,
+      name text,
+      net_weight_grams integer,
+      unit_label text
+    );
+    create table public.finished_lots (
+      id text primary key,
+      owner_id uuid,
+      studio_id uuid,
+      sku_id text references public.skus(id),
+      lot_code text,
+      quality_status text,
+      on_hand_bags integer not null default 0,
+      pending_bags integer not null default 0,
+      released_bags integer not null default 0,
+      rejected_bags integer not null default 0,
+      quarantined_bags integer not null default 0,
+      reserved_bags integer not null default 0,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      check (pending_bags + released_bags + rejected_bags + quarantined_bags = on_hand_bags),
+      check (reserved_bags <= released_bags)
+    );
+    create table public.finished_lot_movements (
+      id text primary key,
+      owner_id uuid,
+      studio_id uuid,
+      finished_lot_id text,
+      movement_type text,
+      direction text,
+      quantity_bags integer,
+      quality_status text,
+      balance_after_on_hand integer,
+      balance_after_reserved integer,
+      reference_type text,
+      reference_id text,
+      notes text,
+      created_at timestamptz not null default now()
+    );
+  `);
+  for (const file of [
+    "20261201_mp_consumer_identity.sql",
+    "20261202_mp_cloud_orders_inventory_logistics.sql",
+    "20261202_mp_retail_rpcs.sql",
+  ]) {
+    await db.exec(readFileSync(path.join(process.cwd(), "supabase/drafts", file), "utf8"));
+  }
+}
+
+describe("draft retail RPCs on PGlite", () => {
+  it("reserves, refuses the last bag twice, cancels, and ships without touching an unmapped twin", async () => {
+    const db = new PGlite();
+    await loadDrafts(db);
+    await db.exec(`
+      insert into public.studios (id) values ('${studio}');
+      insert into public.mp_storefronts (id, studio_id, owner_id, slug)
+      values ('sf-a', '${studio}', '${owner}', 'sf-a');
+      insert into public.mp_customer_accounts (id, studio_id, owner_id, storefront_id, preview_subject)
+      values ('cus-a', '${studio}', '${owner}', 'sf-a', 'buyer-a');
+      insert into public.products (id, studio_id, owner_id, name)
+      values ('prod-name', '${studio}', '${owner}', '经济 · 岩石拼配 1'),
+             ('prod-real', '${studio}', '${owner}', '内部规格');
+      insert into public.skus (id, product_id, studio_id, owner_id, name, net_weight_grams, unit_label)
+      values ('sku-name', 'prod-name', '${studio}', '${owner}', '经济 · 岩石拼配 1', 227, '袋'),
+             ('sku-real', 'prod-real', '${studio}', '${owner}', '内部规格', 227, '袋');
+      insert into public.finished_lots (
+        id, owner_id, studio_id, sku_id, quality_status, on_hand_bags, released_bags, created_at
+      ) values
+        ('lot-name', '${owner}', '${studio}', 'sku-name', 'released', 5, 5, '2026-12-01T00:00:00Z'),
+        ('lot-real', '${owner}', '${studio}', 'sku-real', 'released', 1, 1, '2026-12-01T00:00:00Z');
+    `);
+    await db.query(`select public.mp_write_customer_address(
+      'create', 'cus-a', 'addr-1', '陈一', '13800138000', '上海市', '上海市', '徐汇区', '演示路 1 号',
+      true, 'addr-key-1', 'hash-1'
+    )`);
+    await db.query(`select public.mp_write_customer_address(
+      'create', 'cus-a', 'addr-2', '陈一', '13800138000', '上海市', '上海市', '徐汇区', '演示路 2 号',
+      true, 'addr-key-2', 'hash-2'
+    )`);
+    const defaults = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.mp_customer_addresses where account_id = 'cus-a' and is_default`,
+    );
+    expect(defaults.rows[0]?.n).toBe(1);
+
+    const payload = {
+      studioId: studio,
+      ownerId: owner,
+      storefrontId: "sf-a",
+      accountId: "cus-a",
+      addressId: "addr-1",
+      buyerNote: "",
+      expectedTotalMinor: 4580,
+      idempotencyKey: "order-key-0001",
+      requestHash: "hash-order-1",
+      lines: [{ mpSkuId: "rock_blend_1_227", quantity: 1 }],
+    };
+    await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(payload)])).rejects.toThrow(
+      /PRODUCT_UNAVAILABLE/,
+    );
+
+    await db.query(`select public.mp_bind_catalog_sku($1,$2,'sf-a','rock_blend_1_227','prod-real','sku-real')`, [
+      studio,
+      owner,
+    ]);
+    const created = await db.query<{ r: { orderId: string; idempotent: boolean; paymentStatus: string } }>(
+      `select public.mp_create_retail_order($1::jsonb) as r`,
+      [JSON.stringify(payload)],
+    );
+    expect(created.rows[0]?.r.paymentStatus).toBe("offline_pending");
+    expect(created.rows[0]?.r.idempotent).toBe(false);
+    const replay = await db.query<{ r: { orderId: string; idempotent: boolean } }>(
+      `select public.mp_create_retail_order($1::jsonb) as r`,
+      [JSON.stringify(payload)],
+    );
+    expect(replay.rows[0]?.r.idempotent).toBe(true);
+    expect(replay.rows[0]?.r.orderId).toBe(created.rows[0]?.r.orderId);
+
+    const second = { ...payload, idempotencyKey: "order-key-0002", requestHash: "hash-order-2" };
+    await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(second)])).rejects.toThrow(
+      /INSUFFICIENT_STOCK/,
+    );
+    const reserved = await db.query<{ sku_id: string; reserved_bags: number }>(
+      `select sku_id, reserved_bags from public.finished_lots order by sku_id`,
+    );
+    expect(reserved.rows).toEqual([
+      { sku_id: "sku-name", reserved_bags: 0 },
+      { sku_id: "sku-real", reserved_bags: 1 },
+    ]);
+
+    const orderId = created.rows[0]?.r.orderId ?? "";
+    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1','hash-cancel')`, [
+      studio,
+      owner,
+      orderId,
+    ]);
+    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1','hash-cancel')`, [
+      studio,
+      owner,
+      orderId,
+    ]);
+    const released = await db.query<{ reserved_bags: number }>(
+      `select reserved_bags from public.finished_lots where id = 'lot-real'`,
+    );
+    expect(released.rows[0]?.reserved_bags).toBe(0);
+
+    const again = { ...payload, idempotencyKey: "order-key-0003", requestHash: "hash-order-3" };
+    const recreated = await db.query<{ r: { orderId: string } }>(
+      `select public.mp_create_retail_order($1::jsonb) as r`,
+      [JSON.stringify(again)],
+    );
+    const nextId = recreated.rows[0]?.r.orderId ?? "";
+    await db.exec(`update public.mp_orders set status = 'confirmed' where id = '${nextId}'`);
+    const shipped = await db.query<{ r: { shipmentId: string; idempotent: boolean } }>(
+      `select public.mp_post_retail_shipment($1::jsonb) as r`,
+      [
+        JSON.stringify({
+          studioId: studio,
+          ownerId: owner,
+          orderId: nextId,
+          carrierName: "顺丰",
+          trackingNumber: "SF100",
+          idempotencyKey: "ship-key-1",
+          requestHash: "hash-ship-1",
+        }),
+      ],
+    );
+    const replayShip = await db.query<{ r: { shipmentId: string; idempotent: boolean } }>(
+      `select public.mp_post_retail_shipment($1::jsonb) as r`,
+      [
+        JSON.stringify({
+          studioId: studio,
+          ownerId: owner,
+          orderId: nextId,
+          carrierName: "顺丰",
+          trackingNumber: "SF100",
+          idempotencyKey: "ship-key-1",
+          requestHash: "hash-ship-1",
+        }),
+      ],
+    );
+    expect(replayShip.rows[0]?.r.idempotent).toBe(true);
+    expect(replayShip.rows[0]?.r.shipmentId).toBe(shipped.rows[0]?.r.shipmentId);
+    const after = await db.query<{ on_hand_bags: number; released_bags: number; reserved_bags: number }>(
+      `select on_hand_bags, released_bags, reserved_bags from public.finished_lots where id = 'lot-real'`,
+    );
+    expect(after.rows[0]).toEqual({ on_hand_bags: 0, released_bags: 0, reserved_bags: 0 });
+    const nameLot = await db.query<{ on_hand_bags: number; reserved_bags: number }>(
+      `select on_hand_bags, reserved_bags from public.finished_lots where id = 'lot-name'`,
+    );
+    expect(nameLot.rows[0]).toEqual({ on_hand_bags: 5, reserved_bags: 0 });
+  });
+});

@@ -21,6 +21,7 @@ export type SkuItem = {
   priceText: string;
   priceKind: string;
   minOrderQty: number;
+  availability?: Availability;
 };
 
 export type ProductDetail = CatalogItem & {

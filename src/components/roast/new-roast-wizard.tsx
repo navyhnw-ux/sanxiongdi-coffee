@@ -7,7 +7,6 @@ import { Loader2 } from "lucide-react";
 import type { GreenLotListItem, Location, RoasterMachine } from "@/domain/catalog";
 import {
   LOCAL_ROAST_DRAFT_KEY,
-  multiLineIssueRefusal,
   parseLocalRoastDraft,
   planRoastLines,
   serializeLocalRoastDraft,
@@ -78,12 +77,14 @@ export function NewRoastWizard({
   machines,
   prefill,
   copyNote,
+  returnPathBase = "/production/roasts",
 }: {
   lots: GreenLotListItem[];
   locations: Location[];
   machines: RoasterMachine[];
   prefill: CopySafeRoastDraft | null;
   copyNote: string | null;
+  returnPathBase?: string;
 }) {
   const router = useRouter();
   const access = useStudioAccess();
@@ -166,7 +167,6 @@ export function NewRoastWizard({
   }, [lines]);
 
   const plan = plannedLines ? planRoastLines(plannedLines, snapshots) : null;
-  const multiLineBlock = multiLineIssueRefusal(lines.length);
   const busy = phase !== "idle";
   const writesOff = !access.canWrite || submitBlocked;
 
@@ -244,10 +244,6 @@ export function NewRoastWizard({
       setError("领料会扣已放行可用量。请先勾选确认。草稿本身不扣库存。");
       return;
     }
-    if ((mode === "issue" || mode === "start") && multiLineBlock) {
-      setError(multiLineBlock);
-      return;
-    }
     if (writesOff) return;
     lock.current = true;
     setError(null);
@@ -300,12 +296,12 @@ export function NewRoastWizard({
         setBatchId(id);
         if (mode === "draft") {
           window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
-          router.push(`/production/roasts/${id}`);
+          router.push(`${returnPathBase}/${id}`);
           return;
         }
       }
       if (mode === "draft") {
-        router.push(`/production/roasts/${id}`);
+        router.push(`${returnPathBase}/${id}`);
         return;
       }
       setPhase("issuing");
@@ -324,7 +320,7 @@ export function NewRoastWizard({
           if (reconciled && detailJson.value?.batch?.status !== "draft") {
             window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
             window.dispatchEvent(new Event("sx-roast-draft"));
-            router.push(`/production/roasts/${id}`);
+            router.push(`${returnPathBase}/${id}`);
             return;
           }
         } catch {
@@ -344,7 +340,7 @@ export function NewRoastWizard({
       }
       if (mode === "issue") {
         window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
-        router.push(`/production/roasts/${id}`);
+        router.push(`${returnPathBase}/${id}`);
         return;
       }
       setPhase("starting");
@@ -359,7 +355,7 @@ export function NewRoastWizard({
         return;
       }
       window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
-      router.push(`/production/roasts/${id}`);
+      router.push(`${returnPathBase}/${id}`);
     } catch {
       const idsAfter = await listBatchIds();
       if (!idsBefore || !idsAfter) {
@@ -406,7 +402,7 @@ export function NewRoastWizard({
         description="一页写完计划。保存到本机或创建草稿都不扣库存。确认领料才扣已放行可用量，库存不足会被拒绝。"
       >
         <Link
-          href="/production/roasts"
+          href={returnPathBase}
           className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
         >
           返回列表
@@ -549,11 +545,6 @@ export function NewRoastWizard({
         </Button>
       </div>
 
-      {multiLineBlock ? (
-        <FormAlert tone="warning" title="多行领料已停用">
-          {multiLineBlock}
-        </FormAlert>
-      ) : null}
       {!access.canWrite ? (
         <FormAlert tone="info" title="只读">
           当前角色不能创建、领料或开始烘焙。本地接口本身仍不校验角色，云端权限这次没有验证。
@@ -647,7 +638,7 @@ export function NewRoastWizard({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || !plan?.ok || !ackStock || writesOff || Boolean(multiLineBlock)}
+          disabled={busy || !plan?.ok || !ackStock || writesOff}
           onClick={() => void submit("issue")}
         >
           {phase === "issuing" ? <Loader2 className="animate-spin" /> : null}
@@ -657,7 +648,7 @@ export function NewRoastWizard({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || !plan?.ok || !ackStock || writesOff || Boolean(multiLineBlock)}
+          disabled={busy || !plan?.ok || !ackStock || writesOff}
           onClick={() => void submit("start")}
         >
           {phase === "starting" ? <Loader2 className="animate-spin" /> : null}

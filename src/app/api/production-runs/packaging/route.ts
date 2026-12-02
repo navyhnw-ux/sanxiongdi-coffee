@@ -9,6 +9,11 @@ export async function POST(req: Request) {
     const body = (await req.json()) as {
       packagingBomId?: string;
       roastedLotId?: string;
+      roastedLotInputs?: Array<{
+        roastedLotId: string;
+        quantityGrams: number;
+        unitCostPerGramMinor?: number;
+      }>;
       title?: string;
       targetBags?: number;
       goodBags?: number;
@@ -18,9 +23,26 @@ export async function POST(req: Request) {
       idempotencyKey?: string;
       isDemo?: boolean;
     };
+    const multiInputs = body.roastedLotInputs;
+    const validMultiInputs =
+      multiInputs === undefined ||
+      (Array.isArray(multiInputs) &&
+        multiInputs.length > 0 &&
+        multiInputs.every((item) =>
+          item &&
+          typeof item.roastedLotId === "string" &&
+          item.roastedLotId.trim().length > 0 &&
+          Number.isInteger(item.quantityGrams) &&
+          item.quantityGrams > 0 &&
+          (item.unitCostPerGramMinor === undefined ||
+            (Number.isInteger(item.unitCostPerGramMinor) && item.unitCostPerGramMinor >= 0)),
+        ));
+    if (!validMultiInputs) {
+      return jsonError("INVALID_INPUT", "熟豆批次投入必须是有效的批次与正整数克数");
+    }
     if (
       !body.packagingBomId ||
-      !body.roastedLotId ||
+      (!body.roastedLotId && !body.roastedLotInputs?.length) ||
       !body.title ||
       body.targetBags == null ||
       body.goodBags == null ||
@@ -32,6 +54,7 @@ export async function POST(req: Request) {
       runPackagingProduction(db, {
         packagingBomId: body.packagingBomId,
         roastedLotId: body.roastedLotId,
+        roastedLotInputs: body.roastedLotInputs,
         title: body.title,
         targetBags: body.targetBags,
         goodBags: body.goodBags,

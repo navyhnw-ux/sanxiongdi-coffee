@@ -35,7 +35,7 @@ export default function MinePage() {
       saveSession(value);
       setSession(value);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "预览登录失败");
+      setError(cause instanceof Error ? cause.message : "开发预览登录失败");
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function MinePage() {
     <View className="page">
       <Text className="kicker">我的</Text>
       <Text className="wordmark">{session ? session.account.nickname || "消费者" : "未登录"}</Text>
-      <Text className="muted">{session ? (session.account.preview ? "预览登录" : "微信登录") : "首页和商城可以先看"}</Text>
+      <Text className="muted">{session ? (session.account.preview ? "预览登录" : "微信登录") : "首页和商城可以先看 · 开发预览登录仅供测试"}</Text>
       {!session ? (
         <View>
           <Input className="input" value={subject} placeholder="预览身份" onInput={(event) => setSubject(event.detail.value)} />

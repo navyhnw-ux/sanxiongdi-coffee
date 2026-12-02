@@ -196,8 +196,8 @@ describe("planRoastLines", () => {
 });
 
 describe("multi-line issue guard", () => {
-  it("blocks more than one line and leaves a single line to the existing transaction", () => {
-    expect(multiLineIssueRefusal(2)).toContain("不会回滚");
+  it("lets every line count through the existing transaction", () => {
+    expect(multiLineIssueRefusal(2)).toBeNull();
     expect(multiLineIssueRefusal(1)).toBeNull();
   });
 });

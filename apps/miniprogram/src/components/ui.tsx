@@ -3,13 +3,33 @@ import type { ReactNode } from "react";
 import type { Availability } from "../services/api";
 
 export function DemoBadge({ label }: { label?: string }) {
-  return <Text className="badge">{label || "售价清单"}</Text>;
+  return <Text className="badge"><Text className="badge-dot">●</Text> {label || "三兄弟咖啡 · 自家烘焙"}</Text>;
 }
 
-export function PhotoFrame({ tall = false }: { tall?: boolean }) {
+export function PhotoFrame({
+  tall = false,
+  title,
+  subtitle,
+  tone = "origin",
+}: {
+  tall?: boolean;
+  title?: string;
+  subtitle?: string;
+  tone?: "origin" | "roast" | "blend";
+}) {
   return (
-    <View className={tall ? "frame frame-tall" : "frame"}>
-      <Text className="frame-label">暂无实物图</Text>
+    <View className={`frame frame-${tone}${tall ? " frame-tall" : ""}`}>
+      <View className="frame-art">
+        <View className="frame-orbit frame-orbit-one" />
+        <View className="frame-orbit frame-orbit-two" />
+        <View className="frame-bean"><View className="bean-cut" /></View>
+        <Text className="frame-index">THREE BROTHERS · COFFEE</Text>
+      </View>
+      <View className="frame-caption">
+        <Text className="frame-label">{title || "小批次 · 新鲜烘焙"}</Text>
+        {subtitle ? <Text className="frame-subtitle">{subtitle}</Text> : null}
+      </View>
+      <Text className="frame-note">品牌视觉示意 · 实物图待补</Text>
     </View>
   );
 }
@@ -38,6 +58,7 @@ export function Field({ label, value }: { label: string; value?: string | null }
 export function Empty({ title, body }: { title: string; body?: string }) {
   return (
     <View className="empty">
+      <Text className="empty-mark">—</Text>
       <Text className="empty-title">{title}</Text>
       {body ? <Text className="muted">{body}</Text> : null}
     </View>

@@ -45,3 +45,19 @@ export function previewEnvFromProcess(): { NODE_ENV?: string; MP_PREVIEW_AUTH?: 
 export function gateway() {
   return getMpGateway();
 }
+
+/**
+ * MpPreviewStore and .data are development-only. Vercel/serverless disk is
+ * ephemeral, so never accept identity/address/order writes as production data.
+ * Keep public catalog/quote reads available while cloud persistence is pending.
+ */
+export function previewPersistenceUnavailable(): Response | null {
+  if (process.env.NODE_ENV === "production" || process.env.MP_ALLOW_EPHEMERAL_PERSISTENCE === "0") {
+    return jsonError(
+      "CLOUD_STORAGE_REQUIRED",
+      "该功能的云端持久化尚未启用，请稍后再试。",
+      503,
+    );
+  }
+  return null;
+}

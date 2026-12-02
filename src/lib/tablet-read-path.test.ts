@@ -46,7 +46,7 @@ describe("平板只读路径不会把快照写回云端", () => {
       .join("\n");
     expect(sources).not.toMatch(/AppShell/);
     expect(sources).not.toMatch(/localStorage|indexedDB/i);
-    expect(sources).not.toMatch(/新建批次|领料|记事件|开始烘焙|下发|中间件|过账|出库|入库/);
+    expect(sources).not.toMatch(/新建批次|记事件|开始烘焙|下发|中间件|过账|出库|入库/);
     expect(sources).toMatch(/scope:\s*TABLET_SW_SCOPE|scope:\s*"\/tablet\/"/);
     const policy = readRepo("src/lib/tablet-pwa-policy.ts");
     expect(policy).toContain('export const TABLET_SW_PATH = "/tablet/sw.js"');
