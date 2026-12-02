@@ -579,3 +579,19 @@ page, body { background:#f7f5ef; color:#29251f; }
 .product-dock .stepper { flex:0 0 auto; }
 .product-dock .btn,.product-dock .btn-secondary { min-width:0; padding:0 14px; font-size:22px; }
 .product-dock .stepper-btn { width:54px; min-height:64px; line-height:64px; }
+
+
+/* Consumer trace entry */
+.trace-action { display:flex; align-items:center; justify-content:space-between; margin-top:30px; padding:20px 0 4px; border-top:1px solid #d4cdbd; color:#314235; font-size:24px; font-weight:600; }
+.trace-action text { color:#94714f; font-size:30px; }
+.trace-page { padding-top:28px; }
+.trace-hero { margin:28px 0; padding:36px 28px; background:#e9e6da; }
+.trace-code-label { display:block; color:#94714f; font-size:17px; letter-spacing:3px; }
+.trace-code-value { display:block; margin-top:12px; color:#2e3c31; font-family:monospace; font-size:27px; word-break:break-all; }
+.trace-status { display:block; margin-top:18px; color:#655e51; font-size:22px; line-height:1.7; }
+.trace-action-button { margin-top:20px; }
+.trace-record { margin-top:28px; padding:24px 0; border-top:1px solid #e5dfd2; }
+.trace-record-title { display:block; color:#2e3c31; font-size:28px; font-weight:600; }
+.trace-event { padding:20px 0; border-bottom:1px solid #e5dfd2; }
+.trace-event-name { display:block; color:#314235; font-size:25px; }
+.trace-event-note { display:block; margin-top:8px; color:#655e51; font-size:21px; line-height:1.6; }
