@@ -45,7 +45,7 @@ export default function CartPage() {
     <View className="page">
       <DemoBadge label="售价清单" />
       <Text className="page-title">购物袋</Text>
-      <Text className="muted">合计在确认订单时由服务器计算。袋子只留在这台设备上。</Text>
+      <Text className="muted">库存与金额会在登录后由服务器核验；购物袋暂存在这台设备。</Text>
       {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
