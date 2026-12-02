@@ -33,45 +33,26 @@ export function TabletStatusBoard({
   lastDataAt: string | null;
   stale: boolean;
 }) {
-  const cells: Array<{ label: string; value: ReactNode }> = [
-    { label: "工作室", value: workspace },
-    { label: "身份", value: identity },
-    { label: "角色", value: role },
-    {
-      label: "连接",
-      value: <StatusChip label={connection} tone={connectionTone} />,
-    },
-    {
-      label: "最后成功请求",
-      value: <span className="font-num tabular-nums">{formatTabletTime(lastSuccessAt)}</span>,
-    },
-    {
-      label: "批次最近修改",
-      value: (
-        <span className="font-num tabular-nums">
-          {formatTabletTime(lastDataAt)}
-          {stale ? <span className="ml-2 text-status-hold">已过期</span> : null}
-        </span>
-      ),
-    },
-  ];
   return (
-    <div className="flex flex-col gap-2">
-    <dl className="grid grid-cols-2 border border-border bg-bg-elevated lg:grid-cols-3">
-      {cells.map((cell) => (
-        <div
-          key={cell.label}
-          className="flex min-h-11 flex-col justify-center border-b border-r border-border px-3 py-2"
-        >
-          <dt className="text-xs text-text-tertiary">{cell.label}</dt>
-          <dd className="mt-0.5 text-sm text-foreground">{cell.value}</dd>
+    <section className="tablet-statusbar" aria-label="当前工作状态">
+      <div className="tablet-status-primary">
+        <div className="tablet-status-workspace">
+          <span className="tablet-eyebrow">当前工作室</span>
+          <strong>{workspace}</strong>
         </div>
-      ))}
-    </dl>
-    <p className="text-xs text-text-tertiary">
-      批次最近修改来自已读到的批次记录，不是电脑端推送成功的时间。
-    </p>
-    </div>
+        <div className="tablet-status-connection">
+          <StatusChip label={connection} tone={connectionTone} />
+          {stale ? <span className="tablet-stale">数据已过期</span> : null}
+        </div>
+      </div>
+      <div className="tablet-status-secondary">
+        <span>{identity}</span>
+        <span className="tablet-status-dot">·</span>
+        <span>{role}</span>
+        <span className="tablet-status-dot">·</span>
+        <span>更新于 {formatTabletTime(lastSuccessAt)}</span>
+      </div>
+    </section>
   );
 }
 
