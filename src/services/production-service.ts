@@ -599,7 +599,12 @@ export function runPackagingProduction(
   db: DbHandle,
   input: {
     packagingBomId: string;
-    roastedLotId: string;
+    roastedLotId?: string;
+    roastedLotInputs?: Array<{
+      roastedLotId: string;
+      quantityGrams: number;
+      unitCostPerGramMinor?: number;
+    }>;
     title: string;
     targetBags: number;
     goodBags: number;
@@ -667,20 +672,45 @@ export function runPackagingProduction(
 
     const coffeeNeeded = req.value.coffeeGramsNeeded + lossGrams;
 
-    const lot = db
-      .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
-      .get(input.roastedLotId, ownerId) as Record<string, unknown> | undefined;
-    if (!lot) return err("NOT_FOUND", "找不到熟豆散豆 Lot");
-    if (String(lot.quality_status) !== "released") {
-      return err("QUALITY_BLOCKED", "散豆未放行，不可包装", {
-        qualityStatus: lot.quality_status,
-      });
+    const requestedInputs = input.roastedLotInputs?.length
+      ? input.roastedLotInputs
+      : input.roastedLotId
+        ? [{ roastedLotId: input.roastedLotId, quantityGrams: coffeeNeeded, unitCostPerGramMinor: input.roastedUnitCostPerGramMinor }]
+        : [];
+    if (!requestedInputs.length) return err("INVALID_INPUT", "至少选择一个熟豆批次");
+    if (requestedInputs.some((item) =>
+      !item.roastedLotId || !Number.isInteger(item.quantityGrams) || item.quantityGrams <= 0 ||
+      (item.unitCostPerGramMinor != null &&
+        (!Number.isInteger(item.unitCostPerGramMinor) || item.unitCostPerGramMinor < 0))
+    )) return err("INVALID_INPUT", "熟豆投入批次或克数无效");
+    const inputTotalGrams = requestedInputs.reduce((sum, item) => sum + item.quantityGrams, 0);
+    if (inputTotalGrams !== coffeeNeeded) {
+      return err("INVALID_INPUT", `熟豆投入合计须为 ${coffeeNeeded}g，当前为 ${inputTotalGrams}g`);
     }
-    if (Number(lot.on_hand_grams) < coffeeNeeded) {
-      return err(
-        "INSUFFICIENT_STOCK",
-        `散豆不足：可用 ${lot.on_hand_grams}g，需要 ${coffeeNeeded}g`,
-      );
+    const resolvedRoastedInputs: Array<{
+      lot: Record<string, unknown>;
+      roastedLotId: string;
+      quantityGrams: number;
+      unitCostPerGramMinor: number;
+    }> = [];
+    const seenLotIds = new Set<string>();
+    for (const item of requestedInputs) {
+      if (seenLotIds.has(item.roastedLotId)) return err("INVALID_INPUT", "同一熟豆批次请合并为一行");
+      seenLotIds.add(item.roastedLotId);
+      const lot = db.prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
+        .get(item.roastedLotId, ownerId) as Record<string, unknown> | undefined;
+      if (!lot) return err("NOT_FOUND", "找不到熟豆散豆 Lot");
+      if (String(lot.quality_status) !== "released") {
+        return err("QUALITY_BLOCKED", "散豆未放行，不可包装", { qualityStatus: lot.quality_status });
+      }
+      if (Number(lot.on_hand_grams) < item.quantityGrams) {
+        return err("INSUFFICIENT_STOCK",
+          `散豆批次 ${lot.lot_code} 库存不足：可用 ${lot.on_hand_grams}g，需要 ${item.quantityGrams}g`);
+      }
+      resolvedRoastedInputs.push({
+        lot, roastedLotId: item.roastedLotId, quantityGrams: item.quantityGrams,
+        unitCostPerGramMinor: item.unitCostPerGramMinor ?? input.roastedUnitCostPerGramMinor ?? 0,
+      });
     }
 
     const materialsResolved: Array<{
@@ -703,8 +733,9 @@ export function runPackagingProduction(
       materialsResolved.push({ need, mat });
     }
 
-    const roastedUnit = input.roastedUnitCostPerGramMinor ?? 0;
-    const coffeeCost = coffeeNeeded * roastedUnit;
+    const coffeeCost = resolvedRoastedInputs.reduce(
+      (sum, item) => sum + item.quantityGrams * item.unitCostPerGramMinor, 0,
+    );
     let materialCost = 0;
     for (const { need, mat } of materialsResolved) {
       materialCost += Math.round(
@@ -744,24 +775,19 @@ export function runPackagingProduction(
       now,
     );
 
-    db.prepare(
-      `UPDATE roasted_lots SET on_hand_grams = on_hand_grams - ?, updated_at = ? WHERE id = ?`,
-    ).run(coffeeNeeded, now, input.roastedLotId);
-    db.prepare(
-      `INSERT INTO production_inputs
-       (id, production_run_id, line_no, input_kind, display_name, roasted_lot_id,
-        quantity_grams, unit_cost_minor, currency_code)
-       VALUES (?, ?, 1, 'roasted_lot', ?, ?, ?, ?, 'CNY')`,
-    ).run(
-      crypto.randomUUID(),
-      runId,
-      `散豆 · ${lot.lot_code}`,
-      input.roastedLotId,
-      coffeeNeeded,
-      roastedUnit,
-    );
-
-    let lineNo = 2;
+    let lineNo = 1;
+    for (const item of resolvedRoastedInputs) {
+      db.prepare(
+        `UPDATE roasted_lots SET on_hand_grams = on_hand_grams - ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
+      ).run(item.quantityGrams, now, item.roastedLotId, ownerId);
+      db.prepare(
+        `INSERT INTO production_inputs
+         (id, production_run_id, line_no, input_kind, display_name, roasted_lot_id,
+          quantity_grams, unit_cost_minor, currency_code)
+         VALUES (?, ?, ?, 'roasted_lot', ?, ?, ?, ?, 'CNY')`,
+      ).run(crypto.randomUUID(), runId, lineNo++, `散豆 · ${item.lot.lot_code}`,
+        item.roastedLotId, item.quantityGrams, item.unitCostPerGramMinor);
+    }
     for (const { need, mat } of materialsResolved) {
       db.prepare(
         `UPDATE packaging_materials SET on_hand_qty = on_hand_qty - ?, updated_at = ? WHERE id = ?`,
