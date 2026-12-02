@@ -1,10 +1,10 @@
 # 消费者追溯与跨端二维码实施方案
 
-状态：实施设计 / 待代码与测试验证。仅限独立分支；不执行托管数据库迁移，不部署。
+状态：部分实现 / 仍待数据库迁移、端到端测试和真实设备验证。仅限独立分支；不执行托管数据库迁移，不部署。
 
 ## 1. 当前代码审查结论
 
-审查基准：分支 `codex/consumer-storefront-traceability-ui`，提交 `1e1da3ab44f07695199c0fa01104b2f54df52899`。
+审查基准：分支 `codex/consumer-storefront-traceability-ui`，后续实现提交以该分支最新 HEAD 为准。
 
 ### 已核实的 SQLite 数据关系
 
@@ -23,7 +23,7 @@
 
 1. `traceFinishedLotLineage` 使用的 `production_runs.completed_at / actual_good_bags`、`production_inputs.line_no / green_bean_lot_id / roasted_lot_id`、`roast_batch_inputs.line_no`、杯测字段均在当前 SQLite schema 中存在。
 2. `finished_lots` 的 SKU 关联需要同时读取 `skus` 和 `products`，不能只把 SKU 名称当成完整商品档案。
-3. 现有包装 API `POST /api/production-runs/packaging` 当前请求体只接收一个 `roastedLotId`；尽管底层 `production_inputs` 支持多行和两种原料类型，现有包装表单/API 尚不能据此宣称完整支持多熟豆批次混合投入。需另行审查和扩展生产服务，且必须保留真实投入行。
+3. 包装生产服务/API 已支持 `roastedLotInputs[]` 多行实际投入；Web/iPad 共用包装表单现已提供多批次选择、逐批克数、库存上限和投入总量校验。服务端仍是最终校验方：总克数必须等于合格袋净重总和加已登记损耗，批次必须放行且库存充足。成本单价仍沿用现有表单参数，尚未完成从真实烘焙成本自动回溯，因此不能把包装成本视为已完成自动核算。
 4. `menu-catalog.ts` 是独立固定价目表；其 `productId / skuId` 不能直接等同数据库 `products.id / skus.id`。目前没有经过核实的显式映射，因此商品到真实生产批次的追溯展示应保持关闭，直到映射被明确配置和验证。
 5. `MpGateway` / `MpPreviewStore` 仍是本地预览持久化方案，不得作为多实例 Vercel 正式订单或追溯码存储。
 6. 现有内部成品批次谱系接口只用于工作台授权读取，不是匿名消费者接口。
@@ -131,7 +131,7 @@
 
 1. 修正并测试内部谱系查询：多生豆、多烘焙批次、多熟豆投入、直接生豆投入、demo 数据排除策略、owner 隔离。
 2. 完成菜单 SKU 与生产 SKU 的显式映射；未映射商品不允许显示“可追溯批次”。
-3. 扩展包装生产服务，使多行真实投入关系能被可靠保存；不得以配方计划替代实际投入。
+3. 已完成包装多行真实投入关系保存与 Web/iPad 表单录入；仍需补齐真实成本来源、并发库存扣减验证及服务级集成测试。
 4. 提交追溯码/事件/发布/打印记录迁移草案，完成 SQLite 与 Supabase schema 对齐检查。
 5. 实现内部签发、撤销、PDF 标签和打印审计。
 6. 实现匿名消费者 API 的限流、统一 404、字段白名单和安全测试。
