@@ -24,6 +24,8 @@ export async function DELETE(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
+  const blocked = previewPersistenceUnavailable();
+  if (blocked) return blocked;
   const { id } = await ctx.params;
   return mpResponse(gateway().deleteAddress(req.headers.get("authorization"), id));
 }
