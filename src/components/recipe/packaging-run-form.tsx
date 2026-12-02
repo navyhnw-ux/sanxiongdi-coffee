@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -162,7 +162,7 @@ export function PackagingRunForm({
         <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm">
           <span className="text-text-tertiary">已分配 {allocatedGrams.toLocaleString()} g</span>
           <strong className={totalValid ? "text-foreground" : "text-destructive"}>
-            {totalValid ? "投入量匹配" : `还差 ${remainingGrams.toLocaleString()} g / 超出 ${Math.max(0, allocatedGrams - coffeeNeeded).toLocaleString()} g`}
+            {totalValid ? "投入量匹配" : allocatedGrams < coffeeNeeded ? `还差 ${remainingGrams.toLocaleString()} g` : `超出 ${(allocatedGrams - coffeeNeeded).toLocaleString()} g`}
           </strong>
         </div>
         {!allocationValid && allocations.length > 0 ? <p className="text-sm text-destructive">请检查批次、正整数克数及该批次可用库存。</p> : null}
