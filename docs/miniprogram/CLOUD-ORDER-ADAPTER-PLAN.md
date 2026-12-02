@@ -98,3 +98,23 @@ Every address, order and shipment query must authenticate the consumer session a
 ## 8. Delivery status
 
 This first slice records the schema model and implementation contract only. It does not rename preview storage as cloud storage and does not change a hosted database. The next code slice should implement Edge Function session validation + persistent addresses, then atomic order creation + FIFO reservation. Cancellation, shipment and logistics follow. WeChat Pay remains a separate phase.
+
+
+## Identity hardening update — 2026-12-02
+
+The identity schema draft now includes two trusted-server RPC contracts:
+
+- `mp_set_default_customer_address(account_id, address_id)`: locks the owning consumer account row, verifies the address belongs to that account, clears the previous default, and sets exactly one default in one transaction. A partial unique index on `mp_customer_addresses(account_id) WHERE is_default` is the final integrity guard.
+- `mp_rotate_customer_session(old_refresh_hash, new_token_hash, new_refresh_hash)`: rotates both hashes in one UPDATE, derives the 2-hour / 30-day expiry windows in PostgreSQL, and returns no row when the old refresh token is expired, revoked, already rotated, or its account is disabled. Concurrent refresh attempts using one old token can therefore succeed at most once.
+
+Both functions revoke execution from `PUBLIC`, `anon`, and `authenticated`, and grant execution only to `service_role`. They are SECURITY DEFINER functions in `public`; before Staging, verify their owner, fixed search_path, grants, and behavior with Supabase database advisors. Do not expose these RPCs directly to browser clients.
+
+Important limitations remain:
+
+1. The SQL is still a draft, not an applied migration. Exact column types and schema compatibility have not been verified against the live Staging database.
+2. The existing Next.js routes still call `MpPreviewStore`; this change does not make login, refresh, or address persistence cloud-backed.
+3. The Edge Function gateway has not yet been implemented or deployed. Do not add production credentials or switch routes until the Staging schema and gateway authorization tests exist.
+4. Address create/update/delete still need a complete server-side idempotency design. Default-address writes must call the RPC above rather than emulate it with separate REST updates.
+5. The current identity draft deliberately stores only token hashes. Never persist the raw consumer access/refresh tokens or WeChat `session_key`.
+
+Next implementation gate: validate the identity draft against the exact Staging schema, then implement the trusted Edge Function adapter and route-level tests. No production database or deployment action is authorized by this document.
