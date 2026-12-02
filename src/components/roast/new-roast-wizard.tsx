@@ -7,7 +7,6 @@ import { Loader2 } from "lucide-react";
 import type { GreenLotListItem, Location, RoasterMachine } from "@/domain/catalog";
 import {
   LOCAL_ROAST_DRAFT_KEY,
-  multiLineIssueRefusal,
   parseLocalRoastDraft,
   planRoastLines,
   serializeLocalRoastDraft,
@@ -168,7 +167,6 @@ export function NewRoastWizard({
   }, [lines]);
 
   const plan = plannedLines ? planRoastLines(plannedLines, snapshots) : null;
-  const multiLineBlock = multiLineIssueRefusal(lines.length);
   const busy = phase !== "idle";
   const writesOff = !access.canWrite || submitBlocked;
 
@@ -551,11 +549,6 @@ export function NewRoastWizard({
         </Button>
       </div>
 
-      {multiLineBlock ? (
-        <FormAlert tone="warning" title="多行领料已停用">
-          {multiLineBlock}
-        </FormAlert>
-      ) : null}
       {!access.canWrite ? (
         <FormAlert tone="info" title="只读">
           当前角色不能创建、领料或开始烘焙。本地接口本身仍不校验角色，云端权限这次没有验证。
