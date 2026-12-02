@@ -41,6 +41,7 @@ export function RoastBatchDetailView({
   peers,
   curve,
   cancelAvailable,
+  tabletMode = false,
 }: {
   initial: RoastBatchDetail;
   lotLabels: Record<string, string>;
@@ -48,6 +49,7 @@ export function RoastBatchDetailView({
   curve: CurveReplay | null;
   /** 服务端判断有无可信登录。缺省视为不可用。 */
   cancelAvailable?: boolean;
+  tabletMode?: boolean;
 }) {
   const router = useRouter();
   const access = useStudioAccess();
@@ -171,7 +173,7 @@ export function RoastBatchDetailView({
           tone={roastStatusTone(batch.status)}
         />
         <Link
-          href="/production/roasts"
+          href={tabletMode ? "/tablet/roast" : "/production/roasts"}
           className={cn(
             buttonVariants({ variant: "outline", size: "lg" }),
             "min-h-11",
@@ -179,7 +181,8 @@ export function RoastBatchDetailView({
         >
           批次列表
         </Link>
-        <Link
+        {!tabletMode ? (
+          <Link
           href="/production/live"
           className={cn(
             buttonVariants({ variant: "outline", size: "lg" }),
@@ -188,7 +191,9 @@ export function RoastBatchDetailView({
         >
           现场模式
         </Link>
-        <Link
+        ) : null}
+        {!tabletMode ? (
+          <Link
           href={`/production/roasts/${batch.id}/curve`}
           className={cn(
             buttonVariants({ variant: "outline", size: "lg" }),
@@ -197,7 +202,9 @@ export function RoastBatchDetailView({
         >
           曲线导入与分析
         </Link>
-        <Link
+        ) : null}
+        {!tabletMode ? (
+          <Link
           href={`/production/suggestions/${batch.id}`}
           className={cn(
             buttonVariants({ variant: "outline", size: "lg" }),
@@ -206,6 +213,7 @@ export function RoastBatchDetailView({
         >
           建议引擎
         </Link>
+        ) : null}
       </Toolbar>
 
       {error ? (
