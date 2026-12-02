@@ -39,7 +39,7 @@ export default function OrderDetailPage() {
 
   return (
     <View className="page">
-      <DemoBadge />
+      <DemoBadge label="技术预览 · 订单状态非正式支付" />
       {error ? <Text className="error">{error}</Text> : null}
       {order ? (
         <>
