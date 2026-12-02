@@ -87,7 +87,6 @@ export function PackagingRunForm({
           roastedLotInputs: allocations.map((item) => ({
             roastedLotId: item.lotId,
             quantityGrams: Number(item.grams),
-            unitCostPerGramMinor: 14,
           })),
           title,
           targetBags: goodBags,
@@ -143,6 +142,7 @@ export function PackagingRunForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-semibold text-foreground">熟豆批次投入</h3>
+            <p className="text-xs text-text-tertiary">成本提示：当前熟豆批次尚未关联可核实的单位成本，包装成本报表可能低估；请勿将本次成本视为完整核算结果。</p>
             <p className="text-sm text-text-tertiary">应投入 {coffeeNeeded.toLocaleString()} g（含登记损耗）</p>
           </div>
           <Button type="button" variant="outline" className={controlClass} onClick={addAllocation} disabled={!canAddLot}>
