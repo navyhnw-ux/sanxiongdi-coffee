@@ -10,7 +10,8 @@ export type CartLine = {
   /** 加入购物车时服务端返回的单价文案，只用于展示。 */
   unitPriceText: string;
   quantity: number;
-  availability: "in_stock" | "out_of_stock";
+  /** 不在客户端猜测库存；以服务端订单试算为准。 */
+  availability?: "in_stock" | "out_of_stock";
 };
 
 export function loadCart(): CartLine[] {
@@ -34,7 +35,6 @@ export function addToCart(line: CartLine): void {
   if (existing) {
     existing.quantity = Math.min(99, existing.quantity + line.quantity);
     existing.unitPriceText = line.unitPriceText;
-    existing.availability = line.availability;
   } else {
     lines.push({ ...line, quantity: Math.min(99, Math.max(1, line.quantity)) });
   }
