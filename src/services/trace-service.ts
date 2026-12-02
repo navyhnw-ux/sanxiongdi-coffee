@@ -190,3 +190,162 @@ export function traceFinishedLot(
     },
   ];
 }
+
+
+/**
+ * 成品批次的生产谱系（内部工作台使用）。
+ * 与 traceOrderChain 分离：不读取订单、客户、收件地址或退货信息。
+ */
+export function traceFinishedLotLineage(
+  db: DbHandle,
+  finishedLotId: string,
+  ownerId = LOCAL_OWNER_ID,
+): TraceNode[] | null {
+  const lot = db
+    .prepare(
+      `SELECT f.*, s.name AS sku_name
+       FROM finished_lots f
+       JOIN skus s ON s.id = f.sku_id
+       WHERE f.id = ? AND f.owner_id = ?`,
+    )
+    .get(finishedLotId, ownerId) as Record<string, unknown> | undefined;
+  if (!lot) return null;
+
+  const nodes: TraceNode[] = [{
+    kind: "finished_lot",
+    id: String(lot.id),
+    label: `成品批次 ${lot.lot_code}`,
+    meta: {
+      product: String(lot.sku_name),
+      quality: String(lot.quality_status),
+      bags: Number(lot.on_hand_bags),
+    },
+  }];
+
+  const runId = lot.production_run_id == null ? null : String(lot.production_run_id);
+  if (!runId) return nodes;
+  const run = db
+    .prepare(`SELECT * FROM production_runs WHERE id = ? AND owner_id = ?`)
+    .get(runId, ownerId) as Record<string, unknown> | undefined;
+  if (!run) return nodes;
+
+  nodes.push({
+    kind: "production_run",
+    id: String(run.id),
+    label: `包装生产 ${run.code}`,
+    meta: {
+      status: String(run.status),
+      completedAt: run.completed_at == null ? null : String(run.completed_at),
+      goodBags: run.actual_good_bags == null ? null : Number(run.actual_good_bags),
+    },
+  });
+
+  const inputs = db
+    .prepare(
+      `SELECT * FROM production_inputs
+       WHERE production_run_id = ? ORDER BY line_no ASC`,
+    )
+    .all(runId) as Record<string, unknown>[];
+
+  const seenRoasted = new Set<string>();
+  const seenGreen = new Set<string>();
+  const seenBatches = new Set<string>();
+
+  const addGreenLot = (greenLotId: string, context: string) => {
+    if (seenGreen.has(greenLotId)) return;
+    seenGreen.add(greenLotId);
+    const green = db
+      .prepare(
+        `SELECT g.*, p.origin_country, p.region, p.process_method, p.variety
+         FROM green_bean_lots g
+         JOIN green_bean_profiles p ON p.id = g.profile_id
+         WHERE g.id = ? AND g.owner_id = ?`,
+      )
+      .get(greenLotId, ownerId) as Record<string, unknown> | undefined;
+    if (!green) return;
+    nodes.push({
+      kind: "green_lot",
+      id: String(green.id),
+      label: `生豆 ${green.supplier_lot_code}`,
+      meta: {
+        origin: [green.origin_country, green.region].filter(Boolean).join(" · "),
+        process: green.process_method == null ? null : String(green.process_method),
+        variety: green.variety == null ? null : String(green.variety),
+        receivedDate: green.received_date == null ? null : String(green.received_date),
+        context,
+      },
+    });
+  };
+
+  for (const input of inputs) {
+    if (input.green_bean_lot_id) {
+      addGreenLot(String(input.green_bean_lot_id), "生产直接投入");
+    }
+    if (!input.roasted_lot_id) continue;
+    const roastedId = String(input.roasted_lot_id);
+    if (seenRoasted.has(roastedId)) continue;
+    seenRoasted.add(roastedId);
+
+    const roasted = db
+      .prepare(`SELECT * FROM roasted_lots WHERE id = ? AND owner_id = ?`)
+      .get(roastedId, ownerId) as Record<string, unknown> | undefined;
+    if (!roasted) continue;
+    nodes.push({
+      kind: "roasted_lot",
+      id: String(roasted.id),
+      label: `熟豆批次 ${roasted.lot_code}`,
+      meta: { quality: String(roasted.quality_status) },
+    });
+
+    const cuppings = db
+      .prepare(
+        `SELECT id, status, total_score, quality_decision, submitted_at
+         FROM cupping_sessions
+         WHERE roasted_lot_id = ? AND owner_id = ? AND status = 'submitted'
+         ORDER BY submitted_at DESC`,
+      )
+      .all(roastedId, ownerId) as Record<string, unknown>[];
+    for (const cup of cuppings) {
+      nodes.push({
+        kind: "cupping",
+        id: String(cup.id),
+        label: "已提交杯测",
+        meta: {
+          score: cup.total_score == null ? null : Number(cup.total_score),
+          decision: cup.quality_decision == null ? null : String(cup.quality_decision),
+          submittedAt: cup.submitted_at == null ? null : String(cup.submitted_at),
+        },
+      });
+    }
+
+    const roastId = String(roasted.roast_batch_id);
+    if (!seenBatches.has(roastId)) {
+      seenBatches.add(roastId);
+      const roast = db
+        .prepare(`SELECT * FROM roast_batches WHERE id = ? AND owner_id = ?`)
+        .get(roastId, ownerId) as Record<string, unknown> | undefined;
+      if (roast) {
+        nodes.push({
+          kind: "roast_batch",
+          id: String(roast.id),
+          label: `烘焙批次 ${roast.batch_code}`,
+          meta: {
+            status: String(roast.status),
+            actualInputGrams: roast.actual_input_grams == null ? null : Number(roast.actual_input_grams),
+            dropOutputGrams: roast.drop_output_grams == null ? null : Number(roast.drop_output_grams),
+          },
+        });
+        const greenInputs = db
+          .prepare(
+            `SELECT green_bean_lot_id, planned_grams, issued_grams, returned_grams
+             FROM roast_batch_inputs WHERE roast_batch_id = ? ORDER BY line_no`,
+          )
+          .all(roastId) as Record<string, unknown>[];
+        for (const greenInput of greenInputs) {
+          addGreenLot(String(greenInput.green_bean_lot_id), "烘焙实际领料");
+        }
+      }
+    }
+  }
+  return nodes;
+}
