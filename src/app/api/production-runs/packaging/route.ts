@@ -9,6 +9,11 @@ export async function POST(req: Request) {
     const body = (await req.json()) as {
       packagingBomId?: string;
       roastedLotId?: string;
+      roastedLotInputs?: Array<{
+        roastedLotId: string;
+        quantityGrams: number;
+        unitCostPerGramMinor?: number;
+      }>;
       title?: string;
       targetBags?: number;
       goodBags?: number;
@@ -20,7 +25,7 @@ export async function POST(req: Request) {
     };
     if (
       !body.packagingBomId ||
-      !body.roastedLotId ||
+      (!body.roastedLotId && !body.roastedLotInputs?.length) ||
       !body.title ||
       body.targetBags == null ||
       body.goodBags == null ||
@@ -32,6 +37,7 @@ export async function POST(req: Request) {
       runPackagingProduction(db, {
         packagingBomId: body.packagingBomId,
         roastedLotId: body.roastedLotId,
+        roastedLotInputs: body.roastedLotInputs,
         title: body.title,
         targetBags: body.targetBags,
         goodBags: body.goodBags,
