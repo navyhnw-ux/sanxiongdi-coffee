@@ -1129,7 +1129,7 @@ export class RetailLedger {
         `SELECT id, name, phone, province, city, district, detail, is_default, created_at
          FROM mp_customer_addresses WHERE account_id = ? ORDER BY created_at, id`,
       )
-      .all(accountId) as Array<AddressInput & { id: string; is_default: number; created_at: string }>;
+      .all(accountId) as unknown as Array<AddressInput & { id: string; is_default: number; created_at: string }>;
     return rows.map((row) => ({
       id: row.id,
       name: row.name,

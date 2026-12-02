@@ -11,8 +11,8 @@ export type ConsumerBackend =
  * 生产、显式禁止临时存储、或已经配置云端工作室时，不能再把消费者身份和订单写进本地预览文件。
  * 只有 HTTPS 云端网关算正式入口。本地 SQLite 仅在未配置云端的开发/测试里和 Web、平板共用。
  */
-export function readMpCloudGatewayUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  const raw = env.MP_CLOUD_GATEWAY_URL?.trim() ?? "";
+export function readMpCloudGatewayUrl(env?: { MP_CLOUD_GATEWAY_URL?: string }): string | null {
+  const raw = (env ?? process.env).MP_CLOUD_GATEWAY_URL?.trim() ?? "";
   if (!raw) return null;
   try {
     const url = new URL(raw);
@@ -25,7 +25,7 @@ export function readMpCloudGatewayUrl(env: NodeJS.ProcessEnv = process.env): str
 }
 
 export function selectConsumerBackend(env: NodeJS.ProcessEnv = process.env): ConsumerBackend {
-  const cloud = readMpCloudGatewayUrl(env);
+  const cloud = readMpCloudGatewayUrl({ MP_CLOUD_GATEWAY_URL: env.MP_CLOUD_GATEWAY_URL });
   const durableRequired =
     env.NODE_ENV === "production" ||
     env.MP_ALLOW_EPHEMERAL_PERSISTENCE === "0" ||

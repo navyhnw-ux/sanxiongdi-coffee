@@ -13,6 +13,7 @@ export type DomainErrorCode =
   | "NOT_FOUND"
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
+  | "COST_UNAVAILABLE"
   | "RPC_FAILED";
 
 export type Result<T> =

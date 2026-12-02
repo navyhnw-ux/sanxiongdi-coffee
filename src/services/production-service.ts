@@ -754,7 +754,11 @@ const resolvedRoastedInputs: Array<{
       });
     }
 
-    if (resolvedRoastedInputs.some((item) => item.unitCostPerGramMinor < 0)) {\n      return err("COST_UNAVAILABLE", "部分熟豆批次无法从真实烘焙领料成本计算单位成本；请先补齐生豆入库成本与烘焙出豆记录，再进行包装。");\n    }\n\n    const materialsResolved: Array<{
+    if (resolvedRoastedInputs.some((item) => item.unitCostPerGramMinor < 0)) {
+      return err("COST_UNAVAILABLE", "部分熟豆批次无法从真实烘焙领料成本计算单位成本；请先补齐生豆入库成本与烘焙出豆记录，再进行包装。");
+    }
+
+    const materialsResolved: Array<{
       need: (typeof req.value.materials)[number];
       mat: Record<string, unknown>;
     }> = [];
