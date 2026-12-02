@@ -86,6 +86,7 @@ export default function HomePage() {
             </View>
           ))}
         </View>
+        <Text className="trace-action" onClick={() => Taro.navigateTo({ url: "/pages/trace/index" })}>扫码查看咖啡档案 <Text>↗</Text></Text>
       </View>
       <View className="home-footer">
         <Text className="footer-wordmark">THREE BROTHERS</Text>
