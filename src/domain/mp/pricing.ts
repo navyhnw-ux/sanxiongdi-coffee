@@ -7,7 +7,7 @@ export type CatalogSku = {
   productName: string;
   name: string;
   netWeightGrams: number;
-  unitLabel: "袋";
+  unitLabel: "袋" | "盒";
   priceMinor: number;
   availability: Availability;
   minOrderQty: number;
@@ -70,10 +70,10 @@ export function parseOrderItems(
     }
     const quantity = row.quantity;
     if (typeof quantity !== "number" || !Number.isInteger(quantity)) {
-      return mpErr("INVALID_INPUT", "数量必须是整数袋");
+      return mpErr("INVALID_INPUT", "数量必须是整数");
     }
     if (quantity < 1 || quantity > 99) {
-      return mpErr("INVALID_INPUT", "数量须为 1 到 99 袋");
+      return mpErr("INVALID_INPUT", "数量须为 1 到 99");
     }
     parsed.push({ skuId: row.skuId.trim(), quantity });
   }
@@ -92,8 +92,8 @@ export function quoteFromCatalog(
   const issues: Array<{ skuId: string; message: string }> = [];
   for (const item of items) {
     const sku = findSku(item.skuId);
-    if (!sku || sku.unitLabel !== "袋") {
-      return mpErr("PRODUCT_UNAVAILABLE", "商品未上架或不是整袋规格", {
+    if (!sku || (sku.unitLabel !== "袋" && sku.unitLabel !== "盒")) {
+      return mpErr("PRODUCT_UNAVAILABLE", "商品未上架", {
         skuId: item.skuId,
       });
     }

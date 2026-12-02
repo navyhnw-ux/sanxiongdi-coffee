@@ -29,7 +29,7 @@ export default function OrdersPage() {
 
   return (
     <View className="page">
-      <DemoBadge />
+      <DemoBadge label="售价清单" />
       <Text className="page-title">订单</Text>
       {!loggedIn ? (
         <View onClick={() => Taro.switchTab({ url: "/pages/mine/index" })}>

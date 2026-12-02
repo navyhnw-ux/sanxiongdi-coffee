@@ -2,6 +2,7 @@ import { randomBytes, createHash } from "node:crypto";
 import type { OrderStatus } from "@/domain/order";
 import type { AddressInput } from "@/domain/mp/address";
 import type { PricedLine } from "@/domain/mp/pricing";
+import type { PublicStage } from "@/domain/mp/stages";
 import type { PaymentStatus } from "@/domain/mp/types";
 
 export type ConsumerAccount = {
@@ -37,6 +38,7 @@ export type OrderRecord = {
   status: OrderStatus;
   channel: "miniprogram";
   paymentStatus: PaymentStatus;
+  publicStage: PublicStage;
   lines: PricedLine[];
   address: AddressInput;
   buyerNote: string;
@@ -68,6 +70,9 @@ export class MpPreviewStore {
   readonly addresses = new Map<string, AddressRecord>();
   readonly orders = new Map<string, OrderRecord>();
   readonly idempotency = new Map<string, IdempotencyRecord>();
+  /** 官方品种是否对顾客开放下单。缺省为开放。价格不可改。 */
+  readonly offered = new Map<string, boolean>();
+  onChange?: () => void;
   private readonly hits = new Map<string, number[]>();
   private readonly now: () => number;
   readonly rateLimit: boolean;
@@ -79,6 +84,14 @@ export class MpPreviewStore {
 
   clock(): number {
     return this.now();
+  }
+
+  touch(): void {
+    this.onChange?.();
+  }
+
+  isOffered(productId: string): boolean {
+    return this.offered.get(productId) !== false;
   }
 
   allow(bucket: string, limit: number, windowMs: number): boolean {
@@ -109,6 +122,7 @@ export class MpPreviewStore {
       revoked: false,
     });
     this.refreshIndex.set(refreshHash, tokenHash);
+    this.touch();
     return { session, refreshToken, expiresAt: new Date(expiresAt).toISOString() };
   }
 

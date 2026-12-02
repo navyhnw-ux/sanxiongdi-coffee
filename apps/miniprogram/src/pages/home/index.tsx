@@ -1,7 +1,7 @@
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, PhotoFrame, ServerPrice, Stock, originText } from "../../components/ui";
+import { DemoBadge, PhotoFrame, ServerPrice } from "../../components/ui";
 import { api, type HomeContent } from "../../services/api";
 
 export default function HomePage() {
@@ -25,7 +25,7 @@ export default function HomePage() {
 
   return (
     <View className="page">
-      <DemoBadge label={home?.demoLabel} />
+      <DemoBadge label={home?.menuLabel} />
       <View className="mast">
         <View>
           <Text className="kicker">三兄弟</Text>
@@ -35,7 +35,9 @@ export default function HomePage() {
           购物袋
         </Text>
       </View>
-      <Text className="lede">应季鲜豆。自家烘焙。小批次。</Text>
+      <Text className="lede">{home?.story || "应季鲜豆。自家烘焙。小批次。"}</Text>
+      {home?.prebakeNote ? <Text className="muted">{home.prebakeNote}</Text> : null}
+      {home?.guidance ? <Text className="muted">{home.guidance}</Text> : null}
       <View className="index-row">
         {(home?.blocks ?? [
           { id: "seasonal", title: "应季鲜豆" },
@@ -62,9 +64,9 @@ export default function HomePage() {
           >
             <PhotoFrame />
             <Text className="tile-name">{product.name}</Text>
-            {originText(product.origin) ? <Text className="tile-meta">{originText(product.origin)}</Text> : null}
+            {product.nameEn ? <Text className="tile-meta">{product.nameEn}</Text> : null}
+            {product.bakeLevel ? <Text className="tile-meta">{product.bakeLevel}</Text> : null}
             <ServerPrice text={product.priceFromText} />
-            <Stock value={product.availability} />
           </View>
         ))}
       </View>

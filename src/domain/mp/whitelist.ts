@@ -1,5 +1,5 @@
 const FORBIDDEN_KEY =
-  /(cost|supplier|recipe|ratio|cupping|owner_?id|studio_?id|session_?key|app_?secret|service_?role|flavor_direction|internal_?note|roast|released_?bags|reserved_?bags|on_?hand|stock_?qty|green_bean|bom)/i;
+  /(cost|supplier|recipe|ratio|cupping|owner_?id|studio_?id|session_?key|app_?secret|service_?role|flavor_direction|internal_?note|roastCurve|roastParameter|roastProfile|released_?bags|reserved_?bags|on_?hand|stock_?qty|green_bean|bom)/i;
 
 export function findForbiddenKeys(value: unknown, path = "$"): string[] {
   if (Array.isArray(value)) {

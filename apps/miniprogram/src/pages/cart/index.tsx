@@ -1,7 +1,7 @@
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, Empty, ServerPrice, Stock } from "../../components/ui";
+import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
 import { api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -43,7 +43,7 @@ export default function CartPage() {
 
   return (
     <View className="page">
-      <DemoBadge label={preview?.demoLabel} />
+      <DemoBadge label="售价清单" />
       <Text className="page-title">购物袋</Text>
       <Text className="muted">合计在确认订单时由服务器计算。袋子只留在这台设备上。</Text>
       {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
@@ -55,7 +55,6 @@ export default function CartPage() {
               <Text className="line-name">{line.productName}</Text>
               <Text className="muted">{line.skuName}</Text>
               <ServerPrice text={priced?.lineTotalText || line.unitPriceText} />
-              <Stock value={priced?.availability || line.availability} />
             </View>
             <View className="stepper">
               <Button className="stepper-btn" onClick={() => change(line.skuId, line.quantity - 1)}>

@@ -40,7 +40,7 @@ function place(app: MpGateway, session: string, key: string, extra: Record<strin
   expect(created.ok).toBe(true);
   if (!created.ok) throw new Error("address failed");
   const preview = app.previewOrder(auth(session), {
-    items: [{ skuId: "demo_bean_a_250", quantity: 2, unitPriceMinor: 1 }],
+    items: [{ skuId: "rock_blend_1_227", quantity: 2, unitPriceMinor: 1 }],
     addressId: created.value.address.id,
   });
   expect(preview.ok).toBe(true);
@@ -48,7 +48,7 @@ function place(app: MpGateway, session: string, key: string, extra: Record<strin
   return app.createOrder(
     auth(session),
     {
-      items: [{ skuId: "demo_bean_a_250", quantity: 2, unitPriceMinor: 1, priceMinor: 1 }],
+      items: [{ skuId: "rock_blend_1_227", quantity: 2, unitPriceMinor: 1, priceMinor: 1 }],
       addressId: created.value.address.id,
       buyerNote: "少放单",
       expectedTotalMinor: preview.value.totalMinor,
@@ -77,7 +77,7 @@ describe("mp preview gateway", () => {
     const rejected = app.createOrder(
       auth(session.session),
       {
-        items: [{ skuId: "demo_bean_a_250", quantity: 2, unitPriceMinor: 1 }],
+        items: [{ skuId: "rock_blend_1_227", quantity: 2, unitPriceMinor: 1 }],
         addressId: created.value.address.id,
         expectedTotalMinor: 1,
       },
@@ -86,22 +86,23 @@ describe("mp preview gateway", () => {
     expect(rejected.ok).toBe(false);
     if (rejected.ok) return;
     expect(rejected.error.code).toBe("PRICE_CHANGED");
-    expect(rejected.error.details).toMatchObject({ totalMinor: 13600, totalText: "¥136.00" });
+    expect(rejected.error.details).toMatchObject({ totalMinor: 9160, totalText: "¥91.60" });
     expect(app.store.orders.size).toBe(0);
 
     const accepted = app.createOrder(
       auth(session.session),
       {
-        items: [{ skuId: "demo_bean_a_250", quantity: 2, unitPriceMinor: 1 }],
+        items: [{ skuId: "rock_blend_1_227", quantity: 2, unitPriceMinor: 1 }],
         addressId: created.value.address.id,
-        expectedTotalMinor: 13600,
+        expectedTotalMinor: 9160,
       },
       "order-key-02",
     );
     expect(accepted.ok).toBe(true);
     if (!accepted.ok) return;
-    expect(accepted.value.order.items[0]?.unitPriceMinor).toBe(6800);
-    expect(accepted.value.order.totalMinor).toBe(13600);
+    expect(accepted.value.order.items[0]?.unitPriceMinor).toBe(4580);
+    expect(accepted.value.order.totalMinor).toBe(9160);
+    expect(accepted.value.order.publicStage).toBe("已下单");
     expect(accepted.value.order.paymentStatus).toBe("offline_pending");
     expect(accepted.value.order.externalStatus).toBe("待商家确认");
     expect(accepted.value.order.paymentStatusLabel).not.toContain("已支付");
@@ -124,9 +125,9 @@ describe("mp preview gateway", () => {
     const mismatch = app.createOrder(
       auth(session.session),
       {
-        items: [{ skuId: "demo_bean_a_500", quantity: 1 }],
+        items: [{ skuId: "rock_blend_1_454", quantity: 1 }],
         addressId: addresses.value.items[0]?.id,
-        expectedTotalMinor: 12800,
+        expectedTotalMinor: 6600,
       },
       "order-key-same",
     );
@@ -160,7 +161,7 @@ describe("mp preview gateway", () => {
     const app = gateway();
     const session = login(app, "buyer-c");
     const catalog = app.catalog({});
-    const detail = app.product("demo_bean_a");
+    const detail = app.product("kitano_blend");
     const home = app.home();
     const order = place(app, session.session, "order-key-white");
     const wx = await app.wxLogin(
@@ -184,12 +185,38 @@ describe("mp preview gateway", () => {
       expect(json).not.toContain("super-secret-value");
       expect(json).not.toContain("session-key-must-stay");
     }
-    expect(catalog.ok && catalog.value.demoLabel).toBe("演示数据");
+    expect(catalog.ok && catalog.value.menuLabel).toBe("售价清单");
+    expect(catalog.ok && catalog.value.items).toHaveLength(7);
     expect(wx.ok).toBe(true);
     if (!wx.ok) return;
     expect(wx.value.account).not.toHaveProperty("sessionKey");
     expect(wx.value.account.kind).toBe("consumer");
     expect(wx.value.account).not.toHaveProperty("role");
+  });
+
+  it("lets the merchant advance public stages and hide a menu item", () => {
+    const app = gateway();
+    const session = login(app, "buyer-stage");
+    const created = place(app, session.session, "order-key-stage");
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const skipped = app.merchantAdvance(created.value.order.id, "烘焙完成");
+    expect(skipped.ok).toBe(false);
+    const accepted = app.merchantAdvance(created.value.order.id, "已接单");
+    expect(accepted.ok).toBe(true);
+    const seen = app.getOrder(auth(session.session), created.value.order.id);
+    expect(seen.ok).toBe(true);
+    if (!seen.ok) return;
+    expect(seen.value.order.externalStatus).toBe("已接单");
+    expect(seen.value.order.stages.map((stage) => stage.reached)).toEqual([true, true, false, false, false]);
+    expect(JSON.stringify(seen.value.order)).not.toContain("cupping");
+    const hidden = app.merchantSetOffered("ethiopia_yirgacheffe", false);
+    expect(hidden.ok).toBe(true);
+    expect(app.product("ethiopia_yirgacheffe").ok).toBe(false);
+    const listed = app.catalog({});
+    expect(listed.ok).toBe(true);
+    if (!listed.ok) return;
+    expect(listed.value.items.some((item) => item.productId === "ethiopia_yirgacheffe")).toBe(false);
   });
 
   it("does not let a consumer identity read studio members", () => {

@@ -25,7 +25,7 @@ describe("mp routes", () => {
     const listed = await catalog(new Request("http://localhost/api/mp/v1/catalog/products"));
     expect(listed.status).toBe(200);
     const catalogJson = await listed.json();
-    expect(catalogJson.value.demoLabel).toBe("演示数据");
+    expect(catalogJson.value.menuLabel).toBe("售价清单");
     expect(findForbiddenKeys(catalogJson)).toEqual([]);
     expect(findForbiddenJsonTokens(JSON.stringify(catalogJson))).toEqual([]);
 
@@ -60,17 +60,18 @@ describe("mp routes", () => {
       jsonRequest(
         "http://localhost/api/mp/v1/orders",
         {
-          items: [{ skuId: "demo_bean_a_250", quantity: 1, unitPriceMinor: 100 }],
+          items: [{ skuId: "rock_blend_1_227", quantity: 1, unitPriceMinor: 100 }],
           addressId: addressBody.value.address.id,
-          expectedTotalMinor: 6800,
+          expectedTotalMinor: 4580,
         },
         { authorization: `Bearer ${sessionA}`, "idempotency-key": "route-order-01" },
       ),
     );
     expect(created.status).toBe(201);
     const orderBody = await created.json();
-    expect(orderBody.value.order.totalText).toBe("¥68.00");
-    expect(orderBody.value.order.items[0].unitPriceMinor).toBe(6800);
+    expect(orderBody.value.order.totalText).toBe("¥45.80");
+    expect(orderBody.value.order.items[0].unitPriceMinor).toBe(4580);
+    expect(orderBody.value.order.publicStage).toBe("已下单");
 
     const foreign = await getOrder(
       new Request("http://localhost/api/mp/v1/orders/" + orderBody.value.order.id, {

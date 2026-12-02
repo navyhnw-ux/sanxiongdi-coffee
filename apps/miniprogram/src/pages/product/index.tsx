@@ -1,7 +1,7 @@
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 import { useEffect, useState } from "react";
-import { DemoBadge, Field, PhotoFrame, ServerPrice, Stock, originText } from "../../components/ui";
+import { DemoBadge, PhotoFrame, ServerPrice } from "../../components/ui";
 import { api, type ProductDetail } from "../../services/api";
 import { addToCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -22,7 +22,7 @@ export default function ProductPage() {
         return;
       }
       try {
-        const value = await api<{ demoLabel: string; product: ProductDetail }>(
+        const value = await api<{ menuLabel: string; product: ProductDetail }>(
           `/api/mp/v1/catalog/products/${productId}`,
           { auth: false },
         );
@@ -40,10 +40,10 @@ export default function ProductPage() {
   }, [productId]);
 
   const sku = product?.skus.find((item) => item.skuId === skuId);
-  const canBuy = Boolean(sku && sku.availability === "in_stock");
+  const canBuy = Boolean(sku);
 
   function remember() {
-    if (!product || !sku || !canBuy) return false;
+    if (!product || !sku) return false;
     addToCart({
       skuId: sku.skuId,
       productId: product.productId,
@@ -51,30 +51,23 @@ export default function ProductPage() {
       skuName: sku.name,
       unitPriceText: sku.priceText,
       quantity: qty,
-      availability: sku.availability,
+      availability: "in_stock",
     });
     return true;
   }
 
   return (
     <View className="page">
-      <DemoBadge label={product?.demoLabel} />
+      <DemoBadge label={product?.menuLabel} />
       <PhotoFrame tall />
       {error ? <Text className="error">{error}</Text> : null}
       {product ? (
         <>
-          <Text className="kicker">{product.priceLabel || "零售"}</Text>
+          <Text className="kicker">{product.bakeLevel || product.priceLabel || "零售"}</Text>
           <Text className="h1">{product.name}</Text>
-          <View className="head-row">
-            <ServerPrice large text={sku?.priceText || product.priceFromText} />
-            <Stock value={sku?.availability || product.availability} />
-          </View>
+          {product.nameEn ? <Text className="muted">{product.nameEn}</Text> : null}
+          <ServerPrice large text={sku?.priceText || product.priceFromText} />
           {product.description ? <Text className="prose">{product.description}</Text> : null}
-          <Field label="产区" value={originText(product.origin)} />
-          <Field label="处理法" value={product.process} />
-          {product.flavorTags && product.flavorTags.length > 0 ? (
-            <Field label="风味" value={product.flavorTags.join("、")} />
-          ) : null}
           <Text className="section-label">规格</Text>
           <View className="sku-list">
             {product.skus.map((item) => (
@@ -83,7 +76,7 @@ export default function ProductPage() {
                 className={item.skuId === skuId ? "sku on" : "sku"}
                 onClick={() => setSkuId(item.skuId)}
               >
-                {item.name}
+                {item.name} {item.priceText}
               </Button>
             ))}
           </View>

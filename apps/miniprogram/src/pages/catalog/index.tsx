@@ -1,7 +1,7 @@
 import { Button, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, Empty, PhotoFrame, ServerPrice, Stock, originText } from "../../components/ui";
+import { DemoBadge, Empty, PhotoFrame, ServerPrice } from "../../components/ui";
 import { api, type CatalogItem } from "../../services/api";
 
 export default function CatalogPage() {
@@ -9,17 +9,17 @@ export default function CatalogPage() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [label, setLabel] = useState("演示数据");
+  const [label, setLabel] = useState("售价清单");
 
   async function load(query: string) {
     setLoading(true);
     setError("");
     try {
-      const value = await api<{ demoLabel: string; items: CatalogItem[] }>(
+      const value = await api<{ menuLabel: string; items: CatalogItem[] }>(
         `/api/mp/v1/catalog/products?limit=20${query ? `&q=${encodeURIComponent(query)}` : ""}`,
         { auth: false },
       );
-      setLabel(value.demoLabel);
+      setLabel(value.menuLabel);
       setItems(value.items);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "目录加载失败");
@@ -65,10 +65,9 @@ export default function CatalogPage() {
           >
             <PhotoFrame />
             <Text className="tile-name">{product.name}</Text>
-            {originText(product.origin) ? <Text className="tile-meta">{originText(product.origin)}</Text> : null}
-            {product.process ? <Text className="tile-meta">{product.process}</Text> : null}
+            {product.nameEn ? <Text className="tile-meta">{product.nameEn}</Text> : null}
+            {product.bakeLevel ? <Text className="tile-meta">{product.bakeLevel}</Text> : null}
             <ServerPrice text={product.priceFromText} />
-            <Stock value={product.availability} />
           </View>
         ))}
       </View>

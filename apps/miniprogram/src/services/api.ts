@@ -6,15 +6,11 @@ export type Availability = "in_stock" | "out_of_stock";
 export type CatalogItem = {
   productId: string;
   name: string;
-  demo: true;
-  demoLabel: string;
-  category?: string;
-  flavorTags?: string[];
-  origin?: { country?: string; region?: string };
-  process?: string;
+  nameEn?: string;
+  menuLabel: string;
+  bakeLevel?: string;
   priceFromText: string;
   priceLabel?: string;
-  availability: Availability;
 };
 
 export type SkuItem = {
@@ -24,7 +20,6 @@ export type SkuItem = {
   unitLabel: string;
   priceText: string;
   priceKind: string;
-  availability: Availability;
   minOrderQty: number;
 };
 
@@ -34,11 +29,12 @@ export type ProductDetail = CatalogItem & {
 };
 
 export type HomeContent = {
-  demo: true;
-  demoLabel: string;
+  menuLabel: string;
   title: string;
   story: string;
-  blocks: Array<{ id: string; title: string; body: string }>;
+  prebakeNote: string;
+  guidance: string;
+  blocks: Array<{ id: string; title: string }>;
   products: CatalogItem[];
 };
 
@@ -64,8 +60,7 @@ export type PreviewLine = {
 };
 
 export type PreviewValue = {
-  demo: true;
-  demoLabel: string;
+  menuLabel?: string;
   lines: PreviewLine[];
   subtotalText: string;
   shippingFeeText: string;
@@ -80,6 +75,9 @@ export type PublicOrder = {
   id: string;
   code: string;
   externalStatus: string;
+  publicStage: string;
+  stages?: Array<{ label: string; reached: boolean }>;
+  guidance?: string;
   paymentStatus: string;
   paymentStatusLabel: string;
   items: PreviewLine[];

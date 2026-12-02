@@ -101,7 +101,8 @@ export default async function RootLayout({
     pathname === "/login" ||
     pathname === "/welcome" ||
     pathname.startsWith("/invite") ||
-    pathname.startsWith("/auth");
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/tablet");
 
   return (
     <html lang="zh-CN">

@@ -2,18 +2,20 @@ import { randomBytes } from "node:crypto";
 import { parseAddressInput, parseIdempotencyKey, type AddressInput } from "@/domain/mp/address";
 import { consumerMayReadStudioMembers } from "@/domain/mp/access";
 import {
-  DEMO_LABEL,
-  DEMO_PRODUCTS,
-  findDemoProduct,
-  findDemoSku,
+  MENU_LABEL,
+  MENU_PRODUCTS,
+  findMenuProduct,
+  findMenuSku,
   toPublicCatalogItem,
   toPublicProductDetail,
   type PublicCatalogItem,
   type PublicProductDetail,
-} from "@/domain/mp/demo-catalog";
+} from "@/domain/mp/menu-catalog";
 import { hashAddressWrite, hashCancel, hashOrderCreate } from "@/domain/mp/hash";
-import { demoHomeContent } from "@/domain/mp/home-copy";
+import { menuHomeContent } from "@/domain/mp/home-copy";
+import { customerHeadline, isPublicStage, nextPublicStage, stageTrack, type PublicStage } from "@/domain/mp/stages";
 import { formatCnyMinor } from "@/domain/mp/money";
+import { REST_GUIDANCE } from "@/domain/mp/menu-catalog";
 import {
   assertExpectedTotal,
   parseOrderItems,
@@ -21,7 +23,6 @@ import {
   type CatalogSku,
   type PriceQuote,
 } from "@/domain/mp/pricing";
-import { canConsumerCancel, externalOrderStatus } from "@/domain/mp/status";
 import { mpErr, mpOk, type MpResult, type PaymentStatus } from "@/domain/mp/types";
 import {
   exchangeWechatCode,
@@ -53,11 +54,9 @@ export type LoginValue = {
   account: PublicAccount;
 };
 
-const PAYMENT_LABEL = "未付款 · 待商家确认";
-
 /**
- * 预览网关：内存目录与订单，不连接 Supabase，不创建 auth.users，不写入 studio_members。
- * 进程重启后订单消失。正式价格表和客户表未就绪，目录固定为演示数据。
+ * 预览网关：官方价目 + 本地预览订单。不连接 Supabase，不创建 auth.users。
+ * 单例可把状态写到 .data，供 Web、平板和小程序共享；不写托管库。
  */
 export class MpGateway {
   constructor(readonly store = new MpPreviewStore()) {}
@@ -161,37 +160,71 @@ export class MpGateway {
   }
 
   home() {
-    return mpOk(demoHomeContent());
+    return mpOk(menuHomeContent(this.visibleProducts()));
   }
 
   catalog(query: { category?: string; q?: string; cursor?: string; limit?: string }): MpResult<{
-    demo: true;
-    demoLabel: typeof DEMO_LABEL;
+    menuLabel: typeof MENU_LABEL;
     items: PublicCatalogItem[];
     nextCursor: string | null;
   }> {
     const limit = clampLimit(query.limit);
     const offset = decodeCursor(query.cursor);
-    const category = query.category?.trim();
     const q = query.q?.trim().toLowerCase();
-    const filtered = DEMO_PRODUCTS.filter((product) => {
-      if (category && product.category !== category) return false;
-      if (q && !product.name.toLowerCase().includes(q)) return false;
-      return true;
+    const filtered = this.visibleProducts().filter((product) => {
+      if (!q) return true;
+      return `${product.name} ${product.nameEn}`.toLowerCase().includes(q);
     }).map(toPublicCatalogItem);
     const items = filtered.slice(offset, offset + limit);
     const next = offset + limit < filtered.length ? String(offset + limit) : null;
-    return mpOk({ demo: true, demoLabel: DEMO_LABEL, items, nextCursor: next });
+    return mpOk({ menuLabel: MENU_LABEL, items, nextCursor: next });
   }
 
-  product(productId: string): MpResult<{ demo: true; demoLabel: typeof DEMO_LABEL; product: PublicProductDetail }> {
-    const product = findDemoProduct(productId);
-    if (!product) return mpErr("NOT_FOUND", "找不到商品");
+  product(productId: string): MpResult<{ menuLabel: typeof MENU_LABEL; product: PublicProductDetail }> {
+    const product = findMenuProduct(productId);
+    if (!product || !this.store.isOffered(productId)) return mpErr("NOT_FOUND", "找不到商品");
     return mpOk({
-      demo: true,
-      demoLabel: DEMO_LABEL,
+      menuLabel: MENU_LABEL,
       product: toPublicProductDetail(product),
     });
+  }
+
+  merchantCatalog() {
+    return {
+      menuLabel: MENU_LABEL,
+      items: MENU_PRODUCTS.map((product) => ({
+        ...toPublicCatalogItem(product),
+        offered: this.store.isOffered(product.productId),
+      })),
+    };
+  }
+
+  merchantSetOffered(productId: string, offered: boolean): MpResult<{ productId: string; offered: boolean }> {
+    if (!findMenuProduct(productId)) return mpErr("NOT_FOUND", "价目上没有这个品种");
+    this.store.offered.set(productId, offered);
+    this.store.touch();
+    return mpOk({ productId, offered });
+  }
+
+  merchantOrders() {
+    return {
+      items: [...this.store.orders.values()]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(toMerchantOrder),
+    };
+  }
+
+  merchantAdvance(orderId: string, stage: unknown): MpResult<{ order: MerchantOrder }> {
+    const order = this.store.orders.get(orderId);
+    if (!order || order.status === "cancelled") return mpErr("NOT_FOUND", "找不到可推进的订单");
+    if (!isPublicStage(stage)) return mpErr("INVALID_INPUT", "进度阶段不正确");
+    const expected = nextPublicStage(order.publicStage);
+    if (stage !== expected) {
+      return mpErr("CONFLICT", expected ? `只能推进到${expected}` : "已经是最后阶段");
+    }
+    order.publicStage = stage;
+    this.store.touch();
+    return mpOk({ order: toMerchantOrder(order) });
   }
 
   listAddresses(authorization: string | null): MpResult<{ items: PublicAddress[] }> {
@@ -225,6 +258,7 @@ export class MpGateway {
     }
     const address = this.insertAddress(account.value.id, parsed.value);
     this.store.idempotency.set(scope, { hash, addressId: address.id });
+    this.store.touch();
     return mpOk({ address: toPublicAddress(address), idempotent: false });
   }
 
@@ -260,6 +294,7 @@ export class MpGateway {
     existing.isDefault = parsed.value.isDefault;
     if (parsed.value.isDefault) this.clearDefault(account.value.id, existing.id);
     this.store.idempotency.set(scope, { hash, addressId: existing.id });
+    this.store.touch();
     return mpOk({ address: toPublicAddress(existing), idempotent: false });
   }
 
@@ -269,6 +304,7 @@ export class MpGateway {
     const existing = this.ownAddress(account.value.id, addressId);
     if (!existing) return mpErr("NOT_FOUND", "找不到地址");
     this.store.addresses.delete(existing.id);
+    this.store.touch();
     return mpOk({ deleted: true });
   }
 
@@ -278,9 +314,8 @@ export class MpGateway {
     const built = this.buildQuote(body);
     if (!built.ok) return built;
     return mpOk({
-      demo: true,
-      demoLabel: DEMO_LABEL,
-      persistence: "preview-memory",
+      menuLabel: MENU_LABEL,
+      persistence: "local-preview" as const,
       ...built.value.quote,
     });
   }
@@ -324,8 +359,7 @@ export class MpGateway {
       return mpOk({
         order: toPublicOrder(existing),
         idempotent: true,
-        demo: true,
-        persistence: "preview-memory",
+        persistence: "local-preview" as const,
       });
     }
     const expected = assertExpectedTotal(built.value.quote, expectedRaw);
@@ -343,6 +377,7 @@ export class MpGateway {
       status: "draft",
       channel: "miniprogram",
       paymentStatus: "offline_pending",
+      publicStage: "已下单",
       lines: built.value.quote.lines,
       address: snapshotAddress(address),
       buyerNote: buyerNote.value,
@@ -353,23 +388,23 @@ export class MpGateway {
     };
     this.store.orders.set(order.id, order);
     this.store.idempotency.set(scope, { hash, orderId: order.id });
+    this.store.touch();
     return mpOk({
       order: toPublicOrder(order),
       idempotent: false,
-      demo: true,
-      persistence: "preview-memory",
+      persistence: "local-preview" as const,
     });
   }
 
-  listOrders(authorization: string | null, status: string | null): MpResult<{ demo: true; items: PublicOrder[] }> {
+  listOrders(authorization: string | null, status: string | null): MpResult<{ items: PublicOrder[] }> {
     const account = this.requireAccount(authorization);
     if (!account.ok) return account;
     const items = [...this.store.orders.values()]
       .filter((order) => order.accountId === account.value.id)
-      .filter((order) => !status || externalOrderStatus(order) === status)
+      .filter((order) => !status || toPublicOrder(order).externalStatus === status)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(toPublicOrder);
-    return mpOk({ demo: true, items });
+    return mpOk({ items });
   }
 
   getOrder(authorization: string | null, orderId: string): MpResult<{ order: PublicOrder }> {
@@ -400,12 +435,13 @@ export class MpGateway {
       }
       return mpOk({ order: toPublicOrder(order), idempotent: true });
     }
-    if (!canConsumerCancel(externalOrderStatus(order))) {
-      return mpErr("CONFLICT", "当前状态不能取消");
+    if (order.publicStage !== "已下单") {
+      return mpErr("CONFLICT", "商家已接单，不能取消");
     }
     order.status = "cancelled";
     order.cancelledAt = new Date(this.store.clock()).toISOString();
     this.store.idempotency.set(scope, { hash, orderId: order.id });
+    this.store.touch();
     return mpOk({ order: toPublicOrder(order), idempotent: false });
   }
 
@@ -421,7 +457,7 @@ export class MpGateway {
     const raw = asRecord(body);
     const items = parseOrderItems(raw?.items);
     if (!items.ok) return items;
-    const quote = quoteFromCatalog((skuId) => catalogSku(skuId), items.value);
+    const quote = quoteFromCatalog((skuId) => this.skuForSale(skuId), items.value);
     if (!quote.ok) return quote;
     const addressId = raw?.addressId;
     if (addressId !== undefined && addressId !== null && typeof addressId !== "string") {
@@ -456,6 +492,26 @@ export class MpGateway {
     return address;
   }
 
+  private visibleProducts() {
+    return MENU_PRODUCTS.filter((product) => this.store.isOffered(product.productId));
+  }
+
+  private skuForSale(skuId: string): CatalogSku | undefined {
+    const found = findMenuSku(skuId);
+    if (!found || !this.store.isOffered(found.product.productId)) return undefined;
+    return {
+      skuId: found.skuId,
+      productId: found.product.productId,
+      productName: found.product.name,
+      name: found.name,
+      netWeightGrams: found.netWeightGrams,
+      unitLabel: found.unitLabel,
+      priceMinor: found.priceMinor,
+      availability: "in_stock",
+      minOrderQty: found.minOrderQty,
+    };
+  }
+
   private requireAccount(authorization: string | null): MpResult<ConsumerAccount> {
     const token = bearer(authorization);
     if (!token || !token.startsWith("mps_")) return mpErr("UNAUTHENTICATED", "请先登录");
@@ -487,10 +543,12 @@ export type PublicAddress = {
 export type PublicOrder = {
   id: string;
   code: string;
-  externalStatus: ReturnType<typeof externalOrderStatus>;
+  externalStatus: string;
+  publicStage: PublicStage;
+  stages: Array<{ label: PublicStage; reached: boolean }>;
   paymentStatus: PaymentStatus;
   paymentStatusLabel: string;
-  items: OrderRecord["lines"];
+  items: Array<Omit<OrderRecord["lines"][number], "availability">>;
   subtotalMinor: number;
   subtotalText: string;
   shippingFeeMinor: number;
@@ -499,23 +557,22 @@ export type PublicOrder = {
   totalText: string;
   buyerNote?: string;
   address: AddressInput;
-  timeline: Array<{ at: string; label: string }>;
+  guidance: string;
   createdAt: string;
-  demo: true;
-  persistence: "preview-memory";
+  persistence: "local-preview";
 };
 
+export type MerchantOrder = PublicOrder & { accountId: string };
+
 export type PreviewValue = PriceQuote & {
-  demo: true;
-  demoLabel: typeof DEMO_LABEL;
-  persistence: "preview-memory";
+  menuLabel: typeof MENU_LABEL;
+  persistence: "local-preview";
 };
 
 export type CreateOrderValue = {
   order: PublicOrder;
   idempotent: boolean;
-  demo: true;
-  persistence: "preview-memory";
+  persistence: "local-preview";
 };
 
 function toPublicAccount(account: ConsumerAccount): PublicAccount {
@@ -542,15 +599,27 @@ function toPublicAddress(address: AddressRecord): PublicAddress {
 }
 
 function toPublicOrder(order: OrderRecord): PublicOrder {
-  const timeline = [{ at: order.createdAt, label: "已提交，待商家确认" }];
-  if (order.cancelledAt) timeline.push({ at: order.cancelledAt, label: "已取消" });
+  const cancelled = order.status === "cancelled";
+  const headline = customerHeadline(order.publicStage, cancelled);
   const pub: PublicOrder = {
     id: order.id,
     code: order.code,
-    externalStatus: externalOrderStatus({ status: order.status, channel: order.channel }),
+    externalStatus: headline,
+    publicStage: order.publicStage,
+    stages: stageTrack(order.publicStage),
     paymentStatus: order.paymentStatus,
-    paymentStatusLabel: PAYMENT_LABEL,
-    items: order.lines,
+    paymentStatusLabel: `未付款 · ${headline}`,
+    items: order.lines.map((line) => ({
+      skuId: line.skuId,
+      productId: line.productId,
+      name: line.name,
+      productName: line.productName,
+      quantity: line.quantity,
+      unitPriceMinor: line.unitPriceMinor,
+      unitPriceText: line.unitPriceText,
+      lineTotalMinor: line.lineTotalMinor,
+      lineTotalText: line.lineTotalText,
+    })),
     subtotalMinor: order.subtotalMinor,
     subtotalText: formatCnyMinor(order.subtotalMinor),
     shippingFeeMinor: order.shippingFeeMinor,
@@ -558,13 +627,16 @@ function toPublicOrder(order: OrderRecord): PublicOrder {
     totalMinor: order.totalMinor,
     totalText: formatCnyMinor(order.totalMinor),
     address: order.address,
-    timeline,
+    guidance: REST_GUIDANCE,
     createdAt: order.createdAt,
-    demo: true,
-    persistence: "preview-memory",
+    persistence: "local-preview",
   };
   if (order.buyerNote) pub.buyerNote = order.buyerNote;
   return pub;
+}
+
+function toMerchantOrder(order: OrderRecord): MerchantOrder {
+  return { ...toPublicOrder(order), accountId: order.accountId };
 }
 
 function snapshotAddress(address: AddressRecord): AddressInput {
@@ -576,22 +648,6 @@ function snapshotAddress(address: AddressRecord): AddressInput {
     district: address.district,
     detail: address.detail,
     isDefault: address.isDefault,
-  };
-}
-
-function catalogSku(skuId: string): CatalogSku | undefined {
-  const found = findDemoSku(skuId);
-  if (!found) return undefined;
-  return {
-    skuId: found.skuId,
-    productId: found.product.productId,
-    productName: found.product.name,
-    name: found.name,
-    netWeightGrams: found.netWeightGrams,
-    unitLabel: found.unitLabel,
-    priceMinor: found.priceMinor,
-    availability: found.availability,
-    minOrderQty: found.minOrderQty,
   };
 }
 

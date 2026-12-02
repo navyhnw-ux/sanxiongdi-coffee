@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Availability } from "../services/api";
 
 export function DemoBadge({ label }: { label?: string }) {
-  return <Text className="badge">{label || "演示数据"} · 非在售</Text>;
+  return <Text className="badge">{label || "售价清单"}</Text>;
 }
 
 export function PhotoFrame({ tall = false }: { tall?: boolean }) {

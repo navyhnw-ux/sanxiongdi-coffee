@@ -5,8 +5,7 @@ import { assertExpectedTotal, parseOrderItems, quoteFromCatalog, type CatalogSku
 import { findForbiddenJsonTokens, findForbiddenKeys } from "./whitelist";
 import { exchangeWechatCode, previewAuthAllowed } from "./wx-login";
 import { isMiniProgramAuthorization, isMiniProgramBffPath } from "./access";
-import { toPublicProductDetail } from "./demo-catalog";
-import { findDemoProduct } from "./demo-catalog";
+import { findMenuProduct, toPublicProductDetail } from "./menu-catalog";
 
 const sku: CatalogSku = {
   skuId: "demo_bean_a_250",
@@ -44,16 +43,17 @@ describe("mp domain", () => {
     expect(changed.error.code).toBe("PRICE_CHANGED");
   });
 
-  it("hides missing product facts and flags demo copy", () => {
-    const sparse = findDemoProduct("demo_bean_b");
-    expect(sparse).toBeTruthy();
-    if (!sparse) return;
-    const detail = toPublicProductDetail(sparse);
-    expect(detail.demoLabel).toBe("演示数据");
-    expect(detail).not.toHaveProperty("origin");
+  it("publishes the menu bake name and hides recipe fields", () => {
+    const yirga = findMenuProduct("ethiopia_yirgacheffe");
+    const kitano = findMenuProduct("kitano_blend");
+    const box = findMenuProduct("blind_box");
+    expect(yirga?.bakeLevel).toBe("浅烘焙");
+    expect(kitano && toPublicProductDetail(kitano).bakeLevel).toBe("黄金中烘");
+    expect(kitano && toPublicProductDetail(kitano)).not.toHaveProperty("description");
+    expect(box && toPublicProductDetail(box).description).toContain("不是四选一");
+    expect(box && toPublicProductDetail(box).skus[0]?.priceMinor).toBe(1990);
+    const detail = toPublicProductDetail(yirga!);
     expect(detail).not.toHaveProperty("farm");
-    expect(detail).not.toHaveProperty("altitude");
-    expect(detail).not.toHaveProperty("coverImageUrl");
     expect(findForbiddenKeys(detail)).toEqual([]);
   });
 

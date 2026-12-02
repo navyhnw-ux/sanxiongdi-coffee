@@ -82,7 +82,7 @@ export default function CheckoutPage() {
 
   return (
     <View className="page">
-      <DemoBadge label={preview?.demoLabel} />
+      <DemoBadge label="售价清单" />
       <Text className="page-title">确认订单</Text>
       <Text className="muted">提交后为待商家确认，尚未付款。</Text>
       {!address ? (

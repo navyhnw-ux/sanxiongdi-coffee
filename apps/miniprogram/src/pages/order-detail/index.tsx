@@ -46,6 +46,13 @@ export default function OrderDetailPage() {
           <Text className="kicker">{order.code}</Text>
           <Text className="h1">{order.externalStatus}</Text>
           <Text className="muted">{order.paymentStatusLabel}</Text>
+          {order.stages?.map((stage) => (
+            <Text className={stage.reached ? "index-item" : "muted"} key={stage.label}>
+              {stage.reached ? "● " : "○ "}
+              {stage.label}
+            </Text>
+          ))}
+          {order.guidance ? <Text className="prose">{order.guidance}</Text> : null}
           {order.items.map((item) => (
             <View className="line" key={item.skuId}>
               <View className="line-copy">
