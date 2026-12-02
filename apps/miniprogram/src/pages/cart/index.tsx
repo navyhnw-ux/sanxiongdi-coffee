@@ -1,7 +1,7 @@
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBanner, Empty, Notice, ServerPrice, Stock } from "../../components/ui";
+import { DemoBadge, Empty, ServerPrice, Stock } from "../../components/ui";
 import { api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -21,11 +21,12 @@ export default function CartPage() {
     setError("");
     if (!session || next.length === 0) return;
     try {
-      const value = await api<PreviewValue>("/api/mp/v1/orders/preview", {
-        method: "POST",
-        data: { items: next.map((item) => ({ skuId: item.skuId, quantity: item.quantity })) },
-      });
-      setPreview(value);
+      setPreview(
+        await api<PreviewValue>("/api/mp/v1/orders/preview", {
+          method: "POST",
+          data: { items: next.map((item) => ({ skuId: item.skuId, quantity: item.quantity })) },
+        }),
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "试算失败");
     }
@@ -42,21 +43,20 @@ export default function CartPage() {
 
   return (
     <View className="page">
-      <DemoBanner label={preview?.demoLabel} />
-      <Text className="h1">购物车</Text>
-      <Notice>合计以确认订单页的服务器金额为准。购物车存在本机，不会写入数据库。</Notice>
-      {lines.length === 0 ? <Empty title="购物车是空的" /> : null}
+      <DemoBadge label={preview?.demoLabel} />
+      <Text className="page-title">购物袋</Text>
+      <Text className="muted">合计在确认订单时由服务器计算。袋子只留在这台设备上。</Text>
+      {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
         return (
-          <View className="card" key={line.skuId}>
-            <Text className="card-title">{line.productName}</Text>
-            <Text className="muted">{line.skuName}</Text>
-            <View className="row">
-              <ServerPrice text={priced?.unitPriceText || line.unitPriceText} />
+          <View className="line" key={line.skuId}>
+            <View className="line-copy">
+              <Text className="line-name">{line.productName}</Text>
+              <Text className="muted">{line.skuName}</Text>
+              <ServerPrice text={priced?.lineTotalText || line.unitPriceText} />
               <Stock value={priced?.availability || line.availability} />
             </View>
-            {priced ? <Text className="muted">小计 {priced.lineTotalText}</Text> : null}
             <View className="stepper">
               <Button className="stepper-btn" onClick={() => change(line.skuId, line.quantity - 1)}>
                 −
@@ -69,29 +69,27 @@ export default function CartPage() {
           </View>
         );
       })}
-      {preview ? (
-        <View className="card">
-          <View className="row">
-            <Text>服务器合计</Text>
-            <ServerPrice text={preview.totalText} />
-          </View>
-        </View>
-      ) : null}
-      {!loggedIn && lines.length > 0 ? <Text className="muted">登录后才能结算。</Text> : null}
       {error ? <Text className="error">{error}</Text> : null}
+      {!loggedIn && lines.length > 0 ? <Text className="hint">登录后确认金额</Text> : null}
       {lines.length > 0 ? (
-        <Button
-          className="btn"
-          onClick={() => {
-            if (!loadSession()) {
-              Taro.switchTab({ url: "/pages/mine/index" });
-              return;
-            }
-            Taro.navigateTo({ url: "/pages/checkout/index" });
-          }}
-        >
-          去确认订单
-        </Button>
+        <View className="dock">
+          <View>
+            <Text className="muted">应付</Text>
+            <ServerPrice text={preview?.totalText} />
+          </View>
+          <Button
+            className="btn"
+            onClick={() => {
+              if (!loadSession()) {
+                Taro.switchTab({ url: "/pages/mine/index" });
+                return;
+              }
+              Taro.navigateTo({ url: "/pages/checkout/index" });
+            }}
+          >
+            确认订单
+          </Button>
+        </View>
       ) : null}
     </View>
   );

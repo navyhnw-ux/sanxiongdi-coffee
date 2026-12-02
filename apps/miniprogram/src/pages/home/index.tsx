@@ -1,71 +1,73 @@
-import { Button, Text, View } from "@tarojs/components";
+import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBanner, ServerPrice, Stock, originText } from "../../components/ui";
+import { DemoBadge, PhotoFrame, ServerPrice, Stock, originText } from "../../components/ui";
 import { api, type HomeContent } from "../../services/api";
 
 export default function HomePage() {
   const [home, setHome] = useState<HomeContent | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
 
-  async function load() {
-    setLoading(true);
-    setError("");
-    try {
-      setHome(await api<HomeContent>("/api/mp/v1/content/home", { auth: false }));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "首页加载失败");
-    } finally {
-      setLoading(false);
-    }
+  function load() {
+    void api<HomeContent>("/api/mp/v1/content/home", { auth: false })
+      .then((value) => {
+        setHome(value);
+        setError("");
+      })
+      .catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : "首页加载失败");
+      });
   }
 
   useDidShow(() => {
-    void load();
+    load();
   });
 
   return (
     <View className="page">
-      <DemoBanner label={home?.demoLabel} />
-      <Text className="h1">{home?.title || "三兄弟咖啡"}</Text>
-      {home?.story ? <Text className="muted">{home.story}</Text> : null}
-      {loading ? <Text className="muted">正在加载</Text> : null}
-      {error ? <Text className="error">{error}</Text> : null}
-      {error ? (
-        <Button className="btn-secondary" onClick={() => void load()}>
-          重试
-        </Button>
-      ) : null}
-      {home?.blocks.map((block) => (
-        <View className="card" key={block.id}>
-          <Text className="card-title">{block.title}</Text>
-          <Text className="muted">{block.body}</Text>
+      <DemoBadge label={home?.demoLabel} />
+      <View className="mast">
+        <View>
+          <Text className="kicker">三兄弟</Text>
+          <Text className="wordmark">{home?.title?.replace("三兄弟", "") || "咖啡"}</Text>
         </View>
-      ))}
-      <Text className="h2">目录</Text>
-      <Button className="btn-quiet" onClick={() => Taro.navigateTo({ url: "/pages/cart/index" })}>
-        购物车
-      </Button>
-      {home?.products.map((product) => (
-        <View
-          className="card"
-          key={product.productId}
-          onClick={() =>
-            Taro.navigateTo({ url: `/pages/product/index?id=${product.productId}` })
-          }
-        >
-          <View className="row">
-            <Text className="card-title">{product.name}</Text>
+        <Text className="text-link" onClick={() => Taro.navigateTo({ url: "/pages/cart/index" })}>
+          购物袋
+        </Text>
+      </View>
+      <Text className="lede">应季鲜豆。自家烘焙。小批次。</Text>
+      <View className="index-row">
+        {(home?.blocks ?? [
+          { id: "seasonal", title: "应季鲜豆" },
+          { id: "roast", title: "自家烘焙" },
+          { id: "lot", title: "小批次" },
+        ]).map((block) => (
+          <Text className="index-item" key={block.id}>
+            {block.title}
+          </Text>
+        ))}
+      </View>
+      {error ? (
+        <Text className="error" onClick={() => load()}>
+          {error} · 点此重试
+        </Text>
+      ) : null}
+      <Text className="section-label">本季</Text>
+      <View className="grid">
+        {home?.products.map((product) => (
+          <View
+            className="tile"
+            key={product.productId}
+            onClick={() => Taro.navigateTo({ url: `/pages/product/index?id=${product.productId}` })}
+          >
+            <PhotoFrame />
+            <Text className="tile-name">{product.name}</Text>
+            {originText(product.origin) ? <Text className="tile-meta">{originText(product.origin)}</Text> : null}
+            <ServerPrice text={product.priceFromText} />
             <Stock value={product.availability} />
           </View>
-          <ServerPrice text={product.priceFromText} />
-          {product.priceLabel ? <Text className="muted">{product.priceLabel}</Text> : null}
-          {originText(product.origin) ? (
-            <Text className="muted">{originText(product.origin)}</Text>
-          ) : null}
-        </View>
-      ))}
+        ))}
+      </View>
     </View>
   );
 }

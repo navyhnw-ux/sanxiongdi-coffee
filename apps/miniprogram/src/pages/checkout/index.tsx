@@ -1,7 +1,7 @@
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
-import { DemoBanner, Empty, Notice, ServerPrice } from "../../components/ui";
+import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
 import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -22,7 +22,7 @@ export default function CheckoutPage() {
     }
     const lines = loadCart();
     if (lines.length === 0) {
-      setError("购物车里没有可结算的商品");
+      setError("购物袋是空的");
       return;
     }
     setError("");
@@ -69,7 +69,7 @@ export default function CheckoutPage() {
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "PRICE_CHANGED" && cause.details?.totalMinor) {
         setExpected(cause.details.totalMinor);
-        setError(`${cause.message} 最新金额 ${cause.details.totalText ?? ""}`.trim());
+        setError(`${cause.message} ${cause.details.totalText ?? ""}`.trim());
       } else {
         setError(cause instanceof Error ? cause.message : "提交失败");
       }
@@ -78,50 +78,54 @@ export default function CheckoutPage() {
     }
   }
 
+  const blocked = submitting || !preview?.sellable || !address || expected === null;
+
   return (
     <View className="page">
-      <DemoBanner label={preview?.demoLabel} />
-      <Text className="h1">确认订单</Text>
-      <Notice>提交后进入「待商家确认」。这里不会发起微信支付，也不会显示已支付。</Notice>
+      <DemoBadge label={preview?.demoLabel} />
+      <Text className="page-title">确认订单</Text>
+      <Text className="muted">提交后为待商家确认，尚未付款。</Text>
       {!address ? (
-        <Empty title="还没有收货地址" body="请先新增地址。改地址不会影响已经提交的订单。" />
+        <Empty title="还没有收货地址" />
       ) : (
-        <View className="card">
-          <Text className="card-title">{address.name}</Text>
-          <Text className="muted">{address.phone}</Text>
-          <Text>
-            {address.province}
-            {address.city}
-            {address.district}
-            {address.detail}
-          </Text>
+        <View className="line" onClick={() => Taro.navigateTo({ url: "/pages/address/index" })}>
+          <View className="line-copy">
+            <Text className="line-name">
+              {address.name} {address.phone}
+            </Text>
+            <Text className="muted">
+              {address.province}
+              {address.city}
+              {address.district}
+              {address.detail}
+            </Text>
+          </View>
+          <Text className="chev">›</Text>
         </View>
       )}
-      <Button className="btn-quiet" onClick={() => Taro.navigateTo({ url: "/pages/address/index" })}>
-        管理地址
-      </Button>
       {preview?.lines.map((line) => (
-        <View className="card" key={line.skuId}>
-          <Text className="card-title">{line.productName}</Text>
-          <Text className="muted">
-            {line.name} × {line.quantity}
-          </Text>
-          <Text className="muted">单价 {line.unitPriceText}</Text>
+        <View className="line" key={line.skuId}>
+          <View className="line-copy">
+            <Text className="line-name">{line.productName}</Text>
+            <Text className="muted">
+              {line.name} × {line.quantity}
+            </Text>
+          </View>
           <ServerPrice text={line.lineTotalText} />
         </View>
       ))}
       {preview ? (
-        <View className="card">
-          <View className="row">
-            <Text>商品</Text>
+        <View className="receipt">
+          <View className="receipt-row">
+            <Text className="muted">商品</Text>
             <Text className="price">{preview.subtotalText}</Text>
           </View>
-          <View className="row">
-            <Text>运费</Text>
+          <View className="receipt-row">
+            <Text className="muted">运费</Text>
             <Text className="price">{preview.shippingFeeText}</Text>
           </View>
           {preview.shippingNote ? <Text className="muted">{preview.shippingNote}</Text> : null}
-          <View className="row">
+          <View className="receipt-row">
             <Text>应付</Text>
             <ServerPrice text={preview.totalText} />
           </View>
@@ -135,14 +139,20 @@ export default function CheckoutPage() {
         onInput={(event) => setNote(event.detail.value)}
       />
       {error ? <Text className="error">{error}</Text> : null}
-      <Button
-        className="btn"
-        {...(submitting || !preview?.sellable || !address || expected === null ? { disabled: true } : {})}
-        {...(submitting ? { loading: true } : {})}
-        onClick={() => void submit()}
-      >
-        {submitting ? "提交中" : "提交预订单"}
-      </Button>
+      <View className="dock">
+        <View>
+          <Text className="muted">应付</Text>
+          <ServerPrice text={preview?.totalText} />
+        </View>
+        <Button
+          className="btn"
+          {...(blocked ? { disabled: true } : {})}
+          {...(submitting ? { loading: true } : {})}
+          onClick={() => void submit()}
+        >
+          {submitting ? "提交中" : "提交预订单"}
+        </Button>
+      </View>
     </View>
   );
 }

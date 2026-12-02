@@ -29,13 +29,13 @@ export default function ShipmentsPage() {
 
   return (
     <View className="page">
-      <Text className="h1">物流</Text>
+      <Text className="page-title">物流</Text>
       {error ? <Text className="error">{error}</Text> : null}
       {items.length === 0 && !error ? (
         <Empty title="尚未发货" body="商家确认并出库后，这里才会出现承运商和运单号。当前没有物流轨迹。" />
       ) : null}
       {items.map((item) => (
-        <View className="card" key={item.shipmentId}>
+        <View className="line" key={item.shipmentId}>
           {item.carrier ? <Text>{item.carrier}</Text> : null}
           {item.trackingNo ? <Text>{item.trackingNo}</Text> : null}
           {item.postedAt ? <Text className="muted">{item.postedAt}</Text> : null}

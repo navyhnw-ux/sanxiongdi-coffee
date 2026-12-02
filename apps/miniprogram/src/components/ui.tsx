@@ -2,21 +2,25 @@ import { Text, View } from "@tarojs/components";
 import type { ReactNode } from "react";
 import type { Availability } from "../services/api";
 
-export function DemoBanner({ label }: { label?: string }) {
+export function DemoBadge({ label }: { label?: string }) {
+  return <Text className="badge">{label || "演示数据"} · 非在售</Text>;
+}
+
+export function PhotoFrame({ tall = false }: { tall?: boolean }) {
   return (
-    <View className="banner">
-      <Text>{label || "演示数据"} · 不是在售库存</Text>
+    <View className={tall ? "frame frame-tall" : "frame"}>
+      <Text className="frame-label">暂无实物图</Text>
     </View>
   );
 }
 
-export function ServerPrice({ text }: { text?: string }) {
+export function ServerPrice({ text, large = false }: { text?: string; large?: boolean }) {
   if (!text) return null;
-  return <Text className="price">{text}</Text>;
+  return <Text className={large ? "price price-lg" : "price"}>{text}</Text>;
 }
 
 export function Stock({ value }: { value?: Availability }) {
-  if (value === "in_stock") return <Text className="stock ok">有货</Text>;
+  if (value === "in_stock") return <Text className="stock">有货</Text>;
   if (value === "out_of_stock") return <Text className="stock no">缺货</Text>;
   return null;
 }
@@ -40,12 +44,8 @@ export function Empty({ title, body }: { title: string; body?: string }) {
   );
 }
 
-export function Notice({ children }: { children: ReactNode }) {
-  return (
-    <View className="notice">
-      <Text>{children}</Text>
-    </View>
-  );
+export function Quiet({ children }: { children: ReactNode }) {
+  return <Text className="muted">{children}</Text>;
 }
 
 export function originText(origin?: { country?: string; region?: string }): string | undefined {

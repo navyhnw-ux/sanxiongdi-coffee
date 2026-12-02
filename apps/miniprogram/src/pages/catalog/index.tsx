@@ -1,12 +1,11 @@
 import { Button, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBanner, Empty, ServerPrice, Stock, originText } from "../../components/ui";
+import { DemoBadge, Empty, PhotoFrame, ServerPrice, Stock, originText } from "../../components/ui";
 import { api, type CatalogItem } from "../../services/api";
 
 export default function CatalogPage() {
   const [items, setItems] = useState<CatalogItem[]>([]);
-  const [q, setQ] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,58 +29,49 @@ export default function CatalogPage() {
   }
 
   useDidShow(() => {
-    void load(q);
+    void load(draft.trim());
   });
 
   return (
     <View className="page">
-      <DemoBanner label={label} />
-      <Text className="h1">商城</Text>
-      <Input
-        className="input"
-        value={draft}
-        placeholder="搜索演示商品名称"
-        onInput={(event) => setDraft(event.detail.value)}
-      />
-      <Button
-        className="btn-secondary"
-        onClick={() => {
-          setQ(draft.trim());
-          void load(draft.trim());
-        }}
-      >
-        搜索
-      </Button>
-      <Button className="btn-quiet" onClick={() => Taro.navigateTo({ url: "/pages/cart/index" })}>
-        购物车
-      </Button>
-      {loading ? <Text className="muted">正在加载</Text> : null}
+      <DemoBadge label={label} />
+      <View className="mast">
+        <Text className="page-title">商城</Text>
+        <Text className="text-link" onClick={() => Taro.navigateTo({ url: "/pages/cart/index" })}>
+          购物袋
+        </Text>
+      </View>
+      <View className="search-row">
+        <Input
+          className="search-input"
+          value={draft}
+          placeholder="搜索名称"
+          onInput={(event) => setDraft(event.detail.value)}
+          onConfirm={() => void load(draft.trim())}
+        />
+        <Button className="search-go" onClick={() => void load(draft.trim())}>
+          搜索
+        </Button>
+      </View>
+      {loading ? <Text className="muted">正在陈列</Text> : null}
       {error ? <Text className="error">{error}</Text> : null}
-      {!loading && items.length === 0 ? <Empty title="没有匹配的商品" /> : null}
-      {items.map((product) => (
-        <View
-          className="card"
-          key={product.productId}
-          onClick={() => Taro.navigateTo({ url: `/pages/product/index?id=${product.productId}` })}
-        >
-          <View className="row">
-            <Text className="card-title">{product.name}</Text>
+      {!loading && items.length === 0 ? <Empty title="没有匹配的豆子" /> : null}
+      <View className="grid">
+        {items.map((product) => (
+          <View
+            className="tile"
+            key={product.productId}
+            onClick={() => Taro.navigateTo({ url: `/pages/product/index?id=${product.productId}` })}
+          >
+            <PhotoFrame />
+            <Text className="tile-name">{product.name}</Text>
+            {originText(product.origin) ? <Text className="tile-meta">{originText(product.origin)}</Text> : null}
+            {product.process ? <Text className="tile-meta">{product.process}</Text> : null}
+            <ServerPrice text={product.priceFromText} />
             <Stock value={product.availability} />
           </View>
-          <ServerPrice text={product.priceFromText} />
-          {originText(product.origin) ? <Text className="muted">{originText(product.origin)}</Text> : null}
-          {product.process ? <Text className="muted">{product.process}</Text> : null}
-          {product.flavorTags && product.flavorTags.length > 0 ? (
-            <View className="tags">
-              {product.flavorTags.map((tag) => (
-                <Text className="tag" key={tag}>
-                  {tag}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ))}
+        ))}
+      </View>
     </View>
   );
 }

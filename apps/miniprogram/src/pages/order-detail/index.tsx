@@ -1,7 +1,7 @@
-import { Button, Text, View } from "@tarojs/components";
+import { Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 import { useEffect, useRef, useState } from "react";
-import { DemoBanner, ServerPrice } from "../../components/ui";
+import { DemoBadge, ServerPrice } from "../../components/ui";
 import { api, newIdempotencyKey, type PublicOrder } from "../../services/api";
 
 export default function OrderDetailPage() {
@@ -12,19 +12,13 @@ export default function OrderDetailPage() {
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
-  async function load() {
-    if (!orderId) return;
-    setError("");
-    try {
-      const value = await api<{ order: PublicOrder }>(`/api/mp/v1/orders/${orderId}`);
-      setOrder(value.order);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "订单加载失败");
-    }
-  }
-
   useEffect(() => {
-    void load();
+    if (!orderId) return;
+    void api<{ order: PublicOrder }>(`/api/mp/v1/orders/${orderId}`)
+      .then((value) => setOrder(value.order))
+      .catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : "订单加载失败");
+      });
   }, [orderId]);
 
   async function cancel() {
@@ -45,31 +39,33 @@ export default function OrderDetailPage() {
 
   return (
     <View className="page">
-      <DemoBanner />
+      <DemoBadge />
       {error ? <Text className="error">{error}</Text> : null}
       {order ? (
         <>
+          <Text className="kicker">{order.code}</Text>
           <Text className="h1">{order.externalStatus}</Text>
-          <Text className="muted">{order.code}</Text>
           <Text className="muted">{order.paymentStatusLabel}</Text>
           {order.items.map((item) => (
-            <View className="card" key={item.skuId}>
-              <Text className="card-title">{item.productName}</Text>
-              <Text className="muted">
-                {item.name} × {item.quantity}
-              </Text>
+            <View className="line" key={item.skuId}>
+              <View className="line-copy">
+                <Text className="line-name">{item.productName}</Text>
+                <Text className="muted">
+                  {item.name} × {item.quantity}
+                </Text>
+              </View>
               <ServerPrice text={item.lineTotalText} />
             </View>
           ))}
-          <View className="card">
-            <View className="row">
+          <View className="receipt">
+            <View className="receipt-row">
               <Text>应付</Text>
               <ServerPrice text={order.totalText} />
             </View>
-            <Text>
+            <Text className="line-name">
               {order.address.name} {order.address.phone}
             </Text>
-            <Text>
+            <Text className="muted">
               {order.address.province}
               {order.address.city}
               {order.address.district}
@@ -77,23 +73,20 @@ export default function OrderDetailPage() {
             </Text>
             {order.buyerNote ? <Text className="muted">备注 {order.buyerNote}</Text> : null}
           </View>
-          <Text className="h2">进度</Text>
           {order.timeline.map((item) => (
             <View className="timeline-item" key={`${item.at}-${item.label}`}>
               <Text>{item.label}</Text>
               <Text className="muted">{item.at.replace("T", " ").slice(0, 16)}</Text>
             </View>
           ))}
-          <Button
-            className="btn-secondary"
-            onClick={() => Taro.navigateTo({ url: `/pages/shipments/index?id=${order.id}` })}
-          >
-            查看物流
-          </Button>
+          <View className="menu-row" onClick={() => Taro.navigateTo({ url: `/pages/shipments/index?id=${order.id}` })}>
+            <Text>物流</Text>
+            <Text className="chev">›</Text>
+          </View>
           {order.externalStatus === "待商家确认" ? (
-            <Button className="btn-quiet" {...(cancelling ? { disabled: true } : {})} onClick={() => void cancel()}>
+            <Text className="text-link" onClick={() => void cancel()}>
               {cancelling ? "取消中" : "取消订单"}
-            </Button>
+            </Text>
           ) : null}
         </>
       ) : null}
