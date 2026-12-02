@@ -22,9 +22,11 @@ type LotOpt = { id: string; lotCode: string; onHandGrams: number };
 export function PackagingRunForm({
   boms,
   lots,
+  mode = "web",
 }: {
   boms: BomOpt[];
   lots: LotOpt[];
+  mode?: "web" | "tablet";
 }) {
   const router = useRouter();
   const [bomId, setBomId] = useState(boms[0]?.id ?? "");
@@ -85,7 +87,7 @@ export function PackagingRunForm({
   }
 
   return (
-    <form className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+    <form className={mode === "tablet" ? "flex w-full max-w-3xl flex-col gap-5" : "flex max-w-xl flex-col gap-4"} onSubmit={onSubmit}>
       {error ? (
         <FormAlert tone="danger" title="包装失败">
           {error}
@@ -93,7 +95,7 @@ export function PackagingRunForm({
       ) : null}
       <Field label="包装 BOM / SKU">
         <NativeSelect
-          className="min-h-11"
+          className={mode === "tablet" ? "min-h-14 text-lg" : "min-h-11"}
           value={bomId}
           onChange={(e) => setBomId(e.target.value)}
         >
@@ -127,7 +129,7 @@ export function PackagingRunForm({
       </Field>
       <Field label="合格袋数">
         <Input
-          className="min-h-11 tabular-nums"
+          className={mode === "tablet" ? "min-h-14 text-lg tabular-nums" : "min-h-11 tabular-nums"}
           type="number"
           min="1"
           step="1"
@@ -157,7 +159,7 @@ export function PackagingRunForm({
           />
         </Field>
       ) : null}
-      <Button type="submit" className="min-h-11" disabled={busy}>
+      <Button type="submit" className={mode === "tablet" ? "min-h-14 text-lg" : "min-h-11"} disabled={busy}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         执行包装（扣减散豆与包材）
       </Button>
