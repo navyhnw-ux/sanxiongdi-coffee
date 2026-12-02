@@ -101,3 +101,19 @@
 @media (prefers-reduced-motion: reduce) {
   .tablet-nav-link, .tablet-list-link { transition: none; }
 }
+
+.tablet-ops-page { display:flex; flex-direction:column; gap:1rem; }
+.tablet-ops-panel { display:flex; flex-direction:column; gap:.85rem; padding:1.15rem; border:1px solid var(--border); border-radius:.9rem; background:var(--bg-elevated); }
+.tablet-ops-panel > h2 { color:var(--foreground); font-size:1rem; font-weight:650; }
+.tablet-ops-list { overflow:hidden; border:1px solid var(--border); border-radius:.7rem; }
+.tablet-ops-list li { display:flex; min-height:3.8rem; align-items:center; justify-content:space-between; gap:1rem; padding:.75rem 1rem; }
+.tablet-ops-list li + li { border-top:1px solid var(--border); }
+.tablet-ops-list li > span { display:flex; flex-direction:column; gap:.25rem; }
+.tablet-ops-list small { color:var(--text-tertiary); font-size:.75rem; }
+.tablet-ops-list strong { color:var(--foreground); font-variant-numeric:tabular-nums; }
+.tablet-nav { flex-wrap:wrap; }
+@media(max-width:640px) {
+ .tablet-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
+ .tablet-nav-link { font-size:.72rem; }
+ .tablet-ops-panel { padding:.85rem; }
+}
