@@ -13,6 +13,7 @@ export default async function TabletNewRoastPage() {
       machines={listMachines(db, ownerId)}
       prefill={null}
       copyNote={null}
+      returnPathBase="/tablet/roast"
     />
   ));
 }
