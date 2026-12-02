@@ -1,11 +1,8 @@
 import { withStudioDb } from "@/db/runtime";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MetricValue } from "@/components/ui/metric";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import { PackagingRunForm } from "@/components/recipe/packaging-run-form";
 import { QUALITY_STATUS_LABEL } from "@/components/cupping/cupping-labels";
-import { PRODUCTION_RUN_STATUS_LABEL, productionRunStatusTone, type ProductionRunStatus } from "@/lib/recipe-labels";
 import { ensureDemoRecipeCatalog } from "@/services/recipe-service";
 import { listFinishedLots, listPackagingBoms, listPackagingMaterials, listProductionRuns } from "@/services/production-service";
 import type { QualityStatus } from "@/domain/types";
