@@ -44,9 +44,14 @@ export function PackagingRunForm({
   const selectedBom = boms.find((item) => item.id === bomId);
   const goodBags = Number(bags);
   const loss = Number(lossGrams);
-  const coffeeNeeded = selectedBom && Number.isInteger(goodBags) && goodBags > 0 && Number.isInteger(loss) && loss >= 0
-    ? goodBags * selectedBom.netWeightGrams + loss
+  const baseCoffeeGrams = selectedBom && Number.isInteger(goodBags) && goodBags > 0
+    ? goodBags * selectedBom.netWeightGrams
     : 0;
+  const allowedLossGrams = selectedBom
+    ? Math.floor((baseCoffeeGrams * selectedBom.allowedLossBps) / 10000)
+    : 0;
+  const lossValid = Number.isInteger(loss) && loss >= 0 && loss <= allowedLossGrams;
+  const coffeeNeeded = lossValid ? baseCoffeeGrams + loss : 0;
   const allocatedGrams = allocations.reduce((sum, item) => sum + (Number(item.grams) || 0), 0);
   const selectedIds = new Set(allocations.map((item) => item.lotId));
   const allocationValid = allocations.length > 0 && allocations.every((item) => {
@@ -167,7 +172,7 @@ export function PackagingRunForm({
         </div>
         {!allocationValid && allocations.length > 0 ? <p className="text-sm text-destructive">请检查批次、正整数克数及该批次可用库存。</p> : null}
       </section>
-      <Button type="submit" className={controlClass} disabled={busy || !totalValid || !title.trim() || (loss > 0 && !lossReason.trim())}>
+      <Button type="submit" className={controlClass} disabled={busy || !lossValid || !totalValid || !title.trim() || (loss > 0 && !lossReason.trim())}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         执行包装（扣减散豆与包材）
       </Button>
