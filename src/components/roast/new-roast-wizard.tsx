@@ -648,7 +648,7 @@ export function NewRoastWizard({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || !plan?.ok || !ackStock || writesOff || Boolean(multiLineBlock)}
+          disabled={busy || !plan?.ok || !ackStock || writesOff}
           onClick={() => void submit("start")}
         >
           {phase === "starting" ? <Loader2 className="animate-spin" /> : null}
