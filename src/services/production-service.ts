@@ -876,6 +876,12 @@ export function runPackagingProduction(
       finishedId,
       goodBags: input.goodBags,
       lossGrams,
+      roastedInputs: resolvedRoastedInputs.map((item) => ({
+        roastedLotId: item.roastedLotId,
+        lotCode: String(item.lot.lot_code),
+        quantityGrams: item.quantityGrams,
+        unitCostPerGramMinor: item.unitCostPerGramMinor,
+      })),
     });
 
     const detail = getRunDetail(db, runId, ownerId);
