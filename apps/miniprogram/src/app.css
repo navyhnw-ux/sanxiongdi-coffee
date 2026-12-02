@@ -474,3 +474,88 @@ taro-button-core.sku.on {
   font-size: 26px;
   line-height: 1.6;
 }
+
+
+/* Editorial consumer storefront refresh */
+page, body { background:#f7f5ef; color:#29251f; }
+.page { padding:30px 34px 190px; }
+.home-page { padding-top:24px; }
+.home-topline { display:flex; align-items:center; justify-content:space-between; }
+.badge { margin:0; color:#7a644f; font-size:17px; letter-spacing:2px; }
+.badge-dot { color:#a76c43; font-size:14px; }
+.cart-link { color:#314235; font-size:23px; }
+.brand-lockup { padding:54px 0 36px; }
+.brand-en,.footer-wordmark { display:block; color:#8b765f; font-size:17px; letter-spacing:4px; }
+.brand-lockup .wordmark { margin-top:12px; font-family:"Songti SC","Noto Serif SC",serif; font-size:58px; letter-spacing:8px; }
+.brand-rule { display:block; margin-top:16px; color:#665b4e; font-size:24px; letter-spacing:2px; }
+.frame { position:relative; display:block; overflow:hidden; height:340px; margin:0 0 20px; background:#d9d1c0; }
+.frame-tall { height:560px; margin:0 -34px 0; }
+.frame-origin { background:linear-gradient(145deg,#d5c5a8 0%,#a9a184 48%,#59634d 100%); }
+.frame-roast { background:linear-gradient(145deg,#d9c4a6,#87664c 65%,#3b342c); }
+.frame-blend { background:linear-gradient(145deg,#d9d4c5,#8d9279 60%,#38483b); }
+.frame-art { position:absolute; inset:0; overflow:hidden; }
+.frame-art:before { content:""; position:absolute; width:520px; height:520px; border:1px solid rgba(255,255,255,.35); border-radius:50%; left:12%; top:8%; }
+.frame-art:after { content:""; position:absolute; width:360px; height:360px; border:1px solid rgba(255,255,255,.24); border-radius:50%; left:27%; top:23%; }
+.frame-orbit { position:absolute; border-radius:50%; background:rgba(245,238,218,.16); }
+.frame-orbit-one { width:230px; height:340px; right:12%; top:-12%; transform:rotate(28deg); }
+.frame-orbit-two { width:150px; height:260px; left:12%; bottom:-22%; transform:rotate(-30deg); }
+.frame-bean { position:absolute; width:118px; height:174px; left:50%; top:44%; transform:translate(-50%,-50%) rotate(35deg); border-radius:58% 42% 55% 45%; background:linear-gradient(130deg,#72513a,#3c3027 75%); box-shadow:18px 22px 45px rgba(30,26,20,.22); }
+.bean-cut { position:absolute; width:30px; height:145px; left:46px; top:15px; border-left:3px solid rgba(220,196,155,.55); border-radius:50%; transform:rotate(8deg); }
+.frame-index { position:absolute; left:30px; top:28px; color:rgba(255,255,255,.82); font-size:15px; letter-spacing:3px; }
+.frame-caption { position:absolute; left:30px; right:30px; bottom:46px; z-index:2; }
+.frame-label { display:block; margin:0; color:#fffaf0; font-family:"Songti SC","Noto Serif SC",serif; font-size:36px; letter-spacing:3px; }
+.frame-subtitle { display:block; margin-top:12px; color:rgba(255,250,240,.82); font-size:16px; letter-spacing:3px; }
+.frame-note { position:absolute; right:18px; bottom:14px; color:rgba(255,255,255,.62); font-size:14px; }
+.hero-copy { padding:38px 0 48px; border-bottom:1px solid #e5dfd2; }
+.hero-kicker,.section-eyebrow,.trace-eyebrow { display:block; color:#94714f; font-size:16px; letter-spacing:3px; }
+.hero-title { display:block; margin-top:18px; color:#2f392e; font-family:"Songti SC","Noto Serif SC",serif; font-size:34px; line-height:1.6; }
+.hero-note { display:block; margin-top:16px; color:#8a7967; font-size:21px; line-height:1.55; }
+.section-head { display:flex; align-items:flex-end; justify-content:space-between; margin:46px 0 22px; }
+.section-title { display:block; margin-top:8px; color:#2c352c; font-family:"Songti SC","Noto Serif SC",serif; font-size:42px; }
+.section-head .text-link { font-size:22px; }
+.product-list { border-top:1px solid #e5dfd2; }
+.product-row { position:relative; display:flex; align-items:center; gap:22px; padding:22px 0; border-bottom:1px solid #e5dfd2; }
+.product-art { position:relative; display:flex; flex:0 0 190px; height:210px; align-items:center; justify-content:center; overflow:hidden; background:#d9d0bc; }
+.product-art:before { content:""; position:absolute; width:150px; height:190px; border:1px solid rgba(255,255,255,.45); border-radius:50%; }
+.product-art-1 { background:#9c9b83; }
+.product-art-2 { background:#b99b7e; }
+.product-art-mark { z-index:1; color:#f8f3e8; font-family:"Songti SC",serif; font-size:62px; letter-spacing:4px; }
+.product-art-caption { position:absolute; bottom:12px; color:rgba(255,255,255,.82); font-size:11px; letter-spacing:2px; }
+.product-copy { flex:1; min-width:0; }
+.product-number { display:block; color:#9a8065; font-size:14px; letter-spacing:2px; }
+.product-name { display:block; margin-top:8px; color:#2d342c; font-size:27px; line-height:1.4; }
+.product-en,.product-meta { display:block; margin-top:5px; color:#82796c; font-size:19px; }
+.product-copy .price { margin-top:12px; font-size:27px; }
+.product-arrow { color:#94714f; font-size:27px; }
+.trace-intro { margin:52px -34px 0; padding:48px 34px 54px; background:#e9e6da; }
+.trace-title { display:block; margin-top:8px; color:#2e3c31; font-family:"Songti SC","Noto Serif SC",serif; font-size:38px; line-height:1.35; }
+.trace-body { display:block; margin-top:20px; color:#655e51; font-size:23px; line-height:1.75; }
+.trace-steps { margin-top:30px; border-top:1px solid #d4cdbd; }
+.trace-step { display:flex; align-items:center; gap:20px; padding:17px 0; border-bottom:1px solid #d4cdbd; }
+.trace-step-no { color:#a07852; font-size:17px; letter-spacing:2px; }
+.trace-step-label { color:#384238; font-size:23px; }
+.home-footer { padding:42px 0 10px; text-align:center; }
+.home-footer .muted { margin-top:12px; font-size:19px; }
+.catalog-heading { padding:46px 0 28px; }
+.catalog-title { display:block; margin:12px 0; color:#2d392f; font-family:"Songti SC","Noto Serif SC",serif; font-size:42px; line-height:1.35; }
+.catalog-heading .muted { font-size:21px; line-height:1.6; }
+.search-card { box-sizing:border-box; padding:0 18px; border:1px solid #e1dbcf; border-radius:8px; background:#fbfaf6; }
+.search-card .search-input { font-size:24px; }
+.catalog-meta { display:flex; align-items:center; justify-content:space-between; margin:34px 0 18px; }
+.catalog-grid { display:flex; flex-direction:row; flex-wrap:wrap; justify-content:space-between; }
+.catalog-card { width:48%; margin-bottom:28px; background:#fbfaf6; }
+.catalog-art { position:relative; display:flex; height:260px; align-items:center; justify-content:center; overflow:hidden; background:#d6c7ad; }
+.catalog-art:before { content:""; position:absolute; width:190px; height:230px; border:1px solid rgba(255,255,255,.48); border-radius:50%; }
+.catalog-art-1 { background:#96977f; }
+.catalog-art-2 { background:#b08e70; }
+.catalog-art-logo { z-index:1; color:#fff9ed; font-family:"Songti SC",serif; font-size:74px; letter-spacing:4px; }
+.catalog-art-small { position:absolute; top:16px; color:rgba(255,255,255,.8); font-size:11px; letter-spacing:2px; }
+.catalog-art-origin { position:absolute; bottom:14px; max-width:90%; color:rgba(255,255,255,.9); font-size:12px; letter-spacing:1px; }
+.catalog-card-copy { padding:16px 14px 18px; }
+.catalog-product-name { display:block; color:#2e352d; font-size:24px; line-height:1.45; }
+.catalog-card-copy .product-en,.catalog-card-copy .product-meta { font-size:17px; }
+.catalog-price-row { display:flex; align-items:center; justify-content:space-between; margin-top:8px; }
+.catalog-price-row .price { font-size:25px; }
+.empty { padding:58px 12px; text-align:center; }
+.empty-mark { display:block; color:#ad9273; font-size:34px; }
+.empty-title { margin:12px 0; color:#343b32; font-family:"Songti SC","Noto Serif SC",serif; font-size:30px; }
