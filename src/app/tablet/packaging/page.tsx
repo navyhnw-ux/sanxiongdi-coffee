@@ -4,7 +4,6 @@ import { Toolbar } from "@/components/ui/toolbar";
 import { PackagingRunForm } from "@/components/recipe/packaging-run-form";
 import { QUALITY_STATUS_LABEL } from "@/components/cupping/cupping-labels";
 import { PRODUCTION_RUN_STATUS_LABEL, type ProductionRunStatus } from "@/lib/recipe-labels";
-import { ensureDemoRecipeCatalog } from "@/services/recipe-service";
 import { listFinishedLots, listPackagingBoms, listPackagingMaterials, listProductionRuns } from "@/services/production-service";
 import type { QualityStatus } from "@/domain/types";
 import { TabletGate } from "@/components/tablet/tablet-session";
@@ -14,7 +13,6 @@ export const dynamic = "force-dynamic";
 
 export default async function TabletPackagingPage() {
   return withStudioDb(async (db, ownerId) => {
-    ensureDemoRecipeCatalog(db, ownerId);
     const boms = listPackagingBoms(db, ownerId);
     const materials = listPackagingMaterials(db, ownerId);
     const finished = listFinishedLots(db, ownerId);
