@@ -113,7 +113,7 @@
 .tablet-ops-list strong { color:var(--foreground); font-variant-numeric:tabular-nums; }
 .tablet-nav { flex-wrap:wrap; }
 @media(max-width:640px) {
- .tablet-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
+ .tablet-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
  .tablet-nav-link { font-size:.72rem; }
  .tablet-ops-panel { padding:.85rem; }
 }
