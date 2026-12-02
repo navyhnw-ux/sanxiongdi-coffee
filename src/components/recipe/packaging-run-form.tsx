@@ -132,6 +132,8 @@ export function PackagingRunForm({
       <Field label="损耗克数（须在 BOM 允许范围内）">
         <Input className={controlClass + " tabular-nums"} type="number" min="0" step="1" value={lossGrams} onChange={(e) => setLossGrams(e.target.value)} />
       </Field>
+      {selectedBom ? <p className="text-sm text-text-tertiary">该 BOM 允许损耗上限：{allowedLossGrams.toLocaleString()} g</p> : null}
+      {!lossValid ? <p className="text-sm text-destructive">损耗须为非负整数，且不能超过 BOM 允许上限。</p> : null}
       {loss > 0 ? (
         <Field label="损耗原因">
           <Input className={controlClass} value={lossReason} onChange={(e) => setLossReason(e.target.value)} required placeholder="例如：破袋、残留" />
