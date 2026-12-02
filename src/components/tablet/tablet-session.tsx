@@ -352,6 +352,7 @@ const LINKS = [
   { href: "/tablet/home", label: "首页" },
   { href: "/tablet/batches", label: "批次" },
   { href: "/tablet/inventory", label: "库存" },
+  { href: "/tablet/packaging", label: "包装" },
   { href: "/tablet/preorders", label: "预烘焙" },
 ];
 
