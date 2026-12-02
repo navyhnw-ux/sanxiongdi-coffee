@@ -125,7 +125,7 @@ Next implementation gate: validate the identity draft against the exact Staging 
 Until the cloud identity/order adapter is implemented, Next.js routes backed by `MpPreviewStore` must not accept writes as if they were durable production data. A shared `previewPersistenceUnavailable()` guard now returns HTTP 503 with `CLOUD_STORAGE_REQUIRED` in production (and when `MP_ALLOW_EPHEMERAL_PERSISTENCE=0` in any environment).
 
 The guard currently covers:
-- WeChat login, session refresh, logout, and `/me`;
+- WeChat login, preview login, session refresh, logout, and `/me`;
 - address list/create/update/delete;
 - consumer order creation and cancellation.
 
