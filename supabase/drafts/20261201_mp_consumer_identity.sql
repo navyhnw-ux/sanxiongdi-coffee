@@ -8,12 +8,17 @@
 -- No service_role, AppSecret, or gateway password is stored here.
 
 -- customer_accounts: WeChat / preview identity, separate from studio members.
+-- Sessions and accounts are scoped to one storefront + studio + owner.
+-- wx_openid is unique per storefront, not globally.
 create table if not exists public.mp_customer_accounts (
   id text primary key,
+  studio_id uuid not null,
+  owner_id uuid not null,
+  storefront_id text not null,
   kind text not null default 'consumer' check (kind = 'consumer'),
-  wx_openid text unique,
+  wx_openid text,
   wx_unionid text,
-  preview_subject text unique,
+  preview_subject text,
   phone text,
   nickname text,
   b2b_status text not null default 'none' check (b2b_status = 'none'),
@@ -22,11 +27,22 @@ create table if not exists public.mp_customer_accounts (
   check (wx_openid is not null or preview_subject is not null)
 );
 
--- Session hashes only. Raw tokens and WeChat session_key are not returned to clients.
+create unique index if not exists mp_customer_accounts_wx_per_storefront
+  on public.mp_customer_accounts (storefront_id, wx_openid)
+  where wx_openid is not null;
+
+create unique index if not exists mp_customer_accounts_preview_per_storefront
+  on public.mp_customer_accounts (storefront_id, preview_subject)
+  where preview_subject is not null;
+
+-- Session hashes only. Raw tokens and WeChat session_key are not stored.
 create table if not exists public.mp_customer_sessions (
   token_hash text primary key,
   refresh_hash text not null unique,
   account_id text not null references public.mp_customer_accounts (id),
+  studio_id uuid not null,
+  owner_id uuid not null,
+  storefront_id text not null,
   expires_at timestamptz not null,
   refresh_expires_at timestamptz not null,
   revoked_at timestamptz
@@ -166,3 +182,7 @@ grant execute on function public.mp_rotate_customer_session(text, text, text)
 
 -- Never expose these SECURITY DEFINER RPCs through the public Data API roles.
 -- Run supabase db advisors and verify grants after Staging validation.
+--
+-- Address create/update/delete is one SECURITY DEFINER function in
+-- supabase/drafts/20261202_mp_retail_rpcs.sql. Do not emulate a default-address
+-- change with separate REST updates.

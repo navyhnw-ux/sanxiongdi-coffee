@@ -119,6 +119,16 @@ Important limitations remain:
 
 Next implementation gate: validate the identity draft against the exact Staging schema, then implement the trusted Edge Function adapter and route-level tests. No production database or deployment action is authorized by this document.
 
+## Local ledger and still-unapplied RPCs — 2026-12-02
+
+The BFF now chooses one persistence mode:
+
+- Production, `MP_ALLOW_EPHEMERAL_PERSISTENCE=0`, or an already configured Supabase studio without `MP_CLOUD_GATEWAY_URL`: identity, address, and order writes return HTTP 503. Preview files are not used.
+- Non-production without Supabase: `RetailLedger` stores consumer accounts, addresses, explicit menu-to-SKU bindings, reservations, and shipments in the same SQLite database as finished lots. Merchant progress does not deduct stock; shipment posting does.
+- `MP_CLOUD_GATEWAY_URL` must be HTTPS and must not embed credentials. The BFF forwards to it and does not fall back to SQLite when the gateway fails.
+
+`supabase/drafts/20261202_mp_retail_rpcs.sql` adds the address, bind, order, cancel, and shipment functions. It has not been applied. WeChat Pay remains offline_pending. Operator steps are in `docs/miniprogram/RETAIL-OPERATOR-NOTES.md`.
+
 
 ## Production fail-closed guard — 2026-12-02
 

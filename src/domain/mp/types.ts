@@ -23,7 +23,9 @@ export type MpErrorCode =
   | "PRICE_CHANGED"
   | "RATE_LIMITED"
   | "PRODUCT_UNAVAILABLE"
+  | "INSUFFICIENT_STOCK"
   | "ADDRESS_REQUIRED"
+  | "PAYMENT_NOT_CONFIGURED"
   | "CONFLICT";
 
 export type MpResult<T> =
@@ -59,7 +61,10 @@ export function mpHttpStatus(code: MpErrorCode): number {
     case "CONFLICT":
       return 409;
     case "PRODUCT_UNAVAILABLE":
+    case "INSUFFICIENT_STOCK":
       return 422;
+    case "PAYMENT_NOT_CONFIGURED":
+      return 501;
     case "RATE_LIMITED":
       return 429;
     default:

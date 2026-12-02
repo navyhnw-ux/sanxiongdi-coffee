@@ -5,6 +5,8 @@ import {
   assertMerchantPreorderWrite,
   merchantWriteErrorResponse,
 } from "@/lib/mp-merchant-gate";
+import { selectConsumerBackend } from "@/services/mp/consumer-backend";
+import { getRetailLedger } from "@/services/mp/retail-ledger";
 import { getMpGateway } from "@/services/mp/singleton";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +20,9 @@ function rejectConsumer(request: Request) {
 export async function GET(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
+  if (selectConsumerBackend().mode === "sqlite") {
+    return jsonOk(getRetailLedger().merchantCatalog());
+  }
   return studioApiRead(async () => jsonOk(getMpGateway().merchantCatalog()));
 }
 
@@ -37,7 +42,10 @@ export async function POST(request: Request) {
     if (response) return response;
     throw error;
   }
-  const result = getMpGateway().merchantSetOffered(productId, offered);
+  const result =
+    selectConsumerBackend().mode === "sqlite"
+      ? getRetailLedger().setOffered(productId, offered)
+      : getMpGateway().merchantSetOffered(productId, offered);
   if (!result.ok) {
     return jsonError(
       result.error.code,

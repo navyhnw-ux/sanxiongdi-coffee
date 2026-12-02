@@ -1,12 +1,18 @@
-import { gateway, mpResponse } from "../../_lib/http";
+import {
+  cloudStorageBlockedResponse,
+  forwardConsumerRequest,
+  selectConsumerBackend,
+} from "@/services/mp/consumer-backend";
+import { getRetailLedger } from "@/services/mp/retail-ledger";
+import { mpResponse } from "../../_lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(
-  req: Request,
-  ctx: { params: Promise<{ id: string }> },
-) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  return mpResponse(gateway().getOrder(req.headers.get("authorization"), id));
+  const selected = selectConsumerBackend();
+  if (selected.mode === "blocked") return cloudStorageBlockedResponse();
+  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/orders/${id}`, req);
+  return mpResponse(getRetailLedger().getOrder(req.headers.get("authorization"), id));
 }

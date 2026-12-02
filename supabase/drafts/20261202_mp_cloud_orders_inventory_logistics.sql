@@ -64,7 +64,7 @@ create table if not exists public.mp_orders (
   status text not null default 'awaiting_confirmation'
     check (status in (
       'awaiting_confirmation', 'confirmed', 'preparing',
-      'shipped', 'completed', 'cancelled'
+      'partially_shipped', 'shipped', 'completed', 'cancelled'
     )),
   payment_status text not null default 'offline_pending'
     check (payment_status = 'offline_pending'),
@@ -153,7 +153,7 @@ create table if not exists public.mp_shipments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (studio_id, code),
-  unique (studio_id, idempotency_key)
+  unique (order_id, idempotency_key)
 );
 
 create index if not exists mp_shipments_order_idx
@@ -204,6 +204,46 @@ comment on table public.mp_order_reservations is
   'Exact released finished-lot allocations reserved for mini-program order lines.';
 comment on table public.mp_shipments is
   'Consumer retail shipments and tracking status; separate from B2B shipment workflow.';
+
+-- Official menu reference. These rows are the fixed price list, not internal SKUs.
+-- A retail SKU stays unsellable until mp_catalog_skus points at a real skus.id.
+create table if not exists public.mp_official_menu_skus (
+  mp_sku_id text primary key,
+  mp_product_id text not null,
+  product_name text not null,
+  sku_name text not null,
+  net_weight_grams integer not null check (net_weight_grams > 0),
+  unit_label text not null check (unit_label in ('袋', '盒')),
+  price_minor integer not null check (price_minor >= 0),
+  bake_level text
+);
+
+insert into public.mp_official_menu_skus
+  (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor, bake_level)
+values
+  ('rock_blend_1_227', 'rock_blend_1', '经济 · 岩石拼配 1', '227g', 227, '袋', 4580, '中深烘'),
+  ('rock_blend_1_454', 'rock_blend_1', '经济 · 岩石拼配 1', '454g', 454, '袋', 6600, '中深烘'),
+  ('rock_blend_1_908', 'rock_blend_1', '经济 · 岩石拼配 1', '908g', 908, '袋', 10800, '中深烘'),
+  ('rock_blend_2_227', 'rock_blend_2', '经济 · 岩石拼配 2', '227g', 227, '袋', 4580, '中深烘'),
+  ('rock_blend_2_454', 'rock_blend_2', '经济 · 岩石拼配 2', '454g', 454, '袋', 6600, '中深烘'),
+  ('rock_blend_2_908', 'rock_blend_2', '经济 · 岩石拼配 2', '908g', 908, '袋', 10800, '中深烘'),
+  ('spark_blend_227', 'spark_blend', '经典 · 星火拼配', '227g', 227, '袋', 5280, '标准深烘'),
+  ('spark_blend_454', 'spark_blend', '经典 · 星火拼配', '454g', 454, '袋', 7650, '标准深烘'),
+  ('spark_blend_908', 'spark_blend', '经典 · 星火拼配', '908g', 908, '袋', 12500, '标准深烘'),
+  ('kitano_blend_227', 'kitano_blend', '精品 · 北野拼配', '227g', 227, '袋', 5280, '黄金中烘'),
+  ('kitano_blend_454', 'kitano_blend', '精品 · 北野拼配', '454g', 454, '袋', 7650, '黄金中烘'),
+  ('kitano_blend_908', 'kitano_blend', '精品 · 北野拼配', '908g', 908, '袋', 12500, '黄金中烘'),
+  ('ethiopia_sidama_227', 'ethiopia_sidama', '应季 · 埃塞西达摩', '227g', 227, '袋', 5880, '中浅烘'),
+  ('ethiopia_sidama_454', 'ethiopia_sidama', '应季 · 埃塞西达摩', '454g', 454, '袋', 8400, '中浅烘'),
+  ('ethiopia_sidama_908', 'ethiopia_sidama', '应季 · 埃塞西达摩', '908g', 908, '袋', 13800, '中浅烘'),
+  ('ethiopia_yirgacheffe_227', 'ethiopia_yirgacheffe', '应季 · 埃塞耶加雪菲', '227g', 227, '袋', 5880, '浅烘焙'),
+  ('ethiopia_yirgacheffe_454', 'ethiopia_yirgacheffe', '应季 · 埃塞耶加雪菲', '454g', 454, '袋', 8400, '浅烘焙'),
+  ('ethiopia_yirgacheffe_908', 'ethiopia_yirgacheffe', '应季 · 埃塞耶加雪菲', '908g', 908, '袋', 13500, '浅烘焙'),
+  ('blind_box_18x4', 'blind_box', '18g×4 随机风味盲盒', '18g×4', 72, '盒', 1990, null)
+on conflict (mp_sku_id) do nothing;
+
+alter table public.mp_official_menu_skus enable row level security;
+revoke all on public.mp_official_menu_skus from public, anon, authenticated;
 
 -- REQUIRED TRANSACTIONAL RPC CONTRACTS — not executable in this schema-only draft.
 --

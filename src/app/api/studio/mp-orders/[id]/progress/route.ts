@@ -5,6 +5,8 @@ import {
   assertMerchantPreorderWrite,
   merchantWriteErrorResponse,
 } from "@/lib/mp-merchant-gate";
+import { selectConsumerBackend } from "@/services/mp/consumer-backend";
+import { getRetailLedger } from "@/services/mp/retail-ledger";
 import { getMpGateway } from "@/services/mp/singleton";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (response) return response;
     throw error;
   }
-  const result = getMpGateway().merchantAdvance(id, body.stage);
+  const ledger = selectConsumerBackend().mode === "sqlite" ? getRetailLedger() : null;
+  const result = ledger?.hasOrder(id) ? ledger.advance(id, body.stage) : getMpGateway().merchantAdvance(id, body.stage);
   if (!result.ok) {
     return jsonError(result.error.code, result.error.message, mpHttpStatus(result.error.code));
   }

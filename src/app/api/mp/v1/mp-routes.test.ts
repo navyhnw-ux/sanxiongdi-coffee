@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as getMembers } from "@/app/api/studio/members/route";
 import { findForbiddenJsonTokens, findForbiddenKeys } from "@/domain/mp/whitelist";
+import { getRetailLedger, resetRetailLedgerForTests } from "@/services/mp/retail-ledger";
 import { resetMpGatewayForTests } from "@/services/mp/singleton";
 import { POST as previewLogin } from "./auth/preview-login/route";
 import { POST as createOrder, GET as listOrders } from "./orders/route";
@@ -19,6 +20,7 @@ function jsonRequest(url: string, body: unknown, headers: Record<string, string>
 describe("mp routes", () => {
   beforeEach(() => {
     resetMpGatewayForTests();
+    resetRetailLedgerForTests();
   });
 
   it("serves demo catalog without login and blocks cross-customer order reads", async () => {
@@ -56,7 +58,7 @@ describe("mp routes", () => {
       ),
     );
     const addressBody = await address.json();
-    const created = await createOrder(
+    const unmapped = await createOrder(
       jsonRequest(
         "http://localhost/api/mp/v1/orders",
         {
@@ -65,6 +67,44 @@ describe("mp routes", () => {
           expectedTotalMinor: 4580,
         },
         { authorization: `Bearer ${sessionA}`, "idempotency-key": "route-order-01" },
+      ),
+    );
+    expect(unmapped.status).toBe(422);
+
+    const ledger = getRetailLedger();
+    const now = "2026-12-02T00:00:00.000Z";
+    ledger.db
+      .prepare(
+        `INSERT INTO products (id, owner_id, code, name, is_demo, created_at, updated_at)
+         VALUES ('prod-route', 'local-studio', 'prod-route', '内部商品', 0, ?, ?)`,
+      )
+      .run(now, now);
+    ledger.db
+      .prepare(
+        `INSERT INTO skus (id, owner_id, product_id, code, name, net_weight_grams, unit_label, created_at, updated_at)
+         VALUES ('sku-route', 'local-studio', 'prod-route', 'sku-route', '内部规格', 227, '袋', ?, ?)`,
+      )
+      .run(now, now);
+    ledger.db
+      .prepare(
+        `INSERT INTO finished_lots (
+           id, owner_id, sku_id, lot_code, quality_status, on_hand_bags, pending_bags, released_bags,
+           rejected_bags, quarantined_bags, reserved_bags, is_demo, created_at, updated_at
+         ) VALUES ('lot-route', 'local-studio', 'sku-route', 'lot-route', 'released', 2, 0, 2, 0, 0, 0, 0, ?, ?)`,
+      )
+      .run(now, now);
+    expect(
+      ledger.bindCatalogSku({ mpSkuId: "rock_blend_1_227", productId: "prod-route", skuId: "sku-route" }).ok,
+    ).toBe(true);
+    const created = await createOrder(
+      jsonRequest(
+        "http://localhost/api/mp/v1/orders",
+        {
+          items: [{ skuId: "rock_blend_1_227", quantity: 1, unitPriceMinor: 100 }],
+          addressId: addressBody.value.address.id,
+          expectedTotalMinor: 4580,
+        },
+        { authorization: `Bearer ${sessionA}`, "idempotency-key": "route-order-02" },
       ),
     );
     expect(created.status).toBe(201);

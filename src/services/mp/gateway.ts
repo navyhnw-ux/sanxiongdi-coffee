@@ -559,6 +559,7 @@ export type PublicOrder = {
   address: AddressInput;
   guidance: string;
   createdAt: string;
+  timeline: Array<{ at: string; label: string }>;
   persistence: "local-preview";
 };
 
@@ -629,6 +630,7 @@ function toPublicOrder(order: OrderRecord): PublicOrder {
     address: order.address,
     guidance: REST_GUIDANCE,
     createdAt: order.createdAt,
+    timeline: orderTimeline(order),
     persistence: "local-preview",
   };
   if (order.buyerNote) pub.buyerNote = order.buyerNote;
@@ -637,6 +639,12 @@ function toPublicOrder(order: OrderRecord): PublicOrder {
 
 function toMerchantOrder(order: OrderRecord): MerchantOrder {
   return { ...toPublicOrder(order), accountId: order.accountId };
+}
+
+function orderTimeline(order: OrderRecord): Array<{ at: string; label: string }> {
+  const events = [{ at: order.createdAt, label: "已下单" }];
+  if (order.cancelledAt) events.push({ at: order.cancelledAt, label: "已取消" });
+  return events;
 }
 
 function snapshotAddress(address: AddressRecord): AddressInput {

@@ -1,17 +1,27 @@
-import { gateway, mpResponse, readJson, previewPersistenceUnavailable } from "../_lib/http";
+import {
+  cloudStorageBlockedResponse,
+  forwardConsumerRequest,
+  selectConsumerBackend,
+} from "@/services/mp/consumer-backend";
+import { getRetailLedger } from "@/services/mp/retail-ledger";
+import { mpResponse, readJson } from "../_lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
+  const selected = selectConsumerBackend();
+  if (selected.mode === "blocked") return cloudStorageBlockedResponse();
+  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, "/orders", req);
   const status = new URL(req.url).searchParams.get("status");
-  return mpResponse(gateway().listOrders(req.headers.get("authorization"), status));
+  return mpResponse(getRetailLedger().listOrders(req.headers.get("authorization"), status));
 }
 
 export async function POST(req: Request) {
-  const blocked = previewPersistenceUnavailable();
-  if (blocked) return blocked;
-  const result = gateway().createOrder(
+  const selected = selectConsumerBackend();
+  if (selected.mode === "blocked") return cloudStorageBlockedResponse();
+  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, "/orders", req);
+  const result = getRetailLedger().createOrder(
     req.headers.get("authorization"),
     await readJson(req),
     req.headers.get("idempotency-key"),

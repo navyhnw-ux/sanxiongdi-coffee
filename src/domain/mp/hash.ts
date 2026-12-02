@@ -44,3 +44,25 @@ export function hashCancel(orderId: string): string {
     .update(JSON.stringify({ op: "order.cancel", orderId }))
     .digest("hex");
 }
+
+export function hashShipment(body: {
+  orderId: string;
+  carrierName: string;
+  trackingNumber: string;
+  mode: "all" | "lines";
+  lines: Array<{ reservationId: string; quantityBags: number }>;
+}): string {
+  const lines = [...body.lines].sort((a, b) => a.reservationId.localeCompare(b.reservationId));
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        op: "order.ship",
+        orderId: body.orderId,
+        carrierName: body.carrierName,
+        trackingNumber: body.trackingNumber,
+        mode: body.mode,
+        lines,
+      }),
+    )
+    .digest("hex");
+}

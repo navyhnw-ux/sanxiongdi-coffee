@@ -44,7 +44,8 @@ export default function ProductPage() {
   }, [productId]);
 
   const sku = product?.skus.find((item) => item.skuId === skuId);
-  const canBuy = Boolean(sku);
+  const unavailable = sku?.availability === "out_of_stock";
+  const canBuy = Boolean(sku) && !unavailable;
 
   function remember() {
     if (!product || !sku) return false;
@@ -93,6 +94,7 @@ export default function ProductPage() {
             <View className="selected-sku">
               <Text className="muted">净含量 {sku.netWeightGrams}g · {sku.unitLabel}</Text>
               <ServerPrice text={sku.priceText} />
+              {unavailable ? <Text className="muted">这个规格暂时没有可售库存</Text> : null}
             </View>
           ) : null}
           <View className="detail-divider" />
