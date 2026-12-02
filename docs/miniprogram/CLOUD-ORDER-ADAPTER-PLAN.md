@@ -118,3 +118,17 @@ Important limitations remain:
 5. The current identity draft deliberately stores only token hashes. Never persist the raw consumer access/refresh tokens or WeChat `session_key`.
 
 Next implementation gate: validate the identity draft against the exact Staging schema, then implement the trusted Edge Function adapter and route-level tests. No production database or deployment action is authorized by this document.
+
+
+## Production fail-closed guard — 2026-12-02
+
+Until the cloud identity/order adapter is implemented, Next.js routes backed by `MpPreviewStore` must not accept writes as if they were durable production data. A shared `previewPersistenceUnavailable()` guard now returns HTTP 503 with `CLOUD_STORAGE_REQUIRED` in production (and when `MP_ALLOW_EPHEMERAL_PERSISTENCE=0` in any environment).
+
+The guard currently covers:
+- WeChat login, session refresh, logout, and `/me`;
+- address list/create/update/delete;
+- consumer order creation and cancellation.
+
+Public catalog and quote/preview reads remain available. This is an interim safety barrier, not cloud integration: production identity/address/order operations remain unavailable until the Edge Function-backed adapter is implemented and Staging-verified. Do not remove the guard merely to restore the preview routes; replace it with the cloud adapter first.
+
+A unit test covers production 503 behavior, non-production preview allowance, and explicit local disablement.
