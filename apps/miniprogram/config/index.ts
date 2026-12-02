@@ -27,7 +27,7 @@ function resolveApiBaseUrl(): string {
 
   const localH5Preview =
     process.env.TARO_ENV !== "weapp" &&
-    development === false &&
+    !development &&
     (url.hostname === "localhost" ||
       url.hostname === "127.0.0.1" ||
       url.hostname === "[::1]");
@@ -38,7 +38,7 @@ function resolveApiBaseUrl(): string {
     );
   }
 
-  return url.toString().replace(/\\/$/, "");
+  return url.toString().replace(/\/$/, "");
 }
 
 export default defineConfig<"webpack5">(async (merge) => {
@@ -56,6 +56,10 @@ export default defineConfig<"webpack5">(async (merge) => {
     sourceRoot: "src",
     outputRoot: "dist",
     plugins: [],
+    cache: {
+      enable: false,
+    },
+    plugins: [],
     defineConstants: {
       TARO_APP_API_BASE: JSON.stringify(apiBaseUrl),
     },
@@ -65,9 +69,6 @@ export default defineConfig<"webpack5">(async (merge) => {
     },
     framework: "react",
     compiler: "webpack5",
-    cache: {
-      enable: false,
-    },
     mini: {
       postcss: {
         pxtransform: { enable: true, config: {} },
