@@ -59,7 +59,6 @@ export default defineConfig<"webpack5">(async (merge) => {
     cache: {
       enable: false,
     },
-    plugins: [],
     defineConstants: {
       TARO_APP_API_BASE: JSON.stringify(apiBaseUrl),
     },
