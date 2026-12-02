@@ -360,11 +360,20 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
   return (
     <TabletSessionProvider>
       <div className="tablet-shell flex min-h-dvh flex-col bg-background text-foreground">
-        <header className="border-b border-border px-[var(--tablet-pad)] py-3">
-          <p className="text-sm text-text-secondary">三兄弟咖啡 · 跟随</p>
+        <header className="tablet-topbar">
+          <div className="tablet-brand">
+            <span className="tablet-brand-mark">3B</span>
+            <div>
+              <p className="tablet-brand-name">THREE BROTHERS COFFEE</p>
+              <p className="tablet-brand-sub">ROASTERY WORKSPACE</p>
+            </div>
+          </div>
+          <div className="tablet-topbar-meta">
+            <span className="tablet-mode-label">iPad 工作台</span>
+            <TabletPwaStatus />
+          </div>
         </header>
-        <TabletPwaStatus />
-        <nav className="grid grid-cols-4 border-b border-border" aria-label="平板导航">
+        <nav className="tablet-nav" aria-label="平板导航">
           {LINKS.map((link) => {
             const active =
               link.href === "/tablet/home"
@@ -377,8 +386,8 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "flex min-h-11 items-center justify-center text-sm",
-                  active ? "bg-bg-subtle font-medium" : "text-text-secondary",
+                  "tablet-nav-link",
+                  active ? "is-active" : "",
                 )}
                 aria-current={active ? "page" : undefined}
               >
@@ -387,7 +396,7 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <main className="flex flex-1 flex-col gap-[var(--tablet-gap)] px-[var(--tablet-pad)] py-[var(--tablet-pad)] pb-[var(--tablet-nav-h)]">
+        <main className="tablet-main">
           {children}
         </main>
       </div>
