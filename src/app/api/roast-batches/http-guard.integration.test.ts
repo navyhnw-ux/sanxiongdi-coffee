@@ -141,20 +141,20 @@ function post(id: string, body: unknown) {
 }
 
 describe("issue HTTP guard", () => {
-  it("rejects a real multi-line batch with 409 before the issue service runs", async () => {
+  it("issues a real multi-line batch in one transaction", async () => {
     const response = await issuePost(post(multiId, { idempotencyKey: "multi-http" }), {
       params: Promise.resolve({ id: multiId }),
     });
     const json = await response.json();
-    expect(response.status).toBe(409);
-    expect(json.ok).toBe(false);
-    expect(onHand(lotA)).toBe(10000);
-    expect(onHand(lotB)).toBe(10000);
+    expect(response.status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(onHand(lotA)).toBe(8000);
+    expect(onHand(lotB)).toBe(7000);
     const db = openDatabase(sqlitePath);
     const detail = getRoastBatchDetail(db, multiId, ownerId);
     db.close();
-    expect(detail.ok && detail.value.batch.status).toBe("draft");
-    expect(detail.ok && detail.value.inputs.every((line) => line.issuedGrams === 0)).toBe(
+    expect(detail.ok && detail.value.batch.status).toBe("ready");
+    expect(detail.ok && detail.value.inputs.every((line) => line.issuedGrams > 0)).toBe(
       true,
     );
   });
@@ -167,8 +167,8 @@ describe("issue HTTP guard", () => {
     expect(response.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(json.value.batch.status).toBe("ready");
-    expect(onHand(lotA)).toBe(9000);
-    expect(onHand(lotB)).toBe(10000);
+    expect(onHand(lotA)).toBe(7000);
+    expect(onHand(lotB)).toBe(7000);
   });
 });
 

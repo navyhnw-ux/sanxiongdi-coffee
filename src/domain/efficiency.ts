@@ -506,8 +506,8 @@ export function planRoastLines(
 }
 
 /**
- * 多行领料失败时，现有事务会提交已经成功的行（返回错误结果仍会 COMMIT）。
- * 这是核心边界：调用方在入口拒绝，不修改 confirmRoastIssue。
+ * 多行领料不再在入口拒绝。confirmRoastIssue 用同一事务处理；
+ * 后面的行失败时，前面的扣账会一起回滚。返回 null 表示可以继续。
  */
 export function multiLineIssueRefusal(_lineCount: number): string | null {
   // Multi-line issue is supported by confirmRoastIssue's encompassing DB transaction.
