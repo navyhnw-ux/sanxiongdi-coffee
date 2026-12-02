@@ -244,10 +244,6 @@ export function NewRoastWizard({
       setError("领料会扣已放行可用量。请先勾选确认。草稿本身不扣库存。");
       return;
     }
-    if ((mode === "issue" || mode === "start") && multiLineBlock) {
-      setError(multiLineBlock);
-      return;
-    }
     if (writesOff) return;
     lock.current = true;
     setError(null);
@@ -642,7 +638,7 @@ export function NewRoastWizard({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || !plan?.ok || !ackStock || writesOff || Boolean(multiLineBlock)}
+          disabled={busy || !plan?.ok || !ackStock || writesOff}
           onClick={() => void submit("issue")}
         >
           {phase === "issuing" ? <Loader2 className="animate-spin" /> : null}
