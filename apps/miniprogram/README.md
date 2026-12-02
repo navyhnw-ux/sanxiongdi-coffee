@@ -4,7 +4,7 @@
 
 2026-12-02 的界面是在已定方向（暖米白、森林绿、咖啡棕，精品咖啡、移动端优先）里的一次视觉刷新，不是 ChatGPT 正式设计稿的签字。
 
-销售目录只用《产品售价清单》的 6 支豆子和 18g×4 随机风味盲盒。预烘焙订单和豆单开关写在本机 `.data/mp-sales-preview.json`，不写托管库。
+销售目录只用《产品售价清单》的 6 支豆子和 18g×4 随机风味盲盒。预烘焙订单和豆单开关写在本机 `.data/mp-sales-preview.json`，不写托管库。这份文件只适合本机开发：部署到 Vercel 后，serverless 磁盘是临时的，多个实例也不共享，订单和豆单开关不会可靠保留。
 
 小程序只调用本仓库的 `/api/mp/v1`。它不连接 Supabase，客户端也不保存 AppSecret。`project.config.json` 里的 `touristappid` 是微信开发者工具的游客占位，不是三兄弟的 AppID。
 
@@ -43,11 +43,7 @@ TARO_APP_API_BASE=http://127.0.0.1:3847 npm run build:h5
 
 ## 微信开发者工具
 
-```bash
-npm run build:weapp
-```
-
-用微信开发者工具打开本目录。在拿到真实 AppID 之前保持 `touristappid`，并关闭 URL 校验做本地预览。不要把 AppSecret 写进这个目录。
+小程序单独打包，不进 Vercel。打包、导入 `dist`，以及上传时填写的后端域名，见 [docs/miniprogram-wechat.md](../../docs/miniprogram-wechat.md)。不要把 AppSecret 写进这个目录。
 
 ## 还需要用户提供
 

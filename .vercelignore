@@ -1,0 +1,3 @@
+# 微信小程序前端单独用开发者工具上传，不进入 Vercel 部署物。
+# 网页与 iPad 的 BFF 在 src/app/api/mp，不在这个目录里，会随 Next.js 一起部署。
+apps/miniprogram

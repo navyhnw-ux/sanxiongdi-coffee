@@ -352,6 +352,7 @@ const LINKS = [
   { href: "/tablet/home", label: "首页" },
   { href: "/tablet/batches", label: "批次" },
   { href: "/tablet/inventory", label: "库存" },
+  { href: "/tablet/preorders", label: "预烘焙" },
 ];
 
 export function TabletFrame({ children }: { children: React.ReactNode }) {
@@ -363,7 +364,7 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
           <p className="text-sm text-text-secondary">三兄弟咖啡 · 跟随</p>
         </header>
         <TabletPwaStatus />
-        <nav className="grid grid-cols-3 border-b border-border" aria-label="平板导航">
+        <nav className="grid grid-cols-4 border-b border-border" aria-label="平板导航">
           {LINKS.map((link) => {
             const active =
               link.href === "/tablet/home"

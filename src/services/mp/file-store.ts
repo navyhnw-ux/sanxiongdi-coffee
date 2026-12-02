@@ -12,7 +12,10 @@ export type PreviewSnapshot = {
   offered: Array<{ productId: string; offered: boolean }>;
 };
 
-/** 本地预览文件。不连接托管库。目录已在 .gitignore 的 .data/ 下。 */
+/**
+ * 本地开发预览文件，路径 `.data/mp-sales-preview.json`。不连接托管库。
+ * Vercel serverless 的磁盘是临时的，实例之间也不共享，这份文件不能当作线上订单存储。
+ */
 export function previewFilePath(cwd = process.cwd()): string {
   return path.join(cwd, ".data", "mp-sales-preview.json");
 }

@@ -1,6 +1,10 @@
 import { isMiniProgramAuthorization } from "@/domain/mp/access";
-import { studioApi, studioApiRead } from "@/db/runtime";
+import { studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk } from "@/lib/api";
+import {
+  assertMerchantPreorderWrite,
+  merchantWriteErrorResponse,
+} from "@/lib/mp-merchant-gate";
 import { getMpGateway } from "@/services/mp/singleton";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +30,20 @@ export async function POST(request: Request) {
   if (!productId || typeof offered !== "boolean") {
     return jsonError("INVALID_INPUT", "请指定价目上的品种和是否接受下单");
   }
-  return studioApi(async () => {
-    const result = getMpGateway().merchantSetOffered(productId, offered);
-    if (!result.ok) return jsonError(result.error.code, result.error.message, result.error.code === "NOT_FOUND" ? 404 : 400);
-    return jsonOk(result.value);
-  });
+  try {
+    await assertMerchantPreorderWrite();
+  } catch (error) {
+    const response = merchantWriteErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
+  const result = getMpGateway().merchantSetOffered(productId, offered);
+  if (!result.ok) {
+    return jsonError(
+      result.error.code,
+      result.error.message,
+      result.error.code === "NOT_FOUND" ? 404 : 400,
+    );
+  }
+  return jsonOk(result.value);
 }

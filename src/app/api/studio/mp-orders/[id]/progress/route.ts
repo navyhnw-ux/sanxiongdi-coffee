@@ -1,7 +1,10 @@
 import { isMiniProgramAuthorization } from "@/domain/mp/access";
 import { mpHttpStatus } from "@/domain/mp/types";
-import { studioApi } from "@/db/runtime";
 import { jsonError, jsonOk } from "@/lib/api";
+import {
+  assertMerchantPreorderWrite,
+  merchantWriteErrorResponse,
+} from "@/lib/mp-merchant-gate";
 import { getMpGateway } from "@/services/mp/singleton";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +16,16 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   }
   const { id } = await ctx.params;
   const body = (await request.json()) as { stage?: unknown };
-  return studioApi(async () => {
-    const result = getMpGateway().merchantAdvance(id, body.stage);
-    if (!result.ok) {
-      return jsonError(result.error.code, result.error.message, mpHttpStatus(result.error.code));
-    }
-    return jsonOk(result.value);
-  });
+  try {
+    await assertMerchantPreorderWrite();
+  } catch (error) {
+    const response = merchantWriteErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
+  const result = getMpGateway().merchantAdvance(id, body.stage);
+  if (!result.ok) {
+    return jsonError(result.error.code, result.error.message, mpHttpStatus(result.error.code));
+  }
+  return jsonOk(result.value);
 }

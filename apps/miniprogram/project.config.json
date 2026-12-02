@@ -1,7 +1,7 @@
 {
   "miniprogramRoot": "./dist",
   "projectname": "sanxiongdi-miniprogram",
-  "description": "三兄弟咖啡消费者端预览。appid 使用微信游客占位，不是已注册的小程序 AppID。",
+  "description": "三兄弟咖啡消费者端源码。上传微信前先 build:weapp，再用开发者工具打开 dist。appid 是游客占位，不是已注册的小程序 AppID。",
   "appid": "touristappid",
   "setting": {
     "urlCheck": false,

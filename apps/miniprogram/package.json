@@ -4,7 +4,7 @@
   "private": true,
   "description": "三兄弟咖啡微信小程序消费者端预览（Taro 4）。不连接 Supabase。",
   "scripts": {
-    "build:weapp": "taro build --type weapp",
+    "build:weapp": "taro build --type weapp && node ./scripts/stamp-wechat-project.mjs",
     "dev:weapp": "taro build --type weapp --watch",
     "build:h5": "taro build --type h5",
     "dev:h5": "taro build --type h5 --watch"
