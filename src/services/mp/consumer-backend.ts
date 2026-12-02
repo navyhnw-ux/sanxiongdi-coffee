@@ -46,6 +46,18 @@ export function cloudStorageBlockedResponse(): Response {
   );
 }
 
+/**
+ * 商家端订单、进度、发货与豆单管理尚未接入消费者云网关。
+ * 当消费者端已切换到云端时，必须拒绝回退到 MpGateway 的预览文件。
+ */
+export function cloudMerchantGatewayUnavailableResponse(): Response {
+  return jsonError(
+    "CLOUD_MERCHANT_GATEWAY_REQUIRED",
+    "商家端订单与豆单管理尚未接入当前云端网关，本次操作未写入本地预览数据。",
+    503,
+  );
+}
+
 export async function forwardConsumerRequest(
   baseUrl: string,
   path: string,
@@ -61,7 +73,8 @@ export async function forwardConsumerRequest(
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const body = hasBody ? await req.text() : undefined;
   try {
-    const upstream = await fetchImpl(`${baseUrl}${path}`, {
+    const search = new URL(req.url).search;
+    const upstream = await fetchImpl(`${baseUrl}${path}${search}`, {
       method: req.method,
       headers,
       body,
