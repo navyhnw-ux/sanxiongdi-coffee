@@ -26,6 +26,7 @@ export default async function TabletRoastDetailPage({ params }: { params: Promis
         peers={peers}
         curve={loadCurveReplay(db, id, ownerId)}
         cancelAvailable={isSupabaseConfigured()}
+        tabletMode
       />
     );
   });
