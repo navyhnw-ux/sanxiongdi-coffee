@@ -818,9 +818,14 @@ const resolvedRoastedInputs: Array<{
 
     let lineNo = 1;
     for (const item of resolvedRoastedInputs) {
-      db.prepare(
-        `UPDATE roasted_lots SET on_hand_grams = on_hand_grams - ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
-      ).run(item.quantityGrams, now, item.roastedLotId, ownerId);
+      const roastedDeduction = db.prepare(
+        `UPDATE roasted_lots
+         SET on_hand_grams = on_hand_grams - ?, updated_at = ?
+         WHERE id = ? AND owner_id = ? AND on_hand_grams >= ?`,
+      ).run(item.quantityGrams, now, item.roastedLotId, ownerId, item.quantityGrams);
+      if (Number(roastedDeduction.changes) !== 1) {
+        return err("INSUFFICIENT_STOCK", `熟豆批次 ${item.lot.lot_code} 库存已变化，请刷新后重试`);
+      }
       db.prepare(
         `INSERT INTO production_inputs
          (id, production_run_id, line_no, input_kind, display_name, roasted_lot_id,
@@ -830,9 +835,14 @@ const resolvedRoastedInputs: Array<{
         item.roastedLotId, item.quantityGrams, item.unitCostPerGramMinor);
     }
     for (const { need, mat } of materialsResolved) {
-      db.prepare(
-        `UPDATE packaging_materials SET on_hand_qty = on_hand_qty - ?, updated_at = ? WHERE id = ?`,
-      ).run(need.quantityNeeded, now, String(mat.id));
+      const materialDeduction = db.prepare(
+        `UPDATE packaging_materials
+         SET on_hand_qty = on_hand_qty - ?, updated_at = ?
+         WHERE id = ? AND owner_id = ? AND on_hand_qty >= ?`,
+      ).run(need.quantityNeeded, now, String(mat.id), ownerId, need.quantityNeeded);
+      if (Number(materialDeduction.changes) !== 1) {
+        return err("INSUFFICIENT_STOCK", `包材 ${need.materialCode} 库存已变化，请刷新后重试`);
+      }
       db.prepare(
         `INSERT INTO production_inputs
          (id, production_run_id, line_no, input_kind, display_name, packaging_material_id,
