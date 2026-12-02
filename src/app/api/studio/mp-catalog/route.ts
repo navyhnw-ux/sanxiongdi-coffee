@@ -1,13 +1,14 @@
 import { isMiniProgramAuthorization } from "@/domain/mp/access";
-import { studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk } from "@/lib/api";
 import {
   assertMerchantPreorderWrite,
   merchantWriteErrorResponse,
 } from "@/lib/mp-merchant-gate";
-import { selectConsumerBackend } from "@/services/mp/consumer-backend";
+import {
+  cloudMerchantGatewayUnavailableResponse,
+  selectConsumerBackend,
+} from "@/services/mp/consumer-backend";
 import { getRetailLedger } from "@/services/mp/retail-ledger";
-import { getMpGateway } from "@/services/mp/singleton";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -20,15 +21,18 @@ function rejectConsumer(request: Request) {
 export async function GET(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
-  if (selectConsumerBackend().mode === "sqlite") {
-    return jsonOk(getRetailLedger().merchantCatalog());
+  if (selectConsumerBackend().mode !== "sqlite") {
+    return cloudMerchantGatewayUnavailableResponse();
   }
-  return studioApiRead(async () => jsonOk(getMpGateway().merchantCatalog()));
+  return jsonOk(getRetailLedger().merchantCatalog());
 }
 
 export async function POST(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
+  if (selectConsumerBackend().mode !== "sqlite") {
+    return cloudMerchantGatewayUnavailableResponse();
+  }
   const body = (await request.json()) as { productId?: string; offered?: boolean };
   const productId = body.productId;
   const offered = body.offered;
@@ -42,10 +46,7 @@ export async function POST(request: Request) {
     if (response) return response;
     throw error;
   }
-  const result =
-    selectConsumerBackend().mode === "sqlite"
-      ? getRetailLedger().setOffered(productId, offered)
-      : getMpGateway().merchantSetOffered(productId, offered);
+  const result = getRetailLedger().setOffered(productId, offered);
   if (!result.ok) {
     return jsonError(
       result.error.code,
