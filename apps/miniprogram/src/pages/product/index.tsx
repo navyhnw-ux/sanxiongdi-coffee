@@ -55,7 +55,6 @@ export default function ProductPage() {
       skuName: sku.name,
       unitPriceText: sku.priceText,
       quantity: qty,
-      availability: "in_stock",
     });
     return true;
   }
