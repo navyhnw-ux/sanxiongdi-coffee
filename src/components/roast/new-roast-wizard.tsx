@@ -78,12 +78,14 @@ export function NewRoastWizard({
   machines,
   prefill,
   copyNote,
+  returnPathBase = "/production/roasts",
 }: {
   lots: GreenLotListItem[];
   locations: Location[];
   machines: RoasterMachine[];
   prefill: CopySafeRoastDraft | null;
   copyNote: string | null;
+  returnPathBase?: string;
 }) {
   const router = useRouter();
   const access = useStudioAccess();
@@ -300,12 +302,12 @@ export function NewRoastWizard({
         setBatchId(id);
         if (mode === "draft") {
           window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
-          router.push(`/production/roasts/${id}`);
+          router.push(`${returnPathBase}/${id}`);
           return;
         }
       }
       if (mode === "draft") {
-        router.push(`/production/roasts/${id}`);
+        router.push(`${returnPathBase}/${id}`);
         return;
       }
       setPhase("issuing");
@@ -324,7 +326,7 @@ export function NewRoastWizard({
           if (reconciled && detailJson.value?.batch?.status !== "draft") {
             window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
             window.dispatchEvent(new Event("sx-roast-draft"));
-            router.push(`/production/roasts/${id}`);
+            router.push(`${returnPathBase}/${id}`);
             return;
           }
         } catch {
@@ -344,7 +346,7 @@ export function NewRoastWizard({
       }
       if (mode === "issue") {
         window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
-        router.push(`/production/roasts/${id}`);
+        router.push(`${returnPathBase}/${id}`);
         return;
       }
       setPhase("starting");
@@ -359,7 +361,7 @@ export function NewRoastWizard({
         return;
       }
       window.localStorage.removeItem(LOCAL_ROAST_DRAFT_KEY);
-      router.push(`/production/roasts/${id}`);
+      router.push(`${returnPathBase}/${id}`);
     } catch {
       const idsAfter = await listBatchIds();
       if (!idsBefore || !idsAfter) {
@@ -406,7 +408,7 @@ export function NewRoastWizard({
         description="一页写完计划。保存到本机或创建草稿都不扣库存。确认领料才扣已放行可用量，库存不足会被拒绝。"
       >
         <Link
-          href="/production/roasts"
+          href={returnPathBase}
           className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}
         >
           返回列表
