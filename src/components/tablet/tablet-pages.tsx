@@ -52,22 +52,26 @@ function BatchList({
   rows: Array<{ id: string; batchCode: string; status: string; updatedAt: string }>;
 }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-base font-medium">{title}</h2>
+    <section className="tablet-section">
+      <div className="tablet-section-heading">
+        <h2>{title}</h2>
+        <span>{rows.length} 条</span>
+      </div>
       {rows.length === 0 ? (
         <TabletEmpty title="没有批次" description="这一组目前是空的。" />
       ) : (
-        <ul className="border border-border bg-bg-elevated">
+        <ul className="tablet-list">
           {rows.map((row) => (
-            <li key={row.id} className="border-b border-border last:border-b-0">
+            <li key={row.id} className="tablet-list-item">
               <Link
                 href={`/tablet/batches/${row.id}`}
-                className="flex min-h-11 items-center justify-between gap-3 px-3"
+                className="tablet-list-link"
               >
-                <span className="font-medium">{row.batchCode}</span>
-                <span className="text-sm text-text-secondary">
-                  {STATUS_LABEL[row.status] ?? row.status}
-                  <span className="ml-3 tabular-nums">{formatTabletTime(row.updatedAt)}</span>
+                <span className="tablet-list-code">{row.batchCode}</span>
+                <span className="tablet-list-meta">
+                  <span className="tablet-list-status">{STATUS_LABEL[row.status] ?? row.status}</span>
+                  <span>{formatTabletTime(row.updatedAt)}</span>
+                  <span className="tablet-list-arrow" aria-hidden="true">→</span>
                 </span>
               </Link>
             </li>
