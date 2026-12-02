@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+// apps/miniprogram 是独立的微信小程序，不参与 next build，也不挂进 App Router。
 const nextConfig: NextConfig = {
   // 允许本机 127.0.0.1 拉 _next 资源（否则仅 SSR，曲线宽停留在服务端默认值）
   allowedDevOrigins: ["127.0.0.1", "localhost"],

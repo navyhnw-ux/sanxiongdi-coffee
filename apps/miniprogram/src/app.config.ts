@@ -1,0 +1,56 @@
+export default defineAppConfig({
+  pages: [
+    "pages/home/index",
+    "pages/catalog/index",
+    "pages/orders/index",
+    "pages/mine/index",
+    "pages/product/index",
+    "pages/cart/index",
+    "pages/address/index",
+    "pages/address-edit/index",
+    "pages/checkout/index",
+    "pages/order-detail/index",
+    "pages/shipments/index",
+    "pages/service/index",
+    "pages/privacy/index",
+  ],
+  window: {
+    backgroundTextStyle: "light",
+    navigationBarBackgroundColor: "#f8f7f1",
+    navigationBarTitleText: "三兄弟咖啡",
+    navigationBarTextStyle: "black",
+    backgroundColor: "#f8f7f1",
+  },
+  tabBar: {
+    color: "#534b43",
+    selectedColor: "#314235",
+    backgroundColor: "#f8f7f1",
+    borderStyle: "white",
+    list: [
+      {
+        pagePath: "pages/home/index",
+        text: "首页",
+        iconPath: "assets/tab-home.png",
+        selectedIconPath: "assets/tab-home-on.png",
+      },
+      {
+        pagePath: "pages/catalog/index",
+        text: "商城",
+        iconPath: "assets/tab-shop.png",
+        selectedIconPath: "assets/tab-shop-on.png",
+      },
+      {
+        pagePath: "pages/orders/index",
+        text: "订单",
+        iconPath: "assets/tab-orders.png",
+        selectedIconPath: "assets/tab-orders-on.png",
+      },
+      {
+        pagePath: "pages/mine/index",
+        text: "我的",
+        iconPath: "assets/tab-mine.png",
+        selectedIconPath: "assets/tab-mine-on.png",
+      },
+    ],
+  },
+});

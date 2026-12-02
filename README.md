@@ -156,7 +156,13 @@ CI：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 push/PR 上跑�
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`（可选兼容名）
 - `SQLITE_PATH`（可选；Vercel 无持久磁盘时通常不设，走云端或内存）
 
-不要设置：`SUPABASE_SERVICE_ROLE_KEY`、`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`、数据库密码。
+不要设置：`SUPABASE_SERVICE_ROLE_KEY`、`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`、数据库密码。也不要在仓库或这次部署里写入小程序 AppSecret。
+
+### 微信小程序不在这次部署里
+
+`apps/miniprogram` 是独立的 Taro 工程。`.vercelignore` 把它排除在 Vercel 上传之外。根目录 `npm run build` 只构建网页和 iPad。小程序只请求已部署站点上的 `/api/mp/v1`。打包、用微信开发者工具打开 `dist`，以及上传时填写的后端域名，见 [`docs/miniprogram-wechat.md`](docs/miniprogram-wechat.md)。
+
+预烘焙订单目前写在 `.data/mp-sales-preview.json`。Vercel 没有持久磁盘，测试站上的下单和进度不能靠这个文件保留。这一增量没有改成托管库。
 
 ## UI 规则
 

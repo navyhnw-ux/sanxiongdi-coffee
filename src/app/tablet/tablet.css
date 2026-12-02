@@ -1,0 +1,12 @@
+.tablet-shell {
+  --tablet-pad: 1rem;
+  --tablet-gap: 0.75rem;
+  --tablet-nav-h: 4.5rem;
+}
+
+@media (min-width: 64rem) {
+  .tablet-shell {
+    --tablet-pad: 1.5rem;
+    --tablet-gap: 1rem;
+  }
+}
