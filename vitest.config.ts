@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    exclude: ["apps/miniprogram/**", "node_modules/**"],
   },
   resolve: {
     alias: {
