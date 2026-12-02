@@ -43,6 +43,7 @@ function resolveApiBaseUrl(): string {
 
 export default defineConfig<"webpack5">(async (merge) => {
   const apiBaseUrl = resolveApiBaseUrl();
+  const isDevelopment = process.env.NODE_ENV === "development";
   const baseConfig: UserConfigExport<"webpack5"> = {
     projectName: "sanxiongdi-miniprogram",
     date: "2026-12-01",
@@ -102,7 +103,7 @@ export default defineConfig<"webpack5">(async (merge) => {
     },
   };
 
-  if (development) {
+  if (isDevelopment) {
     return merge({}, baseConfig, devConfig);
   }
   return merge({}, baseConfig, prodConfig);
