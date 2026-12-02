@@ -1,4 +1,4 @@
-import { gateway, mpResponse, readJson } from "../_lib/http";
+import { gateway, mpResponse, readJson, previewPersistenceUnavailable } from "../_lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,6 +9,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const blocked = previewPersistenceUnavailable();
+  if (blocked) return blocked;
   const result = gateway().createOrder(
     req.headers.get("authorization"),
     await readJson(req),
