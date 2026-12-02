@@ -203,9 +203,11 @@ export function traceFinishedLotLineage(
 ): TraceNode[] | null {
   const lot = db
     .prepare(
-      `SELECT f.*, s.name AS sku_name
+      `SELECT f.*, s.name AS sku_name, s.code AS sku_code,
+              s.net_weight_grams, p.name AS product_name
        FROM finished_lots f
-       JOIN skus s ON s.id = f.sku_id
+       JOIN skus s ON s.id = f.sku_id AND s.owner_id = f.owner_id
+       JOIN products p ON p.id = s.product_id AND p.owner_id = f.owner_id
        WHERE f.id = ? AND f.owner_id = ?`,
     )
     .get(finishedLotId, ownerId) as Record<string, unknown> | undefined;
@@ -216,7 +218,10 @@ export function traceFinishedLotLineage(
     id: String(lot.id),
     label: `成品批次 ${lot.lot_code}`,
     meta: {
-      product: String(lot.sku_name),
+      product: String(lot.product_name),
+      sku: String(lot.sku_name),
+      skuCode: String(lot.sku_code),
+      netWeightGrams: Number(lot.net_weight_grams),
       quality: String(lot.quality_status),
       bags: Number(lot.on_hand_bags),
     },
