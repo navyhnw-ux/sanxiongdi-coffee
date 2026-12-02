@@ -108,7 +108,7 @@ export function PackagingRunForm({
       </Field>
       <Field label="散豆 Lot">
         <NativeSelect
-          className="min-h-11"
+          className={mode === "tablet" ? "min-h-14 text-lg" : "min-h-11"}
           value={lotId}
           onChange={(e) => setLotId(e.target.value)}
         >
@@ -121,7 +121,7 @@ export function PackagingRunForm({
       </Field>
       <Field label="标题">
         <Input
-          className="min-h-11"
+          className={mode === "tablet" ? "min-h-14 text-lg" : "min-h-11"}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
@@ -140,7 +140,7 @@ export function PackagingRunForm({
       </Field>
       <Field label="损耗克数（破袋/超差/残留须填原因）">
         <Input
-          className="min-h-11 tabular-nums"
+          className={mode === "tablet" ? "min-h-14 text-lg tabular-nums" : "min-h-11 tabular-nums"}
           type="number"
           min="0"
           step="1"
@@ -151,7 +151,7 @@ export function PackagingRunForm({
       {Number(lossGrams) > 0 ? (
         <Field label="损耗原因">
           <Input
-            className="min-h-11"
+            className={mode === "tablet" ? "min-h-14 text-lg" : "min-h-11"}
             value={lossReason}
             onChange={(e) => setLossReason(e.target.value)}
             required
