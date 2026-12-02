@@ -6,7 +6,7 @@
 
 销售目录只用《产品售价清单》的 6 支豆子和 18g×4 随机风味盲盒。预烘焙订单和豆单开关写在本机 `.data/mp-sales-preview.json`，不写托管库。这份文件只适合本机开发：部署到 Vercel 后，serverless 磁盘是临时的，多个实例也不共享，订单和豆单开关不会可靠保留。
 
-小程序只调用本仓库的 `/api/mp/v1`。它不连接 Supabase，客户端也不保存 AppSecret。`project.config.json` 里的 `touristappid` 是微信开发者工具的游客占位，不是三兄弟的 AppID。
+小程序只调用本仓库的 `/api/mp/v1`。它不连接 Supabase，客户端也不保存 AppSecret。生产构建必须显式提供 `TARO_APP_API_BASE`，不能再把 `127.0.0.1` 编进发布包；微信小程序构建必须使用 HTTPS API 域名。H5 本地预览可以显式使用 localhost。 `project.config.json` 里的 `touristappid` 是微信开发者工具的游客占位，不是三兄弟的 AppID。
 
 ## 当前追溯入口状态
 
@@ -37,9 +37,7 @@ npm ci
 TARO_APP_API_BASE=http://127.0.0.1:3847 npm run dev:h5
 ```
 
-浏览器打开终端里打印的本地地址（默认 `http://127.0.0.1:10086`）。
-
-只要构建、不要热更新：
+浏览器打开终端里打印的本地地址（默认 `http://127.0.0.1:10086`）。生产模式 H5 静态构建如需本地联调，也可显式使用 localhost：
 
 ```bash
 TARO_APP_API_BASE=http://127.0.0.1:3847 npm run build:h5
@@ -49,7 +47,13 @@ TARO_APP_API_BASE=http://127.0.0.1:3847 npm run build:h5
 
 ## 微信开发者工具
 
-小程序单独打包，不进 Vercel。打包、导入 `dist`，以及上传时填写的后端域名，见 [docs/miniprogram-wechat.md](../../docs/miniprogram-wechat.md)。不要把 AppSecret 写进这个目录。
+小程序单独打包，不进 Vercel。打包前必须设置已经部署且加入微信 request 合法域名的 HTTPS API 地址：
+
+```bash
+TARO_APP_API_BASE=https://你的已备案API域名 npm run build:weapp
+```
+
+打包、导入 `dist`，以及上传时填写的后端域名，见 [docs/miniprogram-wechat.md](../../docs/miniprogram-wechat.md)。不要把 AppSecret 写进这个目录。
 
 ## 还需要用户提供
 
