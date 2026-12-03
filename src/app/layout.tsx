@@ -100,6 +100,7 @@ export function isBareShellPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
     pathname === "/welcome" ||
+    pathname === "/reset-password" ||
     pathname === "/tablet" ||
     pathname.startsWith("/tablet/") ||
     pathname.startsWith("/invite") ||
