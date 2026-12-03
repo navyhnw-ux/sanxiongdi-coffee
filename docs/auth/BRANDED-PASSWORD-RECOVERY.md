@@ -13,12 +13,12 @@ Project: `dcxnzyylpzjnalqdpwpt`
 In Supabase Dashboard → Authentication → Email Templates → Reset Password, replace the `{{ .ConfirmationURL }}` link with:
 
 ```html
-<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery">
   Verify and reset password
 </a>
 ```
 
-Ensure the Staging Site URL is `https://app.tbcoffeeos.com` only if that is the intended host for the current test. If testing on a Vercel Preview URL, set the link host to that exact Preview origin for the test and add it to the Auth redirect allow list. Do not change Production templates as part of Staging validation.
+The app requests recovery with `redirectTo: <current-origin>/auth/confirm`, so `{{ .RedirectTo }}` points to the same host that initiated the request (Preview or Production). Ensure that exact URL is in the Staging Auth redirect allow list. Do not change Production templates as part of Staging validation.
 
 The page at `/auth/confirm` displays a button. Only a user click invokes `supabase.auth.verifyOtp({ token_hash, type: "recovery" })`; success proceeds to `/reset-password`.
 
