@@ -81,7 +81,7 @@ function LoginForm() {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(
           trimmed,
           {
-            redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/settings/studio")}`,
+            redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/reset-password")}`,
           },
         );
         if (resetError) {
