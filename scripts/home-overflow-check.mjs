@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const base = process.env.ACCEPT_BASE ?? "http://127.0.0.1:3847";
-const out = path.join(process.cwd(), "artifacts/screenshots/overflow");
+const out = process.env.ACCEPT_OUTPUT_DIR ?? path.join(process.cwd(), "artifacts/screenshots/overflow");
 fs.mkdirSync(out, { recursive: true });
 
 const actions = ["新建烘焙", "采购入库", "新建杯测", "销售出库"];
@@ -15,9 +15,8 @@ function record(name, ok, detail) {
 }
 
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/google-chrome-stable",
+  executablePath: process.env.ACCEPT_CHROME,
   headless: true,
-  args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 
 async function metrics(page) {
@@ -51,33 +50,37 @@ async function assertClickable(page, name) {
   record(`${name}-hit`, hit.includes(name.replace(/\s/g, "")), `hit=${hit} h=${Math.round(box.height)}`);
 }
 
-for (const viewport of [
-  { width: 390, height: 844, tag: "390" },
-  { width: 1440, height: 900, tag: "1440" },
-]) {
-  const page = await browser.newPage({ viewport });
-  await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-  await page.getByTestId("workbench").waitFor();
-  await assertNoPageOverflow(page, `home-${viewport.tag}`);
-  await page.screenshot({ path: path.join(out, `home-${viewport.tag}.png`) });
-  for (const name of actions) {
-    await assertClickable(page, name);
-  }
-  await page.evaluate(() => {
-    const nodes = document.querySelectorAll("[data-testid=workbench] .truncate");
-    nodes.forEach((node, index) => {
-      node.textContent =
-        index % 2 === 0
-          ? "RB-261117-003待补全缺少实际投豆重量下豆重量入豆Charge事件下豆Drop事件"
-          : "缺少：实际投豆重量、下豆重量、入豆（Charge）事件、下豆（Drop）事件，以及没有空格的超长说明ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+try {
+  for (const viewport of [
+    { width: 390, height: 844, tag: "390" },
+    { width: 1440, height: 900, tag: "1440" },
+  ]) {
+    const page = await browser.newPage({ viewport });
+    await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+    await page.getByTestId("workbench").waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await assertNoPageOverflow(page, `home-${viewport.tag}`);
+    await page.screenshot({ animations: "disabled", path: path.join(out, `home-${viewport.tag}.png`) });
+    for (const name of actions) {
+      await assertClickable(page, name);
+    }
+    await page.evaluate(() => {
+      const nodes = document.querySelectorAll("[data-testid=workbench] .truncate");
+      nodes.forEach((node, index) => {
+        node.textContent =
+          index % 2 === 0
+            ? "RB-261117-003待补全缺少实际投豆重量下豆重量入豆Charge事件下豆Drop事件"
+            : "缺少：实际投豆重量、下豆重量、入豆（Charge）事件、下豆（Drop）事件，以及没有空格的超长说明ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+      });
+      const value = document.querySelector("[data-testid=workbench] dd");
+      if (value) value.textContent = "12345678901234567890.00 kg";
     });
-    const value = document.querySelector("[data-testid=workbench] dd");
-    if (value) value.textContent = "12345678901234567890.00 kg";
-  });
-  await assertNoPageOverflow(page, `home-long-${viewport.tag}`);
-  await page.close();
-}
+    await assertNoPageOverflow(page, `home-long-${viewport.tag}`);
+    await page.close();
+  }
 
-fs.writeFileSync(path.join(out, "overflow-check.json"), JSON.stringify(results, null, 2));
-await browser.close();
+  fs.writeFileSync(path.join(out, "overflow-check.json"), JSON.stringify(results, null, 2));
+} finally {
+  await browser.close();
+}
 if (results.some((item) => !item.ok)) process.exit(1);
