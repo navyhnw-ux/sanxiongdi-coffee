@@ -46,6 +46,7 @@ async function loadDrafts(db: PGlite) {
       rejected_bags integer not null default 0,
       quarantined_bags integer not null default 0,
       reserved_bags integer not null default 0,
+      is_demo boolean not null default false,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now(),
       check (pending_bags + released_bags + rejected_bags + quarantined_bags = on_hand_bags),
@@ -76,6 +77,7 @@ async function loadDrafts(db: PGlite) {
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071629_mp_gateway_public_catalog.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072053_mp_gateway_merchant_fulfillment.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072402_mp_gateway_merchant_catalog.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204090028_mp_gateway_published_trace.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
       (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
@@ -172,6 +174,25 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
     expect((await catalog()).rows).toHaveLength(0);
     await db.query(`select public.mp_set_merchant_product_enabled($1,$2,'sf-a','rock_blend_1',true)`, [owner, studio]);
     expect((await catalog()).rows).toEqual([{ sku_id: "rock_blend_1_227", price_minor: 4580, in_stock: true }]);
+
+    const traceHash = "8".repeat(64);
+    await db.query(`insert into public.mp_trace_publications
+      (code_hash,storefront_id,studio_id,owner_id,finished_lot_id,product_name,lot_code,events)
+      values ($1,'sf-a',$2,$3,'lot-real','测试拼配','PACK-QA',$4)`, [traceHash, studio, owner,
+      JSON.stringify([{ stage: "packed", title: "包装完成", orderId: "private" }, { stage: ["bad"], title: "invalid" }])]);
+    const readTrace = async () => (await db.query<{ record: unknown }>(
+      "select public.mp_read_public_trace($1) as record", [traceHash],
+    )).rows[0].record;
+    expect(await readTrace()).toBeNull();
+    await db.query("update public.mp_trace_publications set published_by=$1,published_at=now()", [owner]);
+    expect(await readTrace()).toEqual({
+      productName: "测试拼配", lotCode: "PACK-QA", events: [{ stage: "packed", title: "包装完成" }],
+    });
+    await db.exec("update public.finished_lots set is_demo=true where id='lot-real'");
+    expect(await readTrace()).toBeNull();
+    await db.exec("update public.finished_lots set is_demo=false where id='lot-real'");
+    await db.exec("update public.mp_trace_publications set revoked_at=now()");
+    expect(await readTrace()).toBeNull();
 
     const orderRows = () => db.query(`
       select

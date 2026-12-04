@@ -175,6 +175,7 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const merchantAccess = /^\/merchant\/storefronts\/([A-Za-z0-9_-]{1,96})\/access$/.exec(path);
     const catalogMatch = /^\/catalog\/products(?:\/([A-Za-z0-9_-]{1,96}))?$/.exec(path);
     const catalogRead = request.method === "GET" && catalogMatch;
+    const publicTrace = request.method === "GET" && /^\/trace\/([A-Za-z0-9_-]{22,32})$/.exec(path);
     const identityRead = request.method === "GET" && (path === "/me" || Boolean(merchantAccess));
     const identityWrite = request.method === "POST" &&
       ["/auth/wx-login", "/auth/refresh", "/auth/logout"].includes(path);
@@ -182,7 +183,7 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const merchantCatalog = isMerchantCatalogRoute(path, request.method);
     const commerce = isCommerceRoute(path, request.method);
     const consumerRead = path === "/me" || commerce;
-    if (!identityRead && !identityWrite && !commerce && !catalogRead && !merchantOrders && !merchantCatalog) return error(404, "NOT_FOUND", "此云端功能尚不可用");
+    if (!identityRead && !identityWrite && !commerce && !catalogRead && !merchantOrders && !merchantCatalog && !publicTrace) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
     const token = /^Bearer ([^ ]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
     if ((identityRead || commerce || merchantOrders || merchantCatalog || path === "/auth/logout") &&
@@ -191,6 +192,14 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     }
 
     try {
+      if (publicTrace) {
+        const trace = await dataApi(env, fetchImpl).rpc<unknown>("mp_read_public_trace", {
+          p_code_hash: await hashToken(publicTrace[1]),
+        });
+        return trace
+          ? ok(trace)
+          : error(404, "NOT_FOUND", "找不到已发布的咖啡档案，请核对包装追溯码");
+      }
       if (catalogRead) {
         const storeId = env("MP_WECHAT_STOREFRONT_ID")?.trim();
         if (!storeId || !storefrontId.test(storeId)) {

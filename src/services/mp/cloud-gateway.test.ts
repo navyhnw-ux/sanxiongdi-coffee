@@ -313,3 +313,25 @@ describe("merchant catalogue authorization", () => {
     expect(fetcher.mock.calls.some(([url]) => url.pathname.includes("/rpc/"))).toBe(false);
   });
 });
+
+describe("public lot trace", () => {
+  const trace = "a".repeat(22);
+  it("looks up only a hash through the anonymous trace route", async () => {
+    const { request, fetcher } = setup({
+      "/rest/v1/rpc/mp_read_public_trace": { productName: "Coffee", lotCode: "PACK-QA", events: [] },
+    });
+    const response = await request("/trace/" + trace, "");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+      p_code_hash: createHash("sha256").update(trace).digest("hex"),
+    });
+  });
+
+  it("reports missing and invalid codes without an internal lookup for invalid tokens", async () => {
+    const { request, fetcher } = setup({ "/rest/v1/rpc/mp_read_public_trace": Response.json(null) });
+    expect((await request("/trace/" + trace, "")).status).toBe(404);
+    expect((await request("/trace/internal-id", "")).status).toBe(404);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
