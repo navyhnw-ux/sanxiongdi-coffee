@@ -444,7 +444,12 @@ begin
   loop
     v_left := v_res.quantity_bags - v_res.fulfilled_bags;
     if v_left > 0 then
-      select * into v_lot from public.finished_lots where id = v_res.finished_lot_id for update;
+      select * into v_lot from public.finished_lots
+       where id = v_res.finished_lot_id and studio_id = p_studio_id and owner_id = p_owner_id
+       for update;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.finished_lots
          set reserved_bags = reserved_bags - v_left, updated_at = now()
        where id = v_lot.id and reserved_bags >= v_left;
@@ -564,7 +569,12 @@ begin
     loop
       v_qty := v_res.quantity_bags - v_res.fulfilled_bags;
       if v_qty <= 0 then continue; end if;
-      select * into v_lot from public.finished_lots where id = v_res.finished_lot_id and studio_id = v_studio for update;
+      select * into v_lot from public.finished_lots
+       where id = v_res.finished_lot_id and studio_id = v_studio and owner_id = v_owner
+       for update;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.finished_lots
          set on_hand_bags = on_hand_bags - v_qty,
              released_bags = released_bags - v_qty,
@@ -595,12 +605,17 @@ begin
     loop
       v_qty := (v_line->>'quantityBags')::integer;
       select * into v_res from public.mp_order_reservations
-       where id = v_line->>'reservationId' and order_id = v_order
+       where id = v_line->>'reservationId' and order_id = v_order and studio_id = v_studio
        for update;
       if not found or v_qty <= 0 or v_qty > v_res.quantity_bags - v_res.fulfilled_bags then
         raise exception 'INSUFFICIENT_STOCK' using errcode = 'P0001';
       end if;
-      select * into v_lot from public.finished_lots where id = v_res.finished_lot_id and studio_id = v_studio for update;
+      select * into v_lot from public.finished_lots
+       where id = v_res.finished_lot_id and studio_id = v_studio and owner_id = v_owner
+       for update;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.finished_lots
          set on_hand_bags = on_hand_bags - v_qty,
              released_bags = released_bags - v_qty,
