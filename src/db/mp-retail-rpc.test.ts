@@ -69,6 +69,7 @@ async function loadDrafts(db: PGlite) {
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204070152_mp_gateway_consumer_sessions.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "drafts", "20261202_mp_retail_rpcs.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071115_mp_gateway_consumer_orders.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071629_mp_gateway_public_catalog.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
       (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
@@ -156,6 +157,9 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
       studio,
       owner,
     ]);
+    const catalog = () => db.query("select sku_id,price_minor,in_stock from public.mp_read_public_catalog('sf-a')");
+    expect((await catalog()).rows).toEqual([{ sku_id: "rock_blend_1_227", price_minor: 4580, in_stock: true }]);
+
     const orderRows = () => db.query(`
       select
         (select count(*)::int from public.mp_orders) as orders,
@@ -174,6 +178,7 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
       [JSON.stringify(payload)],
     );
     expect(created.rows[0]?.r.paymentStatus).toBe("offline_pending");
+    expect((await catalog()).rows).toEqual([{ sku_id: "rock_blend_1_227", price_minor: 4580, in_stock: false }]);
     expect(created.rows[0]?.r.idempotent).toBe(false);
     const replay = await db.query<{ r: { orderId: string; idempotent: boolean } }>(
       `select public.mp_create_retail_order($1::jsonb) as r`,

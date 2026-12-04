@@ -225,3 +225,27 @@ describe("scoped cloud checkout", () => {
     expect(await response.text()).not.toContain("internal constraint");
   });
 });
+
+describe("configured storefront catalogue", () => {
+  it("returns only public fields and availability from the configured shop", async () => {
+    const { request, fetcher } = setup({
+      "/rest/v1/rpc/mp_read_public_catalog": [{
+        product_id: "coffee", product_name: "Coffee", sku_id: "coffee227", sku_name: "227g",
+        net_weight_grams: 227, unit_label: "袋", price_minor: 4580, bake_level: "中烘",
+        in_stock: true, internal_id: "private",
+      }],
+    }, { MP_WECHAT_STOREFRONT_ID: "configured-store" });
+    const response = await request("/catalog/products/coffee?store=wrong", "");
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.value.product.skus).toMatchObject([{ skuId: "coffee227", availability: "in_stock", priceText: "¥45.80" }]);
+    expect(JSON.stringify(body)).not.toContain("private");
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ p_storefront_id: "configured-store" });
+  });
+
+  it("does not fall back to a different or static shop", async () => {
+    const { request, fetcher } = setup();
+    expect((await request("/catalog/products?store=wrong", "")).status).toBe(503);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

@@ -1,3 +1,4 @@
+import { readPublicCatalog } from "./catalog.ts";
 import { handleCommerce, isCommerceRoute } from "./commerce.ts";
 
 type Env = (name: string) => string | undefined;
@@ -171,12 +172,14 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/(?:functions\/v1\/)?mp-gateway(?=\/|$)/, "");
     const merchantAccess = /^\/merchant\/storefronts\/([A-Za-z0-9_-]{1,96})\/access$/.exec(path);
+    const catalogMatch = /^\/catalog\/products(?:\/([A-Za-z0-9_-]{1,96}))?$/.exec(path);
+    const catalogRead = request.method === "GET" && catalogMatch;
     const identityRead = request.method === "GET" && (path === "/me" || Boolean(merchantAccess));
     const identityWrite = request.method === "POST" &&
       ["/auth/wx-login", "/auth/refresh", "/auth/logout"].includes(path);
     const commerce = isCommerceRoute(path, request.method);
     const consumerRead = path === "/me" || commerce;
-    if (!identityRead && !identityWrite && !commerce) return error(404, "NOT_FOUND", "此云端功能尚不可用");
+    if (!identityRead && !identityWrite && !commerce && !catalogRead) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
     const token = /^Bearer ([^ ]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
     if ((identityRead || commerce || path === "/auth/logout") &&
@@ -185,6 +188,13 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     }
 
     try {
+      if (catalogRead) {
+        const storeId = env("MP_WECHAT_STOREFRONT_ID")?.trim();
+        if (!storeId || !storefrontId.test(storeId)) {
+          return error(503, "CATALOG_UNAVAILABLE", "店铺目录尚未配置");
+        }
+        return await readPublicCatalog(url, catalogRead[1], dataApi(env, fetchImpl), storeId);
+      }
       if (identityWrite) {
         if (path === "/auth/logout") {
           const api = dataApi(env, fetchImpl);

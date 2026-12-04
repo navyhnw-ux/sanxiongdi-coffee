@@ -16,5 +16,6 @@
   { "name": "studios_members_part4" },
   { "version": "20261204022344", "name": "mp_consumer_retail_schema" },
   { "version": "20261204070152", "name": "mp_gateway_consumer_sessions" },
-  { "version": "20261204071115", "name": "mp_gateway_consumer_orders" }
+  { "version": "20261204071115", "name": "mp_gateway_consumer_orders" },
+  { "version": "20261204071629", "name": "mp_gateway_public_catalog" }
 ]
