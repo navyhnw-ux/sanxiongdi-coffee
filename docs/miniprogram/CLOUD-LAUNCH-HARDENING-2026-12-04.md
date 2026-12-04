@@ -2,36 +2,47 @@
 
 ## Scope
 
-This branch hardens the existing draft retail transaction RPCs. It does not deploy database changes or claim the mini-program is ready for production.
+This branch hardens the draft retail transaction boundary and introduces the first Staging-only consumer-commerce schema. It does not claim the mini-program is ready for public launch.
 
-## Changes in `supabase/drafts/20261202_mp_retail_rpcs.sql`
+## Implemented on GitHub
 
-- Order creation requires an active storefront matching the supplied studio and owner scope.
-- Catalog mapping lookups verify that the mapped internal SKU belongs to the same product, studio and owner.
-- Order creation validates a bounded, non-empty line array and a bounded idempotency key / SHA-256 request hash.
-- Shipping address snapshots use an explicit fulfillment-field allowlist rather than serializing the entire address row.
-- Order codes use a longer random suffix.
-- Shipment posting validates idempotency key/hash and bounded partial-shipment arrays, rejects duplicate reservation IDs, and performs the replay check after locking the order row.
-- Shipment/cancellation stock updates are guarded against on-hand, released and reserved underflow; each guarded update checks that a row changed.
-- Shipment and reservation lot lookups are constrained to the matching studio and owner.
+- Hardened the draft retail RPCs: active storefront and owner/studio checks, internal SKU scope checks, bounded idempotency values, address-field allowlist, duplicate shipment reservation rejection, and guarded inventory decrements.
+- Added `supabase/migrations/20261204120000_mp_consumer_retail_schema.sql` for the isolated consumer-commerce data model.
+- Consumer retail records remain separate from B2B `public.orders`.
+- Every new consumer table has RLS enabled and direct access revoked from `public`, `anon`, and `authenticated`.
+- Payment remains `offline_pending`; no WeChat Pay integration or paid status is enabled.
 
-## Validation performed
+## Staging execution
 
-Static source inspection confirms the storefront guard, address allowlist, stronger order-code suffix, idempotency validation, duplicate reservation rejection, stock underflow guards and service-role-only grants are present.
+The schema migration was applied successfully to Supabase Staging only:
 
-This is **not** a substitute for executing the SQL against Staging. The SQL remains under `supabase/drafts/`; no migration was applied and no hosted database was changed.
+- Project: `threebro-coffee-staging`
+- Project ref: `dcxnzyylpzjnalqdpwpt`
+- Migration: `mp_consumer_retail_schema`
+- Result returned by Supabase: `success: true`
 
-## Remaining launch blockers
+No Production project was targeted. No Production database, Auth, secrets, environment variables, domain, DNS, Vercel deployment, or old `tbcoffee` website was changed.
 
-1. Run the full draft against a disposable local PostgreSQL restore and resolve SQL/runtime errors.
-2. Add transaction-level tests for concurrent order creation, idempotency replay/mismatch, cancellation, partial shipment, duplicate shipment lines and rollback.
-3. Implement and verify the trusted gateway. Merchant writes must validate the Supabase user JWT and current Workspace membership/role on every request before invoking service-role RPCs.
-4. Reconcile stock ledger behavior against existing `finished_lot_reservations` and all other reservation sources.
-5. Complete consumer read endpoints and merchant order-state transitions, then test the real Taro client against Staging.
+## Deliberately not done
+
+Per the user's instruction, no test suite, SQL runtime test, concurrency test, or mini-program acceptance test was run in this continuation.
+
+The trusted `mp-gateway` Edge Function has not yet been deployed. No storefront, customer, SKU mapping, inventory, or order seed data was inserted. The mini-program therefore remains fail-closed for durable consumer operations until the gateway and server-side configuration are complete.
+
+## Remaining implementation work
+
+1. Implement the trusted gateway for the existing Vercel BFF route contract.
+2. Independently validate custom `mps_` consumer sessions; never treat them as Supabase Auth JWTs.
+3. Implement WeChat code exchange server-side without storing or returning `session_key`.
+4. Implement consumer address, catalogue, quote, order create/read/cancel, and logistics endpoints.
+5. Implement merchant endpoints with Supabase user JWT validation plus current Workspace membership and role checks on every write.
+6. Complete and harden RPCs for order lifecycle and shipment tracking before exposing merchant operations.
+7. Configure Staging-only server secrets after the gateway source is ready.
 
 ## Deployment boundary
 
-- No Edge Function deployed.
-- No Staging or Production SQL executed.
-- No Production environment changed.
-- No mini-program package uploaded to WeChat.
+- Staging schema migration: applied.
+- Staging Edge Function: not deployed yet.
+- Production: untouched.
+- WeChat Pay: not configured.
+- WeChat mini-program upload/release: not performed.
