@@ -163,3 +163,44 @@ A second pass over the full SQL drafts found issues that must be fixed before th
 - Merchant endpoints must validate the Supabase user JWT and current Workspace membership on every write.
 - Add SQL integration tests for concurrency, rollback, idempotency replay/mismatch, wrong tenant, wrong customer, disabled account, inactive storefront, SKU remapping, stock underflow, partial shipments and duplicate tracking/idempotency keys.
 - Staging must contain synthetic workspaces, customers, SKUs, lots and inventory only. No real customer PII or live inventory until the Staging acceptance report is approved.
+
+
+## Staging read-only recheck — 2026-12-04 10:xx +08:00
+
+Project identity was confirmed from the saved project context: `threebro-coffee-staging` / `dcxnzyylpzjnalqdpwpt`. This section records read-only observations only.
+
+### Cloud gateway implementation status
+
+- The current mini-program client calls the Vercel app API at `/api/mp/v1/*`.
+- The Vercel API routes forward consumer operations to `MP_CLOUD_GATEWAY_URL` when configured.
+- The repository currently contains the forwarding adapter and fail-closed behavior, but no implementation of the remote gateway service itself.
+- Staging currently reports **zero deployed Supabase Edge Functions**.
+- Staging currently has **zero `mp_*` consumer-commerce tables**. Its 54 public tables are the existing Coffee OS operational / SaaS schema; no consumer identity, storefront, retail order or retail shipment schema is installed.
+- Therefore, setting `MP_CLOUD_GATEWAY_URL` alone cannot complete the cloud order flow. The target gateway must first exist, be authenticated, and implement every forwarded route.
+
+### Staging advisor snapshot
+
+The read-only Supabase Security Advisor currently reports:
+
+- 16 `SECURITY DEFINER` functions executable by `authenticated`, including `accept_studio_invite`, the R8.2 inventory/production RPC family, and `rls_auto_enable`.
+- One informational `RLS Enabled No Policy` finding on `public.studio_rpc_idempotency`.
+- Performance Advisor reports two unindexed foreign keys (`studio_invites.invited_by`, `studios.created_by`) and 129 unused-index notices.
+
+The 16 callable SECURITY DEFINER findings are pre-existing Staging findings, not created by the mini-program drafts. They require a separate function-by-function authorization review; do not blanket-revoke functions that the existing app legitimately uses. The mini-program rollout must not increase the exposed RPC surface.
+
+### Architecture decision required before implementation
+
+The repository's current contract is a remote HTTPS consumer gateway behind the Vercel API proxy. An implementation may use a Supabase Edge Function as that gateway, but this must be an explicit decision and must include:
+
+- A function route matching the existing forwarded paths (`/auth/wx-login`, `/auth/refresh`, `/catalog/products`, `/orders`, etc.).
+- Explicit platform API-key forwarding from the server proxy where required; never expose a Supabase secret/service-role key to the mini-program.
+- A deliberate JWT setting: the consumer uses the app's own `mps_` session, not a Supabase Auth user JWT, so the gateway must authenticate the consumer session itself. Do not rely on Supabase's platform JWT check to validate the custom consumer token.
+- Server-only WeChat AppSecret and Supabase service credentials.
+- Server-derived owner/studio/storefront scope, independent consumer-session validation, rate limits and idempotency.
+- SQL RPC execute grants restricted to the trusted gateway execution role; no direct client execution.
+
+### Current go/no-go
+
+**NO-GO for mini-program cloud order pilot.** The Vercel adapter is present, but the target gateway, schema and deployed functions are absent from Staging. This is a verified implementation gap, not a DNS or mini-program UI issue.
+
+No Staging or Production writes were performed in this recheck. The user's existing authorization remains read-only for Supabase Staging; schema changes, migrations, Edge Function deployments and Production changes require separate explicit approval.
