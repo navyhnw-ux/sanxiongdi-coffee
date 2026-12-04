@@ -18,5 +18,6 @@
   { "version": "20261204070152", "name": "mp_gateway_consumer_sessions" },
   { "version": "20261204071115", "name": "mp_gateway_consumer_orders" },
   { "version": "20261204071629", "name": "mp_gateway_public_catalog" },
-  { "version": "20261204072053", "name": "mp_gateway_merchant_fulfillment" }
+  { "version": "20261204072053", "name": "mp_gateway_merchant_fulfillment" },
+  { "version": "20261204072402", "name": "mp_gateway_merchant_catalog" }
 ]

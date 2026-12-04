@@ -75,6 +75,7 @@ async function loadDrafts(db: PGlite) {
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071115_mp_gateway_consumer_orders.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071629_mp_gateway_public_catalog.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072053_mp_gateway_merchant_fulfillment.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072402_mp_gateway_merchant_catalog.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
       (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
@@ -163,6 +164,13 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
       owner,
     ]);
     const catalog = () => db.query("select sku_id,price_minor,in_stock from public.mp_read_public_catalog('sf-a')");
+    const bind = `select public.mp_bind_merchant_catalog_sku($1,$2,'sf-a','rock_blend_1_227','prod-real','sku-real')`;
+    await expect(db.query(bind, [owner, studio])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`insert into public.studio_members values ($1,$2,'manager','active')`, [studio, owner]);
+    await db.query(bind, [owner, studio]);
+    await db.query(`select public.mp_set_merchant_product_enabled($1,$2,'sf-a','rock_blend_1',false)`, [owner, studio]);
+    expect((await catalog()).rows).toHaveLength(0);
+    await db.query(`select public.mp_set_merchant_product_enabled($1,$2,'sf-a','rock_blend_1',true)`, [owner, studio]);
     expect((await catalog()).rows).toEqual([{ sku_id: "rock_blend_1_227", price_minor: 4580, in_stock: true }]);
 
     const orderRows = () => db.query(`
@@ -235,8 +243,8 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
     );
     const nextId = recreated.rows[0]?.r.orderId ?? "";
     const confirm = `select public.mp_confirm_merchant_order($1,$2,$3)`;
-    await expect(db.query(confirm, [studio, owner, nextId])).rejects.toThrow(/FORBIDDEN/);
-    await db.query(`insert into public.studio_members values ($1,$2,'viewer','active')`, [studio, owner]);
+    await expect(db.query(confirm, [studio, "00000000-0000-0000-0000-000000000000", nextId])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`update public.studio_members set role='viewer' where studio_id=$1 and user_id=$2`, [studio, owner]);
     await expect(db.query(confirm, [studio, owner, nextId])).rejects.toThrow(/FORBIDDEN/);
     await db.query(`update public.studio_members set role='manager' where studio_id=$1 and user_id=$2`, [studio, owner]);
     await db.query(confirm, [studio, owner, nextId]);

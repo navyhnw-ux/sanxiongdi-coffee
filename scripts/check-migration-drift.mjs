@@ -33,6 +33,7 @@ const CANONICAL_FILES = [
   "20261204071115_mp_gateway_consumer_orders.sql",
   "20261204071629_mp_gateway_public_catalog.sql",
   "20261204072053_mp_gateway_merchant_fulfillment.sql",
+  "20261204072402_mp_gateway_merchant_catalog.sql",
 ];
 
 /**

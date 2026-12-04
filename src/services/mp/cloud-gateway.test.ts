@@ -283,3 +283,33 @@ describe("merchant fulfillment endpoints", () => {
     expect(fetcher.mock.calls.some(([url]) => url.pathname.includes("/rpc/"))).toBe(false);
   });
 });
+
+describe("merchant catalogue authorization", () => {
+  const workspace = "22222222-2222-4222-8222-222222222222";
+  const path = `/merchant/catalog/mappings?workspace=${workspace}`;
+  it("pins mapping writes to the configured storefront and verified Workspace membership", async () => {
+    const { request, fetcher } = setup({
+      "/auth/v1/user": { id: merchantId },
+      "/rest/v1/studio_members": [{ role: "manager" }],
+      "/rest/v1/mp_storefronts": [{ id: "configured-shop" }],
+      "/rest/v1/rpc/mp_bind_merchant_catalog_sku": "map",
+    }, { MP_WECHAT_STOREFRONT_ID: "configured-shop" });
+    const response = await request(path, jwt, "POST", {
+      mpSkuId: "public-sku", productId: "internal-product", skuId: "internal-sku", storefrontId: "untrusted",
+    });
+    expect(response.status).toBe(200);
+    expect(JSON.parse(String(fetcher.mock.calls[3][1]?.body))).toMatchObject({
+      p_storefront_id: "configured-shop", p_studio_id: workspace, p_actor_id: merchantId,
+    });
+  });
+
+  it("keeps a different Workspace from writing to the configured shop", async () => {
+    const { request, fetcher } = setup({
+      "/auth/v1/user": { id: merchantId },
+      "/rest/v1/studio_members": [{ role: "manager" }],
+      "/rest/v1/mp_storefronts": [],
+    }, { MP_WECHAT_STOREFRONT_ID: "configured-shop" });
+    expect((await request(path, jwt, "POST", {})).status).toBe(403);
+    expect(fetcher.mock.calls.some(([url]) => url.pathname.includes("/rpc/"))).toBe(false);
+  });
+});

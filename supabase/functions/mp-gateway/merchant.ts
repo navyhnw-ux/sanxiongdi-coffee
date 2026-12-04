@@ -94,3 +94,89 @@ export async function handleMerchantOrders(
     throw cause;
   }
 }
+
+export function isMerchantCatalogRoute(path: string, method: string) {
+  return ["/merchant/catalog", "/merchant/catalog/mappings"].includes(path) && ["GET", "POST"].includes(method);
+}
+
+type MenuSku = {
+  mp_sku_id: string; mp_product_id: string; product_name: string; sku_name: string;
+  net_weight_grams: number; unit_label: string; price_minor: number; bake_level: string | null;
+};
+type ShopMapping = { mp_sku_id: string; product_id: string; internal_sku_id: string; enabled: boolean };
+
+export async function handleMerchantCatalog(
+  request: Request, path: string, api: GatewayData, actorId: string, storeId: string | undefined,
+  readBody: (request: Request) => Promise<Record<string, unknown> | null>,
+) {
+  const studioId = new URL(request.url).searchParams.get("workspace") ?? "";
+  if (!workspaceId.test(studioId)) return failure("FORBIDDEN");
+  const member = (await api.rows<{ role: string }>("studio_members", "role", {
+    studio_id: `eq.${studioId}`, user_id: `eq.${actorId}`, status: "eq.active",
+  }, 1))[0];
+  if (!member || (!canWrite(member.role) && member.role !== "viewer")) return failure("FORBIDDEN");
+  if (!storeId || !/^[A-Za-z0-9_-]{1,96}$/.test(storeId)) {
+    return Response.json({ ok: false, error: { code: "CATALOG_UNAVAILABLE", message: "工作室尚未配置小程序店铺" } }, { status: 503, headers });
+  }
+  const stores = await api.rows("mp_storefronts", "id", {
+    id: `eq.${storeId}`, studio_id: `eq.${studioId}`, status: "eq.active",
+  }, 1);
+  if (!stores.length) return failure("FORBIDDEN");
+  const mappings = path.endsWith("/mappings");
+  if (request.method === "GET") {
+    const [menu, rows] = await Promise.all([
+      api.rows<MenuSku>("mp_official_menu_skus",
+        "mp_sku_id,mp_product_id,product_name,sku_name,net_weight_grams,unit_label,price_minor,bake_level",
+        { order: "mp_product_id.asc,net_weight_grams.asc,mp_sku_id.asc" }, 500),
+      api.rows<ShopMapping>("mp_catalog_skus", "mp_sku_id,product_id,internal_sku_id,enabled",
+        { storefront_id: `eq.${storeId}` }, 500),
+    ]);
+    const map = new Map(rows.map((row) => [row.mp_sku_id, row]));
+    if (mappings) return Response.json({ ok: true, value: { items: menu.map((sku) => {
+      const row = map.get(sku.mp_sku_id);
+      return {
+        mpSkuId: sku.mp_sku_id, mpProductId: sku.mp_product_id, productName: sku.product_name, skuName: sku.sku_name,
+        netWeightGrams: sku.net_weight_grams, unitLabel: sku.unit_label, priceText: `¥${(sku.price_minor / 100).toFixed(2)}`,
+        mapped: Boolean(row), internalProductId: row?.product_id ?? null, internalSkuId: row?.internal_sku_id ?? null,
+      };
+    }) } }, { headers });
+    const products = new Map<string, MenuSku[]>();
+    for (const sku of menu) {
+      const list = products.get(sku.mp_product_id) ?? [];
+      list.push(sku);
+      products.set(sku.mp_product_id, list);
+    }
+    const items = [...products].map(([productId, skus]) => ({
+      productId, name: skus[0].product_name, bakeLevel: skus[0].bake_level ?? undefined,
+      priceFromText: `¥${(Math.min(...skus.map((sku) => sku.price_minor)) / 100).toFixed(2)}`,
+      offered: skus.some((sku) => map.get(sku.mp_sku_id)?.enabled),
+    }));
+    return Response.json({ ok: true, value: { items } }, { headers });
+  }
+
+  if (!canWrite(member.role)) return failure("FORBIDDEN");
+  const body = await readBody(request);
+  const validId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,96}$/.test(value);
+  const args = { p_actor_id: actorId, p_studio_id: studioId, p_storefront_id: storeId };
+  try {
+    if (mappings) {
+      if (!validId(body?.mpSkuId) || !validId(body.productId) || !validId(body.skuId)) return failure("INVALID_INPUT");
+      await api.rpc("mp_bind_merchant_catalog_sku", {
+        ...args, p_mp_sku_id: body.mpSkuId, p_product_id: body.productId, p_internal_sku_id: body.skuId,
+      });
+    } else {
+      if (!validId(body?.productId) || typeof body.offered !== "boolean") return failure("INVALID_INPUT");
+      await api.rpc("mp_set_merchant_product_enabled", {
+        ...args, p_product_id: body.productId, p_enabled: body.offered,
+      });
+    }
+    return Response.json({ ok: true, value: { saved: true } }, { headers });
+  } catch (cause) {
+    const code = cause instanceof Error ? cause.message : "";
+    if (code === "PRODUCT_UNAVAILABLE") {
+      return Response.json({ ok: false, error: { code, message: "请先核对官方规格、净重和内部商品映射。" } }, { status: 422, headers });
+    }
+    if (Object.hasOwn(messages, code)) return failure(code);
+    throw cause;
+  }
+}
