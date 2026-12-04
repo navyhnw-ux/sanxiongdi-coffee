@@ -26,8 +26,8 @@ function resolveApiBaseUrl(): string {
   }
 
   const localH5Preview =
-    process.env.TARO_ENV !== "weapp" &&
-    !development &&
+    process.env.TARO_ENV === "h5" &&
+    url.protocol === "http:" &&
     (url.hostname === "localhost" ||
       url.hostname === "127.0.0.1" ||
       url.hostname === "[::1]");
@@ -44,6 +44,8 @@ function resolveApiBaseUrl(): string {
 export default defineConfig<"webpack5">(async (merge) => {
   const apiBaseUrl = resolveApiBaseUrl();
   const isDevelopment = process.env.NODE_ENV === "development";
+  const useLocalProxy =
+    isDevelopment && process.env.TARO_ENV === "h5" && apiBaseUrl.startsWith("http://");
   const baseConfig: UserConfigExport<"webpack5"> = {
     projectName: "sanxiongdi-miniprogram",
     date: "2026-12-01",
@@ -61,7 +63,7 @@ export default defineConfig<"webpack5">(async (merge) => {
       enable: false,
     },
     defineConstants: {
-      TARO_APP_API_BASE: JSON.stringify(apiBaseUrl),
+      TARO_APP_API_BASE: JSON.stringify(useLocalProxy ? "" : apiBaseUrl),
     },
     copy: {
       patterns: [],
@@ -79,6 +81,13 @@ export default defineConfig<"webpack5">(async (merge) => {
       },
     },
     h5: {
+      ...(useLocalProxy && {
+        devServer: {
+          host: "127.0.0.1",
+          port: 10086,
+          proxy: { "/api/mp/v1": { target: apiBaseUrl } },
+        },
+      }),
       publicPath: "/",
       staticDirectory: "static",
       router: {

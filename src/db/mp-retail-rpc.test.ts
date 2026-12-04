@@ -117,7 +117,7 @@ describe("draft retail RPCs on PGlite", () => {
       buyerNote: "",
       expectedTotalMinor: 4580,
       idempotencyKey: "order-key-0001",
-      requestHash: "hash-order-1",
+      requestHash: "1".repeat(64),
       lines: [{ mpSkuId: "rock_blend_1_227", quantity: 1 }],
     };
     await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(payload)])).rejects.toThrow(
@@ -141,7 +141,7 @@ describe("draft retail RPCs on PGlite", () => {
     expect(replay.rows[0]?.r.idempotent).toBe(true);
     expect(replay.rows[0]?.r.orderId).toBe(created.rows[0]?.r.orderId);
 
-    const second = { ...payload, idempotencyKey: "order-key-0002", requestHash: "hash-order-2" };
+    const second = { ...payload, idempotencyKey: "order-key-0002", requestHash: "2".repeat(64) };
     await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(second)])).rejects.toThrow(
       /INSUFFICIENT_STOCK/,
     );
@@ -169,7 +169,7 @@ describe("draft retail RPCs on PGlite", () => {
     );
     expect(released.rows[0]?.reserved_bags).toBe(0);
 
-    const again = { ...payload, idempotencyKey: "order-key-0003", requestHash: "hash-order-3" };
+    const again = { ...payload, idempotencyKey: "order-key-0003", requestHash: "3".repeat(64) };
     const recreated = await db.query<{ r: { orderId: string } }>(
       `select public.mp_create_retail_order($1::jsonb) as r`,
       [JSON.stringify(again)],
@@ -186,7 +186,7 @@ describe("draft retail RPCs on PGlite", () => {
           carrierName: "顺丰",
           trackingNumber: "SF100",
           idempotencyKey: "ship-key-1",
-          requestHash: "hash-ship-1",
+          requestHash: "4".repeat(64),
         }),
       ],
     );
@@ -200,7 +200,7 @@ describe("draft retail RPCs on PGlite", () => {
           carrierName: "顺丰",
           trackingNumber: "SF100",
           idempotencyKey: "ship-key-1",
-          requestHash: "hash-ship-1",
+          requestHash: "4".repeat(64),
         }),
       ],
     );

@@ -28,6 +28,7 @@ const CANONICAL_FILES = [
   "20261115_studios_members.sql",
   "20261116_r82_accept_studio_invite.sql",
   "20261116_r82_inventory_rpc.sql",
+  "20261204022344_mp_consumer_retail_schema.sql",
 ];
 
 /**
@@ -48,7 +49,7 @@ const REMOTE_SPLIT_ALIASES = {
   ],
 };
 
-const NAME_RE = /^\d{8}_[a-z0-9_]+\.sql$/;
+const NAME_RE = /^\d{8}(?:\d{6})?_[a-z0-9_]+\.sql$/;
 
 function fail(msg) {
   console.error(`migration-drift: FAIL — ${msg}`);
@@ -67,7 +68,7 @@ function main() {
 
   for (const file of onDisk) {
     if (!NAME_RE.test(file)) {
-      fail(`非法文件名: ${file}（期望 YYYYMMDD_name.sql）`);
+      fail(`非法文件名: ${file}（期望 YYYYMMDD_name.sql 或 YYYYMMDDHHMMSS_name.sql）`);
     }
   }
 

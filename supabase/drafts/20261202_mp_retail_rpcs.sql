@@ -538,9 +538,6 @@ begin
   if not found then
     raise exception 'NOT_FOUND' using errcode = 'P0002';
   end if;
-  if v_status not in ('confirmed', 'preparing', 'partially_shipped') then
-    raise exception 'CONFLICT' using errcode = 'P0001';
-  end if;
 
   select request_hash, shipment_id into v_prev_hash, v_prev_ship
     from public.mp_idempotency where scope_key = v_scope;
@@ -549,6 +546,10 @@ begin
       raise exception 'IDEMPOTENCY_MISMATCH' using errcode = 'P0001';
     end if;
     return jsonb_build_object('ok', true, 'shipmentId', v_prev_ship, 'idempotent', true);
+  end if;
+
+  if v_status not in ('confirmed', 'preparing', 'partially_shipped') then
+    raise exception 'CONFLICT' using errcode = 'P0001';
   end if;
 
   v_ship := 'shp_' || replace(gen_random_uuid()::text, '-', '');

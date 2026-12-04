@@ -25,7 +25,7 @@ import {
   createGoodsReceiptDraft,
   postInventoryDocument,
 } from "./inventory-service";
-import { traceOrderChain } from "./trace-service";
+import { traceFinishedLotLineage, traceOrderChain } from "./trace-service";
 import { ensureDemoRecipeCatalog } from "./recipe-service";
 
 describe("commerce sprint6 integration", () => {
@@ -238,6 +238,12 @@ describe("commerce sprint6 integration", () => {
     expect(chain!.some((n) => n.kind === "order")).toBe(true);
     expect(chain!.some((n) => n.kind === "shipment")).toBe(true);
     expect(chain!.some((n) => n.kind === "finished_lot")).toBe(true);
+
+    const finishedLotId = demo.finishedLotId!;
+    const lineage = traceFinishedLotLineage(db, finishedLotId);
+    expect(lineage?.[0]).toMatchObject({ kind: "finished_lot", id: finishedLotId });
+    expect(lineage?.some(({ kind }) => ["order", "customer", "shipment", "sales_return"].includes(kind))).toBe(false);
+    expect(traceFinishedLotLineage(db, finishedLotId, "other-workspace")).toBeNull();
   });
 
   it("stocktake posts variance via movements; cancel releases reservation", () => {
