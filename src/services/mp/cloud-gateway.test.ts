@@ -345,10 +345,14 @@ describe("merchant trace publication routes", () => {
       ...identity,
       "/rest/v1/studio_members": [{ role: "manager" }],
       "/rest/v1/rpc/mp_publish_batch_trace": "2026-12-04T01:00:00Z",
+      "/rest/v1/rpc/mp_read_public_trace": { lotCode: "PACK-QA", productName: "Public Coffee", internalCost: 4 },
     }, { MP_WECHAT_STOREFRONT_ID: "configured-store" });
     const response = await request(path, jwt, "POST", { reviewed: true, events: "untrusted" });
     expect(response.status).toBe(200);
-    const code = (await response.json()).value.code;
+    const { value } = await response.json();
+    const code = value.code;
+    expect(value).toMatchObject({ lotCode: "PACK-QA", productName: "Public Coffee" });
+    expect(value).not.toHaveProperty("internalCost");
     expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
     const body = JSON.parse(String(fetcher.mock.calls[2][1]?.body));
     expect(body).toMatchObject({

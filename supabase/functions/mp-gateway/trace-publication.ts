@@ -52,8 +52,12 @@ export async function manageTracePublication(
     if ((await readBody(request))?.reviewed !== true) return fail("INVALID_INPUT");
     const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
       .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    const publishedAt = await api.rpc<string>("mp_publish_batch_trace", { ...args, p_code_hash: await hash(token) });
-    return ok({ code: token, publishedAt });
+    const codeHash = await hash(token);
+    const publishedAt = await api.rpc<string>("mp_publish_batch_trace", { ...args, p_code_hash: codeHash });
+    const snapshot = await api.rpc<{ lotCode?: string; productName?: string } | null>(
+      "mp_read_public_trace", { p_code_hash: codeHash },
+    ).catch(() => null);
+    return ok({ code: token, publishedAt, lotCode: snapshot?.lotCode, productName: snapshot?.productName });
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "";
     if (Object.hasOwn(failures, code)) return fail(code);

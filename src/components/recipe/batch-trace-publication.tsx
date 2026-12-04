@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Publication = { publishedAt: string | null; code?: string };
+type Publication = { publishedAt: string | null; code?: string; lotCode?: string; productName?: string };
 
 async function call(path: string, method: "GET" | "POST" | "DELETE", signal?: AbortSignal) {
   const response = await fetch(path, {
@@ -36,6 +36,47 @@ export function BatchTracePublication({ lotId }: { lotId: string }) {
     return () => controller.abort();
   }, [path]);
 
+  async function saveLabel(code: string, print = false) {
+    const preview = print ? window.open("", "_blank") : null;
+    if (print && !preview) {
+      setError("打印窗口未能打开。请下载标签后打印。");
+      return;
+    }
+    if (preview) preview.opener = null;
+    try {
+      const { makeTraceLabel } = await import("@/lib/trace-label");
+      const svg = makeTraceLabel({ code, batch: record?.lotCode ?? "见包装", product: record?.productName });
+      const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      if (preview) {
+        const doc = preview.document;
+        doc.title = "三兄弟咖啡 · 追溯标签";
+        const style = doc.createElement("style");
+        style.textContent = "@page { size: 60mm 40mm; margin: 0 } body { margin: 0 } img { display: block; width: 60mm; height: 40mm }";
+        doc.head.append(style);
+        const image = doc.createElement("img");
+        image.alt = "批次追溯标签";
+        image.addEventListener("load", () => {
+          preview.focus();
+          preview.print();
+        }, { once: true });
+        image.src = url;
+        doc.body.replaceChildren(image);
+        preview.addEventListener("pagehide", () => URL.revokeObjectURL(url), { once: true });
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "coffee-trace-label.svg";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      preview?.close();
+      setError("无法生成标签，请保存追溯码后重试");
+    }
+  }
+
   async function change(method: "POST" | "DELETE") {
     setWorking(true);
     setError("");
@@ -58,7 +99,16 @@ export function BatchTracePublication({ lotId }: { lotId: string }) {
         <>
           <p className="text-sm">已签发公开码。小程序可手动输入追溯码。</p>
           {record.code ? (
-            <p className="break-all font-mono text-sm">请保存本次签发的追溯码 {record.code}</p>
+            <div className="flex flex-col gap-2">
+              <p className="break-all font-mono text-sm">请保存本次签发的追溯码 {record.code}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="min-h-11 rounded border border-border px-4"
+                  onClick={() => { if (record.code) void saveLabel(record.code); }}>下载 60 × 40 mm 标签</button>
+                <button type="button" className="min-h-11 rounded border border-border px-4"
+                  onClick={() => { if (record.code) void saveLabel(record.code, true); }}>打印标签</button>
+              </div>
+              <p className="text-sm text-text-secondary">保存标签后可再次打印同一个码。打印时按实际尺寸输出。</p>
+            </div>
           ) : <p className="text-sm text-text-secondary">已签发的原码仅在签发时显示。</p>}
           <button type="button" className="min-h-11 self-start rounded border border-border px-4"
             disabled={working} onClick={() => void change("DELETE")}>撤销公开码</button>
