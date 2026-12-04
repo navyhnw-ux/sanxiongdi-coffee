@@ -7,7 +7,7 @@ This branch hardens the draft retail transaction boundary and introduces the fir
 ## Implemented on GitHub
 
 - Hardened the draft retail RPCs: active storefront and owner/studio checks, internal SKU scope checks, bounded idempotency values, address-field allowlist, duplicate shipment reservation rejection, and guarded inventory decrements.
-- Added `supabase/migrations/20261204120000_mp_consumer_retail_schema.sql` for the isolated consumer-commerce data model.
+- Added `supabase/migrations/20261204022344_mp_consumer_retail_schema.sql` for the isolated consumer-commerce data model.
 - Consumer retail records remain separate from B2B `public.orders`.
 - Every new consumer table has RLS enabled and direct access revoked from `public`, `anon`, and `authenticated`.
 - Payment remains `offline_pending`; no WeChat Pay integration or paid status is enabled.
