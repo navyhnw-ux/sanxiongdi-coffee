@@ -128,6 +128,19 @@ describe("draft retail RPCs on PGlite", () => {
       studio,
       owner,
     ]);
+    const orderRows = () => db.query(`
+      select
+        (select count(*)::int from public.mp_orders) as orders,
+        (select count(*)::int from public.mp_order_reservations) as reservations,
+        (select count(*)::int from public.finished_lot_movements) as movements
+    `);
+    // Both lines initially see one bag. The second reservation must roll back the first.
+    const overbooked = { ...payload, expectedTotalMinor: 9160, lines: [...payload.lines, ...payload.lines] };
+    await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [
+      JSON.stringify(overbooked),
+    ])).rejects.toThrow(/INSUFFICIENT_STOCK/);
+    expect((await orderRows()).rows).toEqual([{ orders: 0, reservations: 0, movements: 0 }]);
+
     const created = await db.query<{ r: { orderId: string; idempotent: boolean; paymentStatus: string } }>(
       `select public.mp_create_retail_order($1::jsonb) as r`,
       [JSON.stringify(payload)],
@@ -140,6 +153,11 @@ describe("draft retail RPCs on PGlite", () => {
     );
     expect(replay.rows[0]?.r.idempotent).toBe(true);
     expect(replay.rows[0]?.r.orderId).toBe(created.rows[0]?.r.orderId);
+    await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [
+      JSON.stringify({ ...payload, buyerNote: "changed", requestHash: "5".repeat(64) }),
+    ])).rejects.toThrow(/IDEMPOTENCY_MISMATCH/);
+    expect((await orderRows()).rows).toEqual([{ orders: 1, reservations: 1, movements: 1 }]);
+
 
     const second = { ...payload, idempotencyKey: "order-key-0002", requestHash: "2".repeat(64) };
     await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(second)])).rejects.toThrow(

@@ -240,6 +240,8 @@ declare
   v_lot record;
   v_now timestamptz := now();
   v_store_status text;
+  v_mapping_count integer;
+  v_locked_lot_ids text[];
 begin
   if v_key is null or length(v_key) < 8 or length(v_key) > 128
      or v_hash is null or length(v_hash) <> 64
@@ -283,6 +285,45 @@ begin
     raise exception 'ADDRESS_REQUIRED' using errcode = 'P0001';
   end if;
 
+  -- Keep the selected mappings stable from quote validation through reservation.
+  perform 1
+    from public.mp_catalog_skus c
+    join public.skus s on s.id = c.internal_sku_id
+   where c.storefront_id = v_store
+     and c.enabled
+     and s.product_id = c.product_id
+     and s.studio_id = v_studio
+     and s.owner_id = v_owner
+     and c.mp_sku_id in (select value->>'mpSkuId' from jsonb_array_elements(p_payload->'lines'))
+   order by c.id
+   for share of c, s;
+  get diagnostics v_mapping_count = row_count;
+  if v_mapping_count <> (
+    select count(distinct value->>'mpSkuId') from jsonb_array_elements(p_payload->'lines')
+  ) then
+    raise exception 'PRODUCT_UNAVAILABLE' using errcode = 'P0001';
+  end if;
+
+  -- Lock matching lots in one order across carts, independent of the order of their lines.
+  v_locked_lot_ids := array(
+    select lot.id
+    from public.finished_lots lot
+    where lot.studio_id = v_studio
+      and lot.owner_id = v_owner
+      and lot.quality_status = 'released'
+      and exists (
+        select 1
+          from jsonb_array_elements(p_payload->'lines') line
+          join public.mp_catalog_skus c
+            on c.mp_sku_id = line.value->>'mpSkuId'
+         where c.storefront_id = v_store
+           and c.enabled
+           and c.internal_sku_id = lot.sku_id
+      )
+    order by lot.id
+    for update of lot
+  );
+
   for v_line in select value from jsonb_array_elements(p_payload->'lines')
   loop
     v_qty := (v_line->>'quantity')::integer;
@@ -304,14 +345,11 @@ begin
     if not found then
       raise exception 'PRODUCT_UNAVAILABLE' using errcode = 'P0001';
     end if;
-    perform 1 from public.finished_lots
-     where studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
-     order by id
-     for update;
     if coalesce((
       select sum(released_bags - reserved_bags)
         from public.finished_lots
-       where studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
+       where id = any(v_locked_lot_ids)
+         and studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
     ), 0) < v_qty then
       raise exception 'INSUFFICIENT_STOCK' using errcode = 'P0001';
     end if;
@@ -362,7 +400,8 @@ begin
     for v_lot in
       select *
         from public.finished_lots
-       where studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
+       where id = any(v_locked_lot_ids)
+         and studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
          and released_bags > reserved_bags
        order by created_at, id
     loop
