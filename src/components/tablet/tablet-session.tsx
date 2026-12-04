@@ -20,6 +20,7 @@ import {
 } from "@/lib/tablet-follow";
 import { clearTabletStaticCaches, TabletPwaStatus } from "./tablet-pwa";
 import type { StudioRole } from "@/lib/studio-roles";
+import { loginHref } from "@/lib/login-flow";
 import { cn } from "@/lib/utils";
 import {
   TabletAlert,
@@ -78,7 +79,7 @@ type JsonResult =
 
 async function getJson(url: string): Promise<{ status: number; body: JsonResult }> {
   const response = await fetch(url, { method: "GET", cache: "no-store" });
-  const body = (await response.json()) as JsonResult;
+  const body = (await response.json().catch(() => ({ ok: false }))) as JsonResult;
   return { status: response.status, body };
 }
 
@@ -289,7 +290,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ studioId: nextStudioId }),
       });
-      const body = (await response.json()) as JsonResult;
+      const body = (await response.json().catch(() => ({ ok: false }))) as JsonResult;
       if (!response.ok || !body.ok) {
         setPhase("error");
         setRole(null);
@@ -407,6 +408,7 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function TabletGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const session = useTabletSession();
   const connection =
     session.phase === "unconfigured"
@@ -457,7 +459,7 @@ export function TabletGate({ children }: { children: React.ReactNode }) {
         <section className="flex flex-col gap-3">
           <TabletAlert tone="warning" title="未登录" body="请先登录后再查看跟随数据。" />
           <Link
-            href="/login?next=/tablet/home"
+            href={loginHref(pathname || "/tablet/home")}
             className="flex min-h-11 items-center justify-center rounded-lg bg-primary text-primary-foreground"
           >
             去登录

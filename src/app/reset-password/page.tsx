@@ -2,14 +2,13 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { authMessage } from "@/lib/login-flow";
 import { cn } from "@/lib/utils";
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,13 +40,13 @@ export default function ResetPasswordPage() {
         setError(
           updateError.message.toLowerCase().includes("session")
             ? "重置链接已失效或已过期，请返回登录页重新发送邮件"
-            : updateError.message,
+            : authMessage(updateError.message, "密码更新失败，请重试"),
         );
         return;
       }
       setSuccess(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "密码更新失败，请重试");
+      setError(authMessage(caught instanceof Error ? caught.message : "", "密码更新失败，请重试"));
     } finally {
       setLoading(false);
     }

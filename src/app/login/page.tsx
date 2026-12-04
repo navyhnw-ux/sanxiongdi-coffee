@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
+import { FormEvent, Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { authMessage, loginInviteDestination, safeLoginDestination } from "@/lib/login-flow";
 import { cn } from "@/lib/utils";
 
 type Mode = "password" | "magic" | "forgot";
@@ -21,12 +22,13 @@ const DEMO_ERROR_MESSAGES: Record<string, string> = {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/";
-  const invite = searchParams.get("invite");
+  const next = safeLoginDestination(searchParams.get("next"));
+  const invite = loginInviteDestination(searchParams.get("invite"), next);
   const urlError = searchParams.get("error");
-  const demoErrorKey = searchParams.get("demoError");
+  const demoErrorKey = process.env.NODE_ENV === "development" ? searchParams.get("demoError") : null;
 
-  const configured = useMemo(() => isSupabaseConfigured(), []);
+  const configured = isSupabaseConfigured();
+  const isTablet = next.split(/[?#]/, 1)[0].match(/^\/tablet(?:\/|$)/) !== null;
   const demoError =
     demoErrorKey && DEMO_ERROR_MESSAGES[demoErrorKey]
       ? DEMO_ERROR_MESSAGES[demoErrorKey]
@@ -34,9 +36,12 @@ function LoginForm() {
   // 截图/联调：带 demoError 时仍展示表单，便于验错误态
   const showForm = configured || Boolean(demoError);
 
+  const modeHint = searchParams.get("mode");
   const [mode, setMode] = useState<Mode>(
-    demoErrorKey === "expired_magic" ? "magic" : "password",
+    modeHint === "forgot" ? "forgot" : demoErrorKey === "expired_magic" || modeHint === "magic" ? "magic" : "password",
   );
+  const submitting = useRef(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(
     demoError ? "roaster@studio.example" : "",
   );
@@ -45,20 +50,22 @@ function LoginForm() {
   );
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(
-    invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null,
+    invite ? "请使用受邀邮箱登录。第一次使用可通过邮箱链接加入。" : null,
   );
-  const [error, setError] = useState<string | null>(demoError ?? urlError);
+  const [error, setError] = useState<string | null>(demoError ?? (urlError ? authMessage(urlError, "登录链接无法使用，请重新发送") : null));
 
-  useEffect(() => {
-    if (process.env.NODE_ENV === "development" && !configured) {
-      console.info(
-        "[login] 未连接云端：设置 NEXT_PUBLIC_SUPABASE_URL 与可发布密钥后即可启用邮箱登录。详见 README / docs/supabase-sync.md",
-      );
-    }
-  }, [configured]);
+  function switchMode(nextMode: Mode) {
+    if (submitting.current) return;
+    setMode(nextMode);
+    setError(null);
+    setMessage(null);
+    setPassword("");
+    setShowPassword(false);
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting.current) return;
     setError(null);
     setMessage(null);
 
@@ -68,11 +75,12 @@ function LoginForm() {
     }
 
     const trimmed = email.trim();
-    if (!trimmed) {
-      setError("请输入邮箱");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError("请输入有效的邮箱地址");
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
     try {
       const supabase = createBrowserSupabaseClient();
@@ -84,11 +92,11 @@ function LoginForm() {
             redirectTo: `${window.location.origin}/auth/confirm`,
           },
         );
-        if (resetError) {
-          setError(mapAuthError(resetError.message));
+        if (resetError && resetError.code !== "user_not_found") {
+          setError(authMessage(resetError.message));
           return;
         }
-        setMessage("已发送重置密码邮件，请查收后按链接继续。");
+        setMessage("如果该邮箱已开通账号，你会收到重置邮件。");
         return;
       }
 
@@ -96,16 +104,17 @@ function LoginForm() {
         const { error: magicError } = await supabase.auth.signInWithOtp({
           email: trimmed,
           options: {
+            shouldCreateUser: Boolean(invite),
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-              invite ? `/invite/accept?token=${encodeURIComponent(invite)}` : next,
+              invite ?? next,
             )}`,
           },
         });
-        if (magicError) {
-          setError(mapAuthError(magicError.message));
+        if (magicError && (invite || !["user_not_found", "signup_disabled", "otp_disabled"].includes(magicError.code ?? ""))) {
+          setError(authMessage(magicError.message));
           return;
         }
-        setMessage("已发送登录链接，请查收邮箱后点击完成登录。");
+        setMessage(invite ? "请查收登录邮件，在当前浏览器打开链接后接受邀请。" : "如果该邮箱已开通账号，你会收到登录链接。请在当前浏览器打开。");
         return;
       }
 
@@ -119,17 +128,15 @@ function LoginForm() {
         password,
       });
       if (signError) {
-        setError(mapAuthError(signError.message));
+        setError(authMessage(signError.message));
         return;
       }
-      const dest = invite
-        ? `/invite/accept?token=${encodeURIComponent(invite)}`
-        : next;
-      router.replace(dest);
+      router.replace(invite ?? next);
       router.refresh();
     } catch (err) {
-      setError(mapAuthError(err instanceof Error ? err.message : "登录失败"));
+      setError(authMessage(err instanceof Error ? err.message : "登录失败"));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -143,7 +150,7 @@ function LoginForm() {
           </Link>
         </p>
         <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-foreground">
-          {mode === "forgot" ? "重置密码" : "工作室登录"}
+          {mode === "forgot" ? "重置密码" : isTablet ? "iPad 工作台登录" : "工作室登录"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {configured
@@ -162,7 +169,7 @@ function LoginForm() {
               未连接云端时无需登录，可直接进入工作台查看演示数据。
             </p>
             <Link
-              href="/"
+              href={next}
               className={cn(
                 buttonVariants({ size: "lg" }),
                 "min-h-11 w-full rounded-md bg-primary text-base font-semibold text-text-on-primary hover:bg-primary-hover",
@@ -188,7 +195,8 @@ function LoginForm() {
                     mode === "password" &&
                       "bg-bg-elevated font-semibold text-foreground shadow-sm",
                   )}
-                  onClick={() => setMode("password")}
+                  disabled={loading}
+                  onClick={() => switchMode("password")}
                 >
                   密码登录
                 </button>
@@ -201,7 +209,8 @@ function LoginForm() {
                     mode === "magic" &&
                       "bg-bg-elevated font-semibold text-foreground shadow-sm",
                   )}
-                  onClick={() => setMode("magic")}
+                  disabled={loading}
+                  onClick={() => switchMode("magic")}
                 >
                   邮箱链接
                 </button>
@@ -223,10 +232,17 @@ function LoginForm() {
             </label>
 
             {mode === "password" ? (
-              <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
-                密码
+              <div className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="login-password">密码</label>
+                  <button type="button" className="min-h-9 px-2 text-text-secondary"
+                    aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
+                    {showPassword ? "隐藏密码" : "显示密码"}
+                  </button>
+                </div>
                 <input
-                  type="password"
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -234,7 +250,7 @@ function LoginForm() {
                   required
                   className="min-h-11 rounded-md border border-border-strong bg-bg-elevated px-3 text-sm text-foreground placeholder:text-text-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                 />
-              </label>
+              </div>
             ) : null}
 
             {error ? (
@@ -276,7 +292,8 @@ function LoginForm() {
                 <button
                   type="button"
                   className="text-text-secondary hover:text-foreground"
-                  onClick={() => setMode("password")}
+                  disabled={loading}
+                  onClick={() => switchMode("password")}
                 >
                   返回登录
                 </button>
@@ -284,11 +301,8 @@ function LoginForm() {
                 <button
                   type="button"
                   className="text-text-secondary hover:text-foreground"
-                  onClick={() => {
-                    setMode("forgot");
-                    setError(null);
-                    setMessage(null);
-                  }}
+                  disabled={loading}
+                  onClick={() => switchMode("forgot")}
                 >
                   忘记密码？
                 </button>
@@ -302,36 +316,6 @@ function LoginForm() {
       </div>
     </main>
   );
-}
-
-export function mapAuthError(raw: string): string {
-  const lower = raw.toLowerCase();
-  if (lower.includes("invalid login") || lower.includes("invalid credentials")) {
-    return "邮箱或密码不正确";
-  }
-  if (lower.includes("email not confirmed")) {
-    return "邮箱尚未确认，请先点击确认邮件";
-  }
-  if (
-    lower.includes("otp_expired") ||
-    lower.includes("otp expired") ||
-    lower.includes("magic link") ||
-    (lower.includes("expired") && lower.includes("link")) ||
-    lower.includes("token has expired") ||
-    lower.includes("flow state")
-  ) {
-    return "登录链接已过期或无效，请重新发送";
-  }
-  if (lower.includes("rate limit") || lower.includes("too many")) {
-    return "尝试过于频繁，请稍后再试";
-  }
-  if (lower.includes("user not found")) {
-    return "账号不存在，请联系工作室老板开通";
-  }
-  if (lower.includes("network") || lower.includes("fetch") || lower.includes("failed to fetch")) {
-    return "网络不可用，请检查连接后重试";
-  }
-  return raw || "登录失败";
 }
 
 export default function LoginPage() {
