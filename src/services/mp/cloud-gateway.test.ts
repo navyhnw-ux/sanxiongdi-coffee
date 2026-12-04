@@ -335,3 +335,72 @@ describe("public lot trace", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("merchant trace publication routes", () => {
+  const path = "/merchant/trace/lot-1?workspace=22222222-2222-4222-8222-222222222222";
+  const identity = { "/auth/v1/user": { id: merchantId } };
+
+  it("publishes after explicit review and passes only a random code hash and verified scope", async () => {
+    const { request, fetcher } = setup({
+      ...identity,
+      "/rest/v1/studio_members": [{ role: "manager" }],
+      "/rest/v1/rpc/mp_publish_batch_trace": "2026-12-04T01:00:00Z",
+    }, { MP_WECHAT_STOREFRONT_ID: "configured-store" });
+    const response = await request(path, jwt, "POST", { reviewed: true, events: "untrusted" });
+    expect(response.status).toBe(200);
+    const code = (await response.json()).value.code;
+    expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    const body = JSON.parse(String(fetcher.mock.calls[2][1]?.body));
+    expect(body).toMatchObject({
+      p_actor_id: merchantId, p_storefront_id: "configured-store", p_lot_id: "lot-1",
+      p_code_hash: createHash("sha256").update(code).digest("hex"),
+    });
+    expect(JSON.stringify(body)).not.toContain("untrusted");
+    expect(JSON.stringify(body)).not.toContain(code);
+  });
+
+  it("rejects a roaster or a missing review before invoking any write", async () => {
+    for (const [role, status] of [["roaster", 403], ["manager", 400]] as const) {
+      const { request, fetcher } = setup({
+        ...identity, "/rest/v1/studio_members": [{ role }],
+      }, { MP_WECHAT_STOREFRONT_ID: "configured-store" });
+      expect((await request(path, jwt, "POST", {})).status).toBe(status);
+      expect(fetcher.mock.calls.some(([url]) => url.pathname.includes("/rpc/"))).toBe(false);
+    }
+  });
+});
+
+describe("merchant trace status and revocation", () => {
+  it("returns only publication status and revokes within the verified workspace", async () => {
+    const workspace = "22222222-2222-4222-8222-222222222222";
+    const path = `/merchant/trace/lot-1?workspace=${workspace}`;
+    const publishedAt = "2026-12-04T09:00:00Z";
+    const { request, fetcher } = setup({
+      "/auth/v1/user": { id: merchantId },
+      "/rest/v1/studio_members": [{ role: "manager" }],
+      "/rest/v1/mp_trace_publications": [{ published_at: publishedAt, code_hash: "private" }],
+    }, { MP_WECHAT_STOREFRONT_ID: "configured-shop" });
+    const response = await request(path, jwt);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ ok: true, value: { publishedAt } });
+    const lookup = fetcher.mock.calls.find(([url]) => url.pathname.endsWith("/mp_trace_publications"));
+    expect(Object.fromEntries(lookup?.[0].searchParams ?? [])).toMatchObject({
+      select: "published_at",
+      storefront_id: "eq.configured-shop",
+      studio_id: `eq.${workspace}`,
+      finished_lot_id: "eq.lot-1",
+      revoked_at: "is.null",
+    });
+
+    expect(await (await request(path, jwt, "DELETE")).json()).toEqual({
+      ok: true, value: { revoked: true },
+    });
+    const revoke = fetcher.mock.calls.find(([url]) => url.pathname.endsWith("/mp_revoke_batch_trace"));
+    expect(JSON.parse(String(revoke?.[1]?.body))).toEqual({
+      p_actor_id: merchantId,
+      p_studio_id: workspace,
+      p_storefront_id: "configured-shop",
+      p_lot_id: "lot-1",
+    });
+  });
+});

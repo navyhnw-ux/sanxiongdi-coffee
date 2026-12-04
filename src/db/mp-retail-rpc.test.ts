@@ -33,12 +33,17 @@ async function loadDrafts(db: PGlite) {
       net_weight_grams integer,
       unit_label text
     );
+    create table public.production_runs (
+      id text primary key, studio_id uuid, owner_id uuid, run_type text, status text,
+      completed_at timestamptz, is_demo boolean not null default false
+    );
     create table public.finished_lots (
       id text primary key,
       owner_id uuid,
       studio_id uuid,
       sku_id text references public.skus(id),
       lot_code text,
+      production_run_id text references public.production_runs(id),
       quality_status text,
       on_hand_bags integer not null default 0,
       pending_bags integer not null default 0,
@@ -78,6 +83,7 @@ async function loadDrafts(db: PGlite) {
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072053_mp_gateway_merchant_fulfillment.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072402_mp_gateway_merchant_catalog.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204090028_mp_gateway_published_trace.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204090409_mp_gateway_trace_publication.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
       (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
@@ -193,6 +199,19 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
     await db.exec("update public.finished_lots set is_demo=false where id='lot-real'");
     await db.exec("update public.mp_trace_publications set revoked_at=now()");
     expect(await readTrace()).toBeNull();
+    const approve = "select public.mp_publish_batch_trace($1,$2,'sf-a','lot-real',$3)";
+    const approvedHash = "9".repeat(64);
+    await expect(db.query(approve, [owner, studio, approvedHash])).rejects.toThrow(/TRACE_NOT_ELIGIBLE/);
+    await db.query(`insert into public.production_runs
+      (id,studio_id,owner_id,run_type,status,completed_at) values ('pack-run',$1,$2,'packaging','completed',now())`, [studio, owner]);
+    await db.exec("update public.finished_lots set production_run_id='pack-run',lot_code='PACK-QA' where id='lot-real'");
+    await expect(db.query(approve, ["00000000-0000-0000-0000-000000000000", studio, approvedHash])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(approve, [owner, studio, approvedHash]);
+    await expect(db.query(approve, [owner, studio, "0".repeat(64)])).rejects.toThrow(/TRACE_ALREADY_PUBLISHED/);
+    const approved = await db.query("select public.mp_read_public_trace($1) as record", [approvedHash]);
+    expect(approved.rows[0]).toMatchObject({ record: { lotCode: "PACK-QA", events: [{ stage: "packed" }] } });
+    await db.query("select public.mp_revoke_batch_trace($1,$2,'sf-a','lot-real')", [owner, studio]);
+    expect((await db.query("select public.mp_read_public_trace($1) as record", [approvedHash])).rows[0]).toEqual({ record: null });
 
     const orderRows = () => db.query(`
       select

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BatchTracePublication } from "@/components/recipe/batch-trace-publication";
+import { readMpCloudGatewayUrl } from "@/services/mp/consumer-backend";
 import { Toolbar } from "@/components/ui/toolbar";
 import { withStudioDb } from "@/db/runtime";
 import { traceFinishedLotLineage } from "@/services/trace-service";
@@ -22,6 +24,7 @@ export async function FinishedLotLineage({ id, backHref }: { id: string; backHre
       <Toolbar title={lot.label} description="查看这批成品关联的内部生产记录。">
         <Link className="inline-flex min-h-11 items-center px-3 underline" href={backHref}>返回包装</Link>
       </Toolbar>
+      {readMpCloudGatewayUrl() ? <BatchTracePublication lotId={id} /> : null}
       {!sources.length ? <p className="text-sm text-text-secondary">这批成品暂无关联生产记录。</p> : null}
       <ol className="divide-y divide-border rounded border border-border">
         {nodes.map(({ kind, id: nodeId, label, meta }) => (
