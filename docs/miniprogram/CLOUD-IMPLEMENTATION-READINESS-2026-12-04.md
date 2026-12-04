@@ -127,3 +127,17 @@ Only after these checks should a separate Production rollout plan be prepared fo
 - `supabase/drafts/20261201_mp_consumer_identity.sql`
 - `supabase/drafts/20261202_mp_cloud_orders_inventory_logistics.sql`
 - `supabase/drafts/20261202_mp_retail_rpcs.sql`
+
+
+## Additional Staging schema facts verified
+
+The live Staging schema confirms the following types and relationships:
+
+- `public.products.id` and `public.skus.id` are `text`; both carry non-null `owner_id uuid` and nullable `studio_id uuid`.
+- `public.skus.product_id` is `text`; `net_weight_grams` is `integer`; `unit_label` is `text`.
+- `public.finished_lots.id` and `sku_id` are `text`; `owner_id uuid` is non-null and `studio_id uuid` is nullable.
+- Finished-lot stock columns are present: `on_hand_bags`, `pending_bags`, `released_bags`, `rejected_bags`, `quarantined_bags`, and `reserved_bags`.
+- `public.finished_lot_movements` requires `owner_id`, `finished_lot_id`, `movement_type`, `direction`, `quantity_bags`, `quality_status`, `balance_after_on_hand`, and `balance_after_reserved`; `studio_id` is nullable.
+- Existing `public.finished_lot_reservations.order_id` and `order_item_id` reference B2B `public.orders` and `public.order_items`. Consumer retail reservations must therefore remain in separate `mp_order_reservations` rows, as planned.
+
+These facts validate the identifier types used by the draft at a high level, but do not validate the draft SQL as executable. Owner/studio consistency, constraints, grants, function semantics and all draft foreign keys still require a full review against Staging before migration generation.
