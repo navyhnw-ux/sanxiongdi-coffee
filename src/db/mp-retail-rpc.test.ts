@@ -14,6 +14,10 @@ async function loadDrafts(db: PGlite) {
       if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
     end $$;
     create table public.studios (id uuid primary key, created_by uuid);
+    create table public.studio_members (
+      studio_id uuid references public.studios(id), user_id uuid, role text, status text,
+      primary key (studio_id,user_id)
+    );
     create table public.products (
       id text primary key,
       studio_id uuid,
@@ -70,6 +74,7 @@ async function loadDrafts(db: PGlite) {
   await db.exec(readFileSync(path.join(supabase, "drafts", "20261202_mp_retail_rpcs.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071115_mp_gateway_consumer_orders.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071629_mp_gateway_public_catalog.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072053_mp_gateway_merchant_fulfillment.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
       (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
@@ -229,10 +234,17 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
       [JSON.stringify(again)],
     );
     const nextId = recreated.rows[0]?.r.orderId ?? "";
-    await db.exec(`update public.mp_orders set status = 'confirmed' where id = '${nextId}'`);
+    const confirm = `select public.mp_confirm_merchant_order($1,$2,$3)`;
+    await expect(db.query(confirm, [studio, owner, nextId])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`insert into public.studio_members values ($1,$2,'viewer','active')`, [studio, owner]);
+    await expect(db.query(confirm, [studio, owner, nextId])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`update public.studio_members set role='manager' where studio_id=$1 and user_id=$2`, [studio, owner]);
+    await db.query(confirm, [studio, owner, nextId]);
+    await db.query(confirm, [studio, owner, nextId]);
     const shipped = await db.query<{ r: { shipmentId: string; idempotent: boolean } }>(
-      `select public.mp_post_retail_shipment($1::jsonb) as r`,
+      `select public.mp_ship_merchant_order($1,$2::jsonb) as r`,
       [
+        owner,
         JSON.stringify({
           studioId: studio,
           ownerId: owner,
@@ -245,8 +257,9 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
       ],
     );
     const replayShip = await db.query<{ r: { shipmentId: string; idempotent: boolean } }>(
-      `select public.mp_post_retail_shipment($1::jsonb) as r`,
+      `select public.mp_ship_merchant_order($1,$2::jsonb) as r`,
       [
+        owner,
         JSON.stringify({
           studioId: studio,
           ownerId: owner,

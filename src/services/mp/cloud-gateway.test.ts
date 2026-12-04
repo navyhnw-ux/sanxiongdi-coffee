@@ -249,3 +249,37 @@ describe("configured storefront catalogue", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
+
+describe("merchant fulfillment endpoints", () => {
+  const workspace = "22222222-2222-4222-8222-222222222222";
+  const query = `?workspace=${workspace}`;
+  it("uses the verified identity and workspace, not merchant client-supplied scope", async () => {
+    const { request, fetcher } = setup({
+      "/auth/v1/user": { id: merchantId },
+      "/rest/v1/studio_members": [{ role: "manager" }],
+      "/rest/v1/rpc/mp_ship_merchant_order": { shipmentId: "ship_1", idempotent: true },
+    });
+    const response = await request("/merchant/orders/order-1/ship" + query, jwt, "POST", {
+      studioId: "forged", actorId: "forged", carrierName: "顺丰", trackingNumber: "QA1",
+    });
+    expect(response.status).toBe(200);
+    const encoded = JSON.parse(String(fetcher.mock.calls[2][1]?.body));
+    expect(encoded).toMatchObject({
+      p_actor_id: merchantId, p_payload: { studioId: workspace, orderId: "order-1", carrierName: "顺丰" },
+    });
+    expect(JSON.stringify(encoded)).not.toContain("forged");
+  });
+
+  it("permits viewers to read but rejects writes and unauthenticated consumers", async () => {
+    const { request, fetcher } = setup({
+      "/auth/v1/user": { id: merchantId },
+      "/rest/v1/studio_members": [{ role: "viewer" }],
+      "/rest/v1/mp_orders": [{ id: "ord", status: "confirmed", total_minor: 4580 }],
+    });
+    const listed = await request("/merchant/orders" + query, jwt);
+    expect(await listed.json()).toMatchObject({ value: { items: [{ canAdvance: false, canShip: false }] } });
+    expect((await request("/merchant/orders/ord/ship" + query, jwt, "POST")).status).toBe(403);
+    expect((await request("/merchant/orders" + query, mps)).status).toBe(401);
+    expect(fetcher.mock.calls.some(([url]) => url.pathname.includes("/rpc/"))).toBe(false);
+  });
+});

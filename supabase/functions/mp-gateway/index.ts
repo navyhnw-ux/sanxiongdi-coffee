@@ -1,3 +1,4 @@
+import { handleMerchantOrders, isMerchantOrderRoute } from "./merchant.ts";
 import { readPublicCatalog } from "./catalog.ts";
 import { handleCommerce, isCommerceRoute } from "./commerce.ts";
 
@@ -177,13 +178,14 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const identityRead = request.method === "GET" && (path === "/me" || Boolean(merchantAccess));
     const identityWrite = request.method === "POST" &&
       ["/auth/wx-login", "/auth/refresh", "/auth/logout"].includes(path);
+    const merchantOrders = isMerchantOrderRoute(path, request.method);
     const commerce = isCommerceRoute(path, request.method);
     const consumerRead = path === "/me" || commerce;
-    if (!identityRead && !identityWrite && !commerce && !catalogRead) return error(404, "NOT_FOUND", "此云端功能尚不可用");
+    if (!identityRead && !identityWrite && !commerce && !catalogRead && !merchantOrders) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
     const token = /^Bearer ([^ ]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
-    if ((identityRead || commerce || path === "/auth/logout") &&
-        (!token || token.length > 4096 || !(merchantAccess ? jwtToken : consumerToken).test(token))) {
+    if ((identityRead || commerce || merchantOrders || path === "/auth/logout") &&
+        (!token || token.length > 4096 || !(merchantAccess || merchantOrders ? jwtToken : consumerToken).test(token))) {
       return unauthorized();
     }
 
@@ -276,6 +278,7 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
 
       const verifiedUser = await api.verifyMerchant(token!);
       if (!verifiedUser) return unauthorized();
+      if (merchantOrders) return await handleMerchantOrders(request, path, api, verifiedUser, readBody, hashToken);
       const store = await activeStore(merchantAccess![1]);
       if (!store) return forbidden();
       const member = await api.row<{ role: string }>("studio_members", "role", {

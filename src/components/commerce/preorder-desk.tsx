@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { nextPublicStage, type PublicStage } from "@/domain/mp/stages";
 
 type CatalogItem = {
@@ -20,6 +20,7 @@ type MerchantOrder = {
   totalText: string;
   createdAt: string;
   canShip?: boolean;
+  canAdvance?: boolean;
 };
 
 type MappingItem = {
@@ -31,6 +32,23 @@ type MappingItem = {
   unitLabel: string;
   mapped: boolean;
 };
+
+function fetchDesk(signal?: AbortSignal) {
+  async function read<T>(path: string): Promise<{ ok?: boolean; value?: T; error?: { message: string } }> {
+    try {
+      const response = await fetch(path, { signal });
+      return await response.json();
+    } catch {
+      return { error: { message: "读取失败，请重试" } };
+    }
+  }
+
+  return Promise.all([
+    read<{ items: CatalogItem[] }>("/api/studio/mp-catalog"),
+    read<{ items: MerchantOrder[] }>("/api/studio/mp-orders"),
+    read<{ items: MappingItem[]; note?: string }>("/api/studio/mp-catalog/mappings"),
+  ]);
+}
 
 export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
   const [items, setItems] = useState<CatalogItem[]>([]);
@@ -46,61 +64,26 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
   const [pending, setPending] = useState("");
   const touch = mode === "tablet" ? "min-h-11 text-base" : "min-h-9 text-sm";
 
-  async function load() {
-    setError("");
-    const [catalogRes, orderRes, mappingRes] = await Promise.all([
-      fetch("/api/studio/mp-catalog"),
-      fetch("/api/studio/mp-orders"),
-      fetch("/api/studio/mp-catalog/mappings"),
-    ]);
-    const catalog = (await catalogRes.json()) as { ok?: boolean; value?: { items: CatalogItem[] }; error?: { message: string } };
-    const orderBody = (await orderRes.json()) as { ok?: boolean; value?: { items: MerchantOrder[] }; error?: { message: string } };
-    const mappingBody = (await mappingRes.json()) as {
-      ok?: boolean;
-      value?: { items: MappingItem[]; note?: string };
-      error?: { message: string };
-    };
-    if (!catalog.ok || !orderBody.ok || !mappingBody.ok) {
-      setError(catalog.error?.message || orderBody.error?.message || mappingBody.error?.message || "读取失败");
-      return;
-    }
+  const applyDesk = useCallback(([catalog, orderData, mapping]: Awaited<ReturnType<typeof fetchDesk>>) => {
     setItems(catalog.value?.items ?? []);
-    setOrders(orderBody.value?.items ?? []);
-    setMappings(mappingBody.value?.items ?? []);
-    setMappingNote(mappingBody.value?.note ?? "");
-    if (!mpSkuId && mappingBody.value?.items[0]) setMpSkuId(mappingBody.value.items[0].mpSkuId);
+    setOrders(orderData.value?.items ?? []);
+    setMappings(mapping.value?.items ?? []);
+    setMappingNote(mapping.value?.note ?? mapping.error?.message ?? "");
+    setMpSkuId((current) => current || mapping.value?.items[0]?.mpSkuId || "");
+    setError(orderData.ok ? "" : orderData.error?.message ?? "订单读取失败");
+  }, []);
+
+  async function load() {
+    applyDesk(await fetchDesk());
   }
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const [catalogRes, orderRes, mappingRes] = await Promise.all([
-        fetch("/api/studio/mp-catalog"),
-        fetch("/api/studio/mp-orders"),
-        fetch("/api/studio/mp-catalog/mappings"),
-      ]);
-      if (cancelled) return;
-      const catalog = (await catalogRes.json()) as { ok?: boolean; value?: { items: CatalogItem[] }; error?: { message: string } };
-      const orderBody = (await orderRes.json()) as { ok?: boolean; value?: { items: MerchantOrder[] }; error?: { message: string } };
-      const mappingBody = (await mappingRes.json()) as {
-        ok?: boolean;
-        value?: { items: MappingItem[]; note?: string };
-        error?: { message: string };
-      };
-      if (!catalog.ok || !orderBody.ok || !mappingBody.ok) {
-        setError(catalog.error?.message || orderBody.error?.message || mappingBody.error?.message || "读取失败");
-        return;
-      }
-      setItems(catalog.value?.items ?? []);
-      setOrders(orderBody.value?.items ?? []);
-      setMappings(mappingBody.value?.items ?? []);
-      setMappingNote(mappingBody.value?.note ?? "");
-      setMpSkuId((current) => current || mappingBody.value?.items[0]?.mpSkuId || "");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    const controller = new AbortController();
+    void fetchDesk(controller.signal).then((data) => {
+      if (!controller.signal.aborted) applyDesk(data);
+    });
+    return () => controller.abort();
+  }, [applyDesk]);
 
   async function setOffered(productId: string, offered: boolean) {
     setPending(productId);
@@ -124,18 +107,23 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
     if (!stage) return;
     setPending(order.id);
     setError("");
-    const response = await fetch(`/api/studio/mp-orders/${order.id}/progress`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ stage }),
-    });
-    const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
-    setPending("");
-    if (!body.ok) {
-      setError(body.error?.message || "进度更新失败");
-      return;
+    try {
+      const response = await fetch(`/api/studio/mp-orders/${encodeURIComponent(order.id)}/progress`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ stage }),
+      });
+      const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
+      if (!response.ok || !body.ok) {
+        setError(body.error?.message || "进度更新失败");
+        return;
+      }
+      await load();
+    } catch {
+      setError("暂未确认接单结果，请重试。");
+    } finally {
+      setPending("");
     }
-    await load();
   }
 
   async function bindSku() {
@@ -160,21 +148,27 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
   async function ship(orderId: string) {
     setPending(orderId);
     setError("");
-    const response = await fetch(`/api/studio/mp-orders/${orderId}/ship`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": `ship_${crypto.randomUUID().replace(/-/g, "")}`,
-      },
-      body: JSON.stringify({ carrierName, trackingNumber }),
-    });
-    const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
-    setPending("");
-    if (!body.ok) {
-      setError(body.error?.message || "发货失败");
-      return;
+    try {
+      const shipment = { carrierName: carrierName.trim(), trackingNumber: trackingNumber.trim() };
+      // Stable across a reload or lost response for the same order and parcel.
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([orderId, shipment])));
+      const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const response = await fetch(`/api/studio/mp-orders/${encodeURIComponent(orderId)}/ship`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": `ship_${key}` },
+        body: JSON.stringify(shipment),
+      });
+      const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
+      if (!response.ok || !body.ok) {
+        setError(body.error?.message || "发货失败");
+        return;
+      }
+      await load();
+    } catch {
+      setError("暂未确认发货结果，请保留原承运商和运单号后重试。");
+    } finally {
+      setPending("");
     }
-    await load();
   }
 
   return (
@@ -182,7 +176,7 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
       <header className="flex flex-col gap-1">
         <p className="text-xs tracking-wide text-brand-brown">预烘焙订单</p>
         <h1 className="font-display text-2xl text-primary">{mode === "tablet" ? "平板 · 豆单与进度" : "豆单与进度"}</h1>
-        <p className="text-sm text-text-secondary">只改是否接受下单，以及顾客可见的五个阶段。不能改价，也不能填写杯测分数。</p>
+        <p className="text-sm text-text-secondary">查看预烘焙订单、确认接单并按预留库存发货。</p>
       </header>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <section className="flex flex-col gap-2">
@@ -211,10 +205,10 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-sm text-text-secondary">进度</h2>
-        {orders.length === 0 ? <p className="text-sm text-text-secondary">还没有预烘焙订单。</p> : null}
+        {orders.length === 0 && !error ? <p className="text-sm text-text-secondary">还没有预烘焙订单。</p> : null}
         <ul className="divide-y divide-border border border-border">
           {orders.map((order) => {
-            const next = nextPublicStage(order.publicStage);
+            const next = order.canAdvance === false ? null : nextPublicStage(order.publicStage);
             return (
               <li key={order.id} className="flex items-center justify-between gap-4 px-3 py-3">
                 <div>
@@ -233,9 +227,7 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
                     >
                       {pending === order.id ? "处理中" : `推进到${next}`}
                     </button>
-                  ) : (
-                    <span className="text-xs text-text-secondary">杯测完成</span>
-                  )}
+                  ) : null}
                   {order.canShip ? (
                     <button
                       type="button"
