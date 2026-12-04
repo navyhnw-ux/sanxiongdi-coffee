@@ -7,6 +7,7 @@ import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
 
 type CheckoutAttempt = {
+  storageKey: string;
   key: string;
   data: {
     items: Array<{ skuId: string; quantity: number }>;
@@ -20,6 +21,10 @@ const rejectedOrderCodes = new Set([
   "PRICE_CHANGED", "INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "ADDRESS_REQUIRED",
 ]);
 
+function attemptStorageKey(accountId: string) {
+  return `mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`;
+}
+
 function cartItems() {
   return loadCart().map(({ skuId, quantity }) => ({ skuId, quantity }));
 }
@@ -27,6 +32,7 @@ function cartItems() {
 export default function CheckoutPage() {
   const inFlight = useRef(false);
   const quoteVersion = useRef(0);
+  const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState<CheckoutAttempt | null>(null);
   const [quotedItems, setQuotedItems] = useState<CheckoutAttempt["data"]["items"]>([]);
   const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
@@ -38,6 +44,7 @@ export default function CheckoutPage() {
 
   async function load(notice = "") {
     const version = ++quoteVersion.current;
+    setLoading(true);
     setPreview(null);
     setAddress(null);
     if (!loadSession()) {
@@ -46,6 +53,7 @@ export default function CheckoutPage() {
     }
     const items = cartItems();
     if (items.length === 0) {
+      setLoading(false);
       setError("购物袋是空的");
       return;
     }
@@ -66,11 +74,30 @@ export default function CheckoutPage() {
       setPreview(value);
     } catch (cause) {
       if (version === quoteVersion.current) setError(cause instanceof Error ? cause.message : "试算失败");
+    } finally {
+      if (version === quoteVersion.current) setLoading(false);
     }
   }
 
   useDidShow(() => {
-    if (!inFlight.current && !attempt && !completedOrderId) void load();
+    if (inFlight.current || completedOrderId) return;
+    setLoading(true);
+    const session = loadSession();
+    if (session) {
+      try {
+        const stored = Taro.getStorageSync(attemptStorageKey(session.account.id)) as string;
+        if (stored) {
+          setAttempt(JSON.parse(stored) as CheckoutAttempt);
+          setLoading(false);
+          return;
+        }
+      } catch {
+        setError("无法读取待确认订单，请先到订单列表核对。");
+        return;
+      }
+    }
+    setAttempt(null);
+    void load();
   });
 
   function openOrder(id: string) {
@@ -84,13 +111,20 @@ export default function CheckoutPage() {
       openOrder(completedOrderId);
       return;
     }
-    if (!preview?.sellable || !address) return;
+    const session = loadSession();
+    if (!session) {
+      void Taro.switchTab({ url: "/pages/mine/index" });
+      return;
+    }
+    const storageKey = attemptStorageKey(session.account.id);
+    if (attempt && attempt.storageKey !== storageKey) return;
     if (!attempt && JSON.stringify(cartItems()) !== JSON.stringify(quotedItems)) {
       await load("购物袋已更新，请核对最新报价后再提交。");
       return;
     }
 
-    const current = attempt ?? {
+    const current = attempt ?? (preview?.sellable && address ? {
+      storageKey,
       key: newIdempotencyKey("ord"),
       data: {
         items: quotedItems,
@@ -98,7 +132,14 @@ export default function CheckoutPage() {
         buyerNote: note,
         expectedTotalMinor: preview.totalMinor,
       },
-    };
+    } : null);
+    if (!current) return;
+    try {
+      Taro.setStorageSync(storageKey, JSON.stringify(current));
+    } catch {
+      setError("无法保存本次提交，请检查设备存储后重试。");
+      return;
+    }
     inFlight.current = true;
     setAttempt(current);
     setSubmitting(true);
@@ -114,6 +155,12 @@ export default function CheckoutPage() {
       orderId = value.order.id;
     } catch (cause) {
       if (cause instanceof ApiError && rejectedOrderCodes.has(cause.code)) {
+        try {
+          Taro.removeStorageSync(storageKey);
+        } catch {
+          setError("无法更新待确认订单，请检查设备存储后重试。");
+          return;
+        }
         setAttempt(null);
         await load(cause.code === "PRICE_CHANGED" ? "价格已更新，请核对最新应付金额后再提交。" : cause.message);
       } else {
@@ -127,24 +174,30 @@ export default function CheckoutPage() {
     }
 
     setCompletedOrderId(orderId);
-    if (JSON.stringify(cartItems()) === JSON.stringify(current.data.items)) {
-      try {
-        clearCart();
-      } catch {
-        // A cart storage failure must not turn a confirmed order into a retry.
-      }
+    try {
+      if (JSON.stringify(cartItems()) === JSON.stringify(current.data.items)) clearCart();
+      Taro.removeStorageSync(storageKey);
+    } catch {
+      // A stored retry remains safe because it reuses the confirmed request key.
     }
     openOrder(orderId);
   }
 
-  const blocked = submitting || (!completedOrderId && (!preview?.sellable || !address));
+  const blocked = loading || submitting || (!completedOrderId && !attempt && (!preview?.sellable || !address));
 
   return (
     <View className="page">
       <DemoBadge label="售价清单" />
       <Text className="page-title">确认订单</Text>
       <Text className="muted">提交后为待商家确认，尚未付款。</Text>
-      {!address ? (
+      {attempt && !preview ? (
+        <View className="receipt">
+          <Text className="line-name">有一笔提交待确认</Text>
+          <Text className="muted">重试会核对原订单，仍使用提交时的商品、地址和金额。</Text>
+        </View>
+      ) : loading ? (error ? null : <Text className="muted">正在获取订单报价…</Text>) : !preview && error ? (
+        <Button className="btn-secondary" onClick={() => void load()}>重新获取报价</Button>
+      ) : !address ? (
         <View>
           <Empty title="还没有收货地址" />
           <Button className="btn-secondary" onClick={() => void Taro.navigateTo({ url: "/pages/address/index" })}>管理收货地址</Button>
@@ -205,7 +258,7 @@ export default function CheckoutPage() {
       <View className="dock">
         <View>
           <Text className="muted">应付</Text>
-          <ServerPrice text={preview?.totalText} />
+          <ServerPrice text={preview?.totalText ?? (attempt ? `¥${(attempt.data.expectedTotalMinor / 100).toFixed(2)}` : undefined)} />
         </View>
         <Button
           className="btn"
