@@ -68,6 +68,7 @@ async function loadDrafts(db: PGlite) {
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204022344_mp_consumer_retail_schema.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204070152_mp_gateway_consumer_sessions.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "drafts", "20261202_mp_retail_rpcs.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071115_mp_gateway_consumer_orders.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
       (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)

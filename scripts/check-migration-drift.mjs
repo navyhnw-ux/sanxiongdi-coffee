@@ -30,6 +30,7 @@ const CANONICAL_FILES = [
   "20261116_r82_inventory_rpc.sql",
   "20261204022344_mp_consumer_retail_schema.sql",
   "20261204070152_mp_gateway_consumer_sessions.sql",
+  "20261204071115_mp_gateway_consumer_orders.sql",
 ];
 
 /**

@@ -25,9 +25,9 @@ function setup(replies: Record<string, unknown> = {}, settings: Record<string, s
     return Response.json(reply ?? []);
   });
   const handle = createGateway((key) => env[key], fetcher as typeof fetch, () => Date.parse("2026-12-04"));
-  function request(path: string, token: string, method = "GET", body?: unknown) {
+  function request(path: string, token: string, method = "GET", body?: unknown, idempotencyKey = "checkout_fixture") {
     return handle(new Request(origin + path, {
-      method, headers: { Authorization: `Bearer ${token}` },
+      method, headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": idempotencyKey },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
   }
@@ -163,5 +163,65 @@ describe("consumer session lifecycle", () => {
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ p_token_hash: hash(mps) });
     expect((await request("/auth/refresh", "", "POST", { refreshToken: "x".repeat(2048) })).status).toBe(401);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("scoped cloud checkout", () => {
+  const scope = {
+    "/rest/v1/mp_customer_sessions": [session],
+    "/rest/v1/mp_storefronts": [storefront],
+    "/rest/v1/mp_customer_accounts": [{ id: "customer-a", nickname: null, preview_subject: null }],
+  };
+  it("quotes DB prices and aggregates aliases sharing a finished SKU", async () => {
+    const row = { product_id: "product", product_name: "Coffee", sku_name: "227g", price_minor: 4580, stock_key: "private-sku", available_bags: 1 };
+    const { request } = setup({
+      ...scope,
+      "/rest/v1/rpc/mp_read_retail_quote": [{ ...row, sku_id: "a" }, { ...row, sku_id: "b" }],
+    });
+    const response = await request("/orders/preview", mps, "POST", {
+      items: [{ skuId: "a", quantity: 1, priceMinor: 1 }, { skuId: "b", quantity: 1 }],
+    });
+    const body = await response.json();
+    expect(body.value).toMatchObject({ sellable: false, totalMinor: 9160, issues: [{ skuId: "a" }, { skuId: "b" }] });
+    expect(JSON.stringify(body)).not.toContain("private-sku");
+  });
+
+  it("ignores spoofed order scope and all client line prices", async () => {
+    const { request, fetcher } = setup({
+      ...scope,
+      "/rest/v1/rpc/mp_create_retail_order": { orderId: "ord_fixture", idempotent: false },
+      "/rest/v1/mp_orders": [{
+        id: "ord_fixture", code: "MPFixture", status: "awaiting_confirmation",
+        shipping_address_snapshot: { name: "Test", internal: "private" },
+        mp_order_items: [], subtotal_minor: 4580, shipping_fee_minor: 0, total_minor: 4580,
+      }],
+    });
+    const response = await request("/orders", mps, "POST", {
+      studioId: "wrong", accountId: "wrong", items: [{ skuId: "a", quantity: 1, unitPriceMinor: 1 }],
+      addressId: "addr_fixture", expectedTotalMinor: 4580,
+    });
+    expect(response.status).toBe(201);
+    expect(JSON.stringify(await response.json())).not.toContain("private");
+    const requestBody = JSON.parse(String(fetcher.mock.calls[3][1]?.body));
+    expect(requestBody.p_payload).toMatchObject({
+      studioId: "studio-a", storefrontId: "store-1", accountId: "customer-a",
+      lines: [{ mpSkuId: "a", quantity: 1 }],
+    });
+    expect(requestBody.p_payload.lines[0]).not.toHaveProperty("unitPriceMinor");
+  });
+
+  it("returns the same 404 for another customer's order and hides database constraints", async () => {
+    const { request, fetcher } = setup({
+      ...scope,
+      "/rest/v1/mp_orders": [],
+      "/rest/v1/rpc/mp_create_retail_order": Response.json({ message: "internal constraint" }, { status: 400 }),
+    });
+    expect((await request("/orders/other", mps)).status).toBe(404);
+    expect(fetcher.mock.calls[3][0].searchParams.get("customer_account_id")).toBe("eq.customer-a");
+    const response = await request("/orders", mps, "POST", {
+      items: [{ skuId: "a", quantity: 1 }], addressId: "addr_a", expectedTotalMinor: 4580,
+    });
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("internal constraint");
   });
 });

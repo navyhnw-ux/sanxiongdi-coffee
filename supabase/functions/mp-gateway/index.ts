@@ -1,3 +1,5 @@
+import { handleCommerce, isCommerceRoute } from "./commerce.ts";
+
 type Env = (name: string) => string | undefined;
 
 type Scope = { id: string; studio_id: string; owner_id: string };
@@ -53,7 +55,7 @@ function makeToken(prefix: "mps" | "mpr") {
   return `${prefix}_${btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_")}`;
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+async function readBody(request: Request, limit = 2048): Promise<Record<string, unknown> | null> {
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -64,7 +66,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
       const chunk = await reader.read();
       if (chunk.done) break;
       length += chunk.value.byteLength;
-      if (length > 2048) {
+      if (length > limit) {
         await reader.cancel();
         return null;
       }
@@ -123,24 +125,32 @@ function dataApi(env: Env, fetchImpl: typeof fetch) {
     });
   }
 
-  async function row<T>(table: string, select: string, filters: Record<string, string>): Promise<T | null> {
-    const query = new URLSearchParams({ select, ...filters, limit: "2" });
+  async function rows<T>(table: string, select: string, filters: Record<string, string>, limit = 2): Promise<T[]> {
+    const query = new URLSearchParams({ select, ...filters, limit: String(limit) });
     const response = await request(`/rest/v1/${table}?${query}`, { headers: { apikey: secret } });
     if (!response.ok) throw new Error("Gateway data lookup failed");
-    const rows = await response.json() as T[];
-    if (!Array.isArray(rows) || rows.length > 1) throw new Error("Unexpected gateway row count");
-    return rows[0] ?? null;
+    const data = await response.json() as T[];
+    if (!Array.isArray(data) || data.length > limit) throw new Error("Unexpected gateway row count");
+    return data;
   }
 
   return {
-    row,
+    rows,
+    async row<T>(table: string, select: string, filters: Record<string, string>): Promise<T | null> {
+      const result = await rows<T>(table, select, filters);
+      if (result.length > 1) throw new Error("Unexpected gateway row count");
+      return result[0] ?? null;
+    },
     async rpc<T>(name: string, parameters: Record<string, unknown>): Promise<T> {
       const response = await request(`/rest/v1/rpc/${name}`, {
         method: "POST",
         headers: { apikey: secret, "Content-Type": "application/json" },
         body: JSON.stringify(parameters),
       });
-      if (!response.ok) throw new Error("Gateway RPC failed");
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null) as { message?: unknown } | null;
+        throw new Error(typeof detail?.message === "string" ? detail.message : "Gateway RPC failed");
+      }
       return await response.json() as T;
     },
     async verifyMerchant(token: string): Promise<string | null> {
@@ -164,10 +174,12 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const identityRead = request.method === "GET" && (path === "/me" || Boolean(merchantAccess));
     const identityWrite = request.method === "POST" &&
       ["/auth/wx-login", "/auth/refresh", "/auth/logout"].includes(path);
-    if (!identityRead && !identityWrite) return error(404, "NOT_FOUND", "此云端功能尚不可用");
+    const commerce = isCommerceRoute(path, request.method);
+    const consumerRead = path === "/me" || commerce;
+    if (!identityRead && !identityWrite && !commerce) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
     const token = /^Bearer ([^ ]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
-    if ((identityRead || path === "/auth/logout") &&
+    if ((identityRead || commerce || path === "/auth/logout") &&
         (!token || token.length > 4096 || !(merchantAccess ? jwtToken : consumerToken).test(token))) {
       return unauthorized();
     }
@@ -224,7 +236,7 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
         id: `eq.${id}`, status: "eq.active",
       });
 
-      if (path === "/me") {
+      if (consumerRead) {
         const session = await api.row<Session>(
           "mp_customer_sessions", "account_id,storefront_id,studio_id,owner_id,expires_at",
           { token_hash: `eq.${await hashToken(token!)}`, revoked_at: "is.null" },
@@ -244,6 +256,11 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
           studio_id: `eq.${store.studio_id}`, owner_id: `eq.${store.owner_id}`, disabled_at: "is.null",
         });
         if (!account) return unauthorized();
+        if (commerce) {
+          return await handleCommerce(request, path, api, {
+            accountId: account.id, storefrontId: store.id, studioId: store.studio_id, ownerId: store.owner_id,
+          }, readBody, hashToken);
+        }
         return ok({ account: publicAccount(account.id, account.nickname, Boolean(account.preview_subject)) });
       }
 
