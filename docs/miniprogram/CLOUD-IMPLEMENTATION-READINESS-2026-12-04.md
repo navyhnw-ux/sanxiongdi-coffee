@@ -1,0 +1,129 @@
+# Mini-program cloud implementation readiness — 2026-12-04
+
+## Scope and safety
+
+Read-only audit of GitHub `main` at `943099c7e6adf6788f6628c9ae8cf8f4c87543a9`, Supabase Staging project `dcxnzyylpzjnalqdpwpt`, and Supabase Production project `ehtorkecueqatwympgsy`.
+
+This report does not apply SQL, deploy Edge Functions, change Auth, modify environment variables, or alter Production. The old `tbcoffee` website is out of scope.
+
+## Verified current state
+
+### Application
+
+- The WeChat mini-program calls the Next.js BFF under `/api/mp/v1`; it does not connect directly to Supabase and does not contain the WeChat AppSecret.
+- The BFF selects one of three modes: local SQLite for non-production development, HTTPS cloud gateway when configured, or fail-closed HTTP 503 when durable storage is required but no gateway is configured.
+- Production does not fall back to ephemeral preview-file storage.
+- Consumer requests can be forwarded to `MP_CLOUD_GATEWAY_URL`; merchant-side mini-program order/catalog routes still return `CLOUD_MERCHANT_GATEWAY_REQUIRED` rather than writing to local preview storage.
+- The mini-program UI and catalogue remain a preview. The official menu identifiers are not internal `skus.id` values; a verified storefront-to-internal-SKU mapping is required before an item is sellable.
+- WeChat Pay remains unconfigured. Orders must remain `offline_pending`; no paid state may be fabricated.
+- Consumer trace UI exists, but anonymous trace lookup, QR issuance, publishing review, anti-enumeration and rate limiting are not complete. Do not print production QR codes or claim traceability is live.
+
+### Supabase Staging database
+
+Read-only inspection returned:
+
+- 54 public tables.
+- 17 recorded migrations, through `r82_inventory_rpc`.
+- No `mp_*` tables are present.
+- The mini-program identity, storefront, SKU mapping, retail order, reservation and shipment SQL files remain under `supabase/drafts/`; they are not applied migrations.
+
+### Edge Functions
+
+The Edge Function list is empty in both Staging and Production. The planned `mp-gateway` function has not been deployed.
+
+## Required implementation order
+
+### Gate 0 — schema compatibility review
+
+Before creating executable migrations, compare every draft column, type, foreign key, constraint, index and RPC against the actual Staging schema. In particular verify:
+
+- `skus.id`, `products.id`, `finished_lots.id` types and their `studio_id` / `owner_id` relationships.
+- Finished-lot stock partition invariants and existing movement conventions.
+- All referenced idempotency columns and uniqueness scopes.
+- Storefront, customer-account, SKU mapping and lot ownership consistency.
+
+Do not treat the committed migration files as proof that the hosted Staging schema is identical.
+
+### Gate 1 — executable schema, Staging only
+
+Convert the reviewed drafts into ordered migrations using the repository's Supabase CLI workflow. Keep consumer retail tables separate from B2B `public.orders`.
+
+Required invariants:
+
+- Only released finished goods can be reserved.
+- Available stock is `released_bags - reserved_bags`.
+- Order creation and FIFO reservation are one transaction.
+- Cancellation releases only unfulfilled reservations.
+- Shipment consumes only reservation rows attached to the relevant order item.
+- Shipment posting updates stock partitions and appends movement records atomically.
+- Default-address changes and refresh-token rotation are single-transaction operations.
+- SECURITY DEFINER functions use a fixed search path and explicit grants; no consumer RPC is directly executable by `anon` or `authenticated`.
+
+Do not apply any draft SQL to Production.
+
+### Gate 2 — consumer Edge Function
+
+Implement and test `mp-gateway` with:
+
+- SHA-256 hashes only for stored consumer access/refresh tokens.
+- Independent validation of the custom mini-program Bearer token, expiry, revocation and disabled account state.
+- WeChat `code2session` on the trusted server only; never persist or return `session_key`.
+- Server-side Supabase Secret Key only inside the Edge Function runtime.
+- No consumer access to merchant operations.
+- Strict input validation, rate limiting, idempotency and customer ownership checks.
+
+Supabase's current API-key migration guidance says new Edge Functions receive `SUPABASE_SECRET_KEYS` as a JSON dictionary. Parse the dictionary and select the configured key; do not assume it is a plain string or add new dependencies on the legacy `SUPABASE_SERVICE_ROLE_KEY`. Secret keys bypass RLS and must never reach the browser or mini-program.
+
+### Gate 3 — connect the BFF and consumer flows
+
+Implement in this order:
+
+1. WeChat login, session refresh and logout.
+2. Persistent addresses, including atomic default-address changes.
+3. Live catalogue and merchant-managed SKU mapping.
+4. Server-priced order preview.
+5. Atomic order creation and FIFO reservations.
+6. Customer-scoped order reads and cancellation.
+7. Merchant confirmation/progress with real Supabase user JWT, active Workspace membership, `studio_id` and role checks.
+8. Partial shipment and consumer logistics timeline.
+
+The existing `r82_post_shipment` RPC is not a safe consumer-retail primitive: it does not bind decrements to the exact order reservation. Do not reuse it for retail shipments.
+
+### Gate 4 — Staging acceptance
+
+Use synthetic customers and stock only. Required tests include:
+
+- Two concurrent orders competing for the last bag: exactly one succeeds.
+- Idempotency replay creates one order; changed body under the same key rejects.
+- Missing/disabled SKU mapping or insufficient stock creates no partial rows or movements.
+- Customer A cannot read or cancel Customer B's orders, addresses or shipments.
+- Cancellation replay cannot release stock twice.
+- Partial shipments across multiple parcels preserve reservation and stock conservation.
+- Merchant writes require an authenticated Workspace member with the required role.
+- Edge Function, RPC, route contract, RLS and concurrency tests pass.
+
+Only after these checks should a separate Production rollout plan be prepared for explicit approval.
+
+## Explicitly not authorized by this report
+
+- No hosted SQL or migration execution.
+- No Edge Function deployment.
+- No Production Auth, environment variable, key, domain or DNS changes.
+- No WeChat Pay activation.
+- No Production customer data or real inventory entry.
+- No changes to the old `tbcoffee` website.
+
+## Source files reviewed
+
+- `apps/miniprogram/README.md`
+- `apps/miniprogram/src/services/api.ts`
+- `apps/miniprogram/src/pages/checkout/index.tsx`
+- `src/app/api/mp/v1/*`
+- `src/services/mp/consumer-backend.ts`
+- `src/services/mp/retail-ledger.ts`
+- `docs/miniprogram/CLOUD-ORDER-ADAPTER-PLAN.md`
+- `docs/miniprogram/SCHEMA-AND-RPC-REVIEW.md`
+- `docs/miniprogram/RETAIL-OPERATOR-NOTES.md`
+- `supabase/drafts/20261201_mp_consumer_identity.sql`
+- `supabase/drafts/20261202_mp_cloud_orders_inventory_logistics.sql`
+- `supabase/drafts/20261202_mp_retail_rpcs.sql`
