@@ -66,6 +66,7 @@ async function loadDrafts(db: PGlite) {
   `);
   const supabase = path.join(process.cwd(), "supabase");
   await db.exec(readFileSync(path.join(supabase, "migrations", "20261204022344_mp_consumer_retail_schema.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204070152_mp_gateway_consumer_sessions.sql"), "utf8"));
   await db.exec(readFileSync(path.join(supabase, "drafts", "20261202_mp_retail_rpcs.sql"), "utf8"));
   await db.exec(`
     insert into public.mp_official_menu_skus
@@ -262,4 +263,32 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
     );
     expect(nameLot.rows[0]).toEqual({ on_hand_bags: 5, reserved_bags: 0 });
   });
+});
+
+it("issues, rotates and revokes consumer sessions on the deployed table schema", async () => {
+  const db = new PGlite();
+  try {
+    await loadDrafts(db);
+    await db.exec(`
+      insert into public.studios (id) values ('${studio}');
+      insert into public.mp_storefronts (id, studio_id, owner_id, slug, wechat_app_id)
+      values ('tf', '${studio}', '${owner}', 'session-test', 'wx_test');
+    `);
+    const issue = `select * from public.mp_issue_wechat_session('tf',$1,'open-test',null,'Test',$2,$3)`;
+    const rotate = `select * from public.mp_rotate_customer_session($1,$2,$3)`;
+    const h = (value: string) => value.repeat(64);
+    expect((await db.query(issue, ["wrong", h("a"), h("b")])).rows).toHaveLength(0);
+    const first = await db.query<{ account_id: string }>(issue, ["wx_test", h("a"), h("b")]);
+    expect(first.rows).toHaveLength(1);
+    const another = await db.query<{ account_id: string }>(issue, ["wx_test", h("e"), h("f")]);
+    expect(another.rows[0]?.account_id).toBe(first.rows[0]?.account_id);
+    expect((await db.query(rotate, [h("b"), h("c"), h("d")])).rows).toHaveLength(1);
+    expect((await db.query(rotate, [h("b"), h("1"), h("2")])).rows).toHaveLength(0);
+    await db.query("select public.mp_revoke_customer_session($1)", [h("c")]);
+    expect((await db.query(rotate, [h("d"), h("3"), h("4")])).rows).toHaveLength(0);
+    await db.exec("update public.mp_storefronts set status='paused' where id='tf'");
+    expect((await db.query(rotate, [h("f"), h("5"), h("6")])).rows).toHaveLength(0);
+  } finally {
+    await db.close();
+  }
 });

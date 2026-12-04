@@ -14,5 +14,6 @@
   { "name": "studios_members_part2" },
   { "name": "studios_members_part3" },
   { "name": "studios_members_part4" },
-  { "version": "20261204022344", "name": "mp_consumer_retail_schema" }
+  { "version": "20261204022344", "name": "mp_consumer_retail_schema" },
+  { "version": "20261204070152", "name": "mp_gateway_consumer_sessions" }
 ]

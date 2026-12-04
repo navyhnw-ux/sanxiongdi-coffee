@@ -120,9 +120,9 @@ function apiBase(): string {
   return TARO_APP_API_BASE.replace(/\/$/, "");
 }
 
-async function refreshSession(): Promise<boolean> {
-  const current = loadSession();
-  if (!current?.refreshToken) return false;
+const pendingRefreshes = new Map<string, Promise<boolean>>();
+
+async function rotateSession(current: MpSession): Promise<boolean> {
   try {
     const response = await Taro.request({
       url: `${apiBase()}/api/mp/v1/auth/refresh`,
@@ -130,16 +130,32 @@ async function refreshSession(): Promise<boolean> {
       data: { refreshToken: current.refreshToken },
       header: { "content-type": "application/json" },
     });
-    const body = response.data as { ok?: boolean; value?: MpSession };
-    if (response.statusCode >= 400 || !body.ok || !body.value) {
+    const body = response.data as { ok?: boolean; value?: MpSession } | null;
+    if (loadSession()?.session !== current.session) return false;
+    if (response.statusCode === 401) {
       clearSession();
       return false;
     }
+    if (response.statusCode >= 400 || !body?.ok || !body.value ||
+        body.value.account?.id !== current.account.id) return false;
     saveSession(body.value);
     return true;
   } catch {
     return false;
   }
+}
+
+function refreshSession(sent: MpSession): Promise<boolean> {
+  const current = loadSession();
+  if (!current || current.account.id !== sent.account.id || !current.refreshToken) {
+    return Promise.resolve(false);
+  }
+  if (current.session !== sent.session) return Promise.resolve(true);
+  const pending = pendingRefreshes.get(current.session);
+  if (pending) return pending;
+  const rotation = rotateSession(current).finally(() => pendingRefreshes.delete(current.session));
+  pendingRefreshes.set(current.session, rotation);
+  return rotation;
 }
 
 export async function api<T>(
@@ -153,10 +169,8 @@ export async function api<T>(
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (options.auth !== false) {
-    const session = loadSession();
-    if (session) headers.authorization = `Bearer ${session.session}`;
-  }
+  const session = options.auth === false ? null : loadSession();
+  if (session) headers.authorization = `Bearer ${session.session}`;
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   let response: Taro.request.SuccessCallbackResult<unknown>;
   try {
@@ -169,20 +183,22 @@ export async function api<T>(
   } catch {
     throw new ApiError("NETWORK", "网络异常，请重试");
   }
-  const body = response.data as { ok?: boolean; value?: T; error?: ErrorBody };
+  const body = response.data as { ok?: boolean; value?: T; error?: ErrorBody } | null;
   if (
     !options.retried &&
-    (body.error?.code === "SESSION_EXPIRED" || response.statusCode === 401) &&
-    options.auth !== false
+    session &&
+    (body?.error?.code === "SESSION_EXPIRED" || response.statusCode === 401)
   ) {
-    const refreshed = await refreshSession();
-    if (refreshed) return api<T>(path, { ...options, retried: true });
+    const refreshed = await refreshSession(session);
+    if (refreshed && loadSession()?.account.id === session.account.id) {
+      return api<T>(path, { ...options, retried: true });
+    }
   }
-  if (!body.ok || body.value === undefined) {
+  if (!body?.ok || body.value === undefined) {
     throw new ApiError(
-      body.error?.code ?? "REQUEST_FAILED",
-      body.error?.message ?? "请求失败",
-      body.error?.details,
+      body?.error?.code ?? "REQUEST_FAILED",
+      body?.error?.message ?? "请求失败",
+      body?.error?.details,
     );
   }
   return body.value;

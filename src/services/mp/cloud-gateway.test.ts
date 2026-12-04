@@ -12,11 +12,12 @@ const session = {
   owner_id: storefront.owner_id, expires_at: "2027-01-01T00:00:00Z",
 };
 
-function setup(replies: Record<string, unknown> = {}) {
+function setup(replies: Record<string, unknown> = {}, settings: Record<string, string> = {}) {
   const env: Record<string, string> = {
     SUPABASE_URL: "https://staging.example.test",
     SUPABASE_SECRET_KEYS: '{"default":"sb_secret_fixture"}',
     SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_fixture"}',
+    ...settings,
   };
   const fetcher = vi.fn<(input: URL, init?: RequestInit) => Promise<Response>>(async (input) => {
     const reply = replies[input.pathname];
@@ -24,8 +25,11 @@ function setup(replies: Record<string, unknown> = {}) {
     return Response.json(reply ?? []);
   });
   const handle = createGateway((key) => env[key], fetcher as typeof fetch, () => Date.parse("2026-12-04"));
-  function request(path: string, token: string, method = "GET") {
-    return handle(new Request(origin + path, { method, headers: { Authorization: `Bearer ${token}` } }));
+  function request(path: string, token: string, method = "GET", body?: unknown) {
+    return handle(new Request(origin + path, {
+      method, headers: { Authorization: `Bearer ${token}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }));
   }
   return { fetcher, request };
 }
@@ -103,5 +107,61 @@ describe("Staging mini-program gateway authentication", () => {
     const response = await request("/me", mps);
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("debug secret");
+  });
+});
+
+describe("consumer session lifecycle", () => {
+  const issued = [{ account_id: "customer-a", nickname: null, preview_subject: null, expires_at: session.expires_at }];
+  const oldRefresh = `mpr_${"a".repeat(32)}`;
+  const hash = (input: string) => createHash("sha256").update(input).digest("hex");
+
+  it("fails closed when WeChat is unconfigured", async () => {
+    const { request, fetcher } = setup();
+    const result = await request("/auth/wx-login", "", "POST", { code: "wx-test-code" });
+    expect(result.status).toBe(503);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("exchanges a WeChat code and persists only the session hashes and verified identity", async () => {
+    const { request, fetcher } = setup({
+      "/sns/jscode2session": { openid: "wx_verified", session_key: "never-store-this" },
+      "/rest/v1/rpc/mp_issue_wechat_session": issued,
+    }, {
+      WECHAT_APPID: "wx_test", WECHAT_APPSECRET: "secret_fixture", MP_WECHAT_STOREFRONT_ID: "store-1",
+    });
+    const response = await request("/auth/wx-login", "", "POST", { code: "wx-test-code", storefrontId: "untrusted" });
+    expect(response.status).toBe(200);
+    const { value } = await response.json();
+    expect(value.session).toMatch(/^mps_[A-Za-z0-9_-]{32}$/);
+    expect(value.refreshToken).toMatch(/^mpr_[A-Za-z0-9_-]{32}$/);
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
+      p_storefront_id: "store-1", p_app_id: "wx_test", p_openid: "wx_verified",
+      p_unionid: null, p_nickname: null,
+      p_token_hash: hash(value.session), p_refresh_hash: hash(value.refreshToken),
+    });
+    expect(JSON.stringify(value)).not.toContain("never-store-this");
+  });
+
+  it("rotates both tokens together and rejects a consumed refresh token", async () => {
+    const path = "/rest/v1/rpc/mp_rotate_customer_session";
+    const replies: Record<string, unknown> = { [path]: issued };
+    const { request, fetcher } = setup(replies);
+    const response = await request("/auth/refresh", "", "POST", { refreshToken: oldRefresh });
+    const { value } = await response.json();
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+      p_old_refresh_hash: hash(oldRefresh),
+      p_new_token_hash: hash(value.session), p_new_refresh_hash: hash(value.refreshToken),
+    });
+    replies[path] = [];
+    expect((await request("/auth/refresh", "", "POST", { refreshToken: oldRefresh })).status).toBe(401);
+  });
+
+  it("revokes using the access hash and rejects an oversized JSON body", async () => {
+    const { request, fetcher } = setup({ "/rest/v1/rpc/mp_revoke_customer_session": true });
+    const response = await request("/auth/logout", mps, "POST");
+    expect(response.status).toBe(200);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ p_token_hash: hash(mps) });
+    expect((await request("/auth/refresh", "", "POST", { refreshToken: "x".repeat(2048) })).status).toBe(401);
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

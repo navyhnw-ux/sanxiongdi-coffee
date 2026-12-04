@@ -9,6 +9,7 @@ type Session = Omit<Scope, "id"> & {
 type Account = { id: string; nickname: string | null; preview_subject: string | null };
 
 const consumerToken = /^mps_[A-Za-z0-9_-]{32}$/;
+const refreshToken = /^mpr_[A-Za-z0-9_-]{32}$/;
 const jwtToken = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const storefrontId = /^[A-Za-z0-9_-]{1,96}$/;
 const userId = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
@@ -43,6 +44,74 @@ async function hashToken(token: string) {
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+type IssuedAccount = {
+  account_id: string; nickname: string | null; preview_subject: string | null; expires_at: string;
+};
+
+function makeToken(prefix: "mps" | "mpr") {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return `${prefix}_${btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_")}`;
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let length = 0;
+  let raw = "";
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      length += chunk.value.byteLength;
+      if (length > 2048) {
+        await reader.cancel();
+        return null;
+      }
+      raw += decoder.decode(chunk.value, { stream: true });
+    }
+    const value = JSON.parse(raw + decoder.decode());
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function publicAccount(id: string, nickname: string | null, preview: boolean) {
+  return { id, kind: "consumer", b2bStatus: "none", nickname, preview };
+}
+
+async function exchangeIdentity(
+  env: Env, fetchImpl: typeof fetch, code: string, nickname: unknown,
+): Promise<{ args: Record<string, unknown> } | { response: Response }> {
+  const appId = env("WECHAT_APPID")?.trim();
+  const appSecret = env("WECHAT_APPSECRET")?.trim();
+  const storeId = env("MP_WECHAT_STOREFRONT_ID")?.trim();
+  if (!appId || !appSecret || !storeId || !storefrontId.test(storeId)) {
+    return { response: error(503, "WX_LOGIN_NOT_CONFIGURED", "Staging 微信登录尚未配置") };
+  }
+  const url = new URL("https://api.weixin.qq.com/sns/jscode2session");
+  url.search = new URLSearchParams({
+    appid: appId, secret: appSecret, js_code: code, grant_type: "authorization_code",
+  }).toString();
+  const response = await fetchImpl(url, {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error("WeChat exchange unavailable");
+
+  const identity = await response.json() as { openid?: unknown; unionid?: unknown; errcode?: unknown };
+  if (identity.errcode || typeof identity.openid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(identity.openid)) {
+    return { response: error(401, "WX_LOGIN_FAILED", "微信 code 无效或已过期") };
+  }
+  return { args: {
+    p_storefront_id: storeId, p_app_id: appId, p_openid: identity.openid,
+    p_unionid: typeof identity.unionid === "string" && identity.unionid.length <= 128 ? identity.unionid : null,
+    p_nickname: typeof nickname === "string" ? nickname.trim().slice(0, 40) || null : null,
+  } };
+}
+
 function dataApi(env: Env, fetchImpl: typeof fetch) {
   const base = new URL(env("SUPABASE_URL") ?? "");
   if (base.protocol !== "https:" || base.username || base.password) throw new Error("Invalid project URL");
@@ -65,6 +134,15 @@ function dataApi(env: Env, fetchImpl: typeof fetch) {
 
   return {
     row,
+    async rpc<T>(name: string, parameters: Record<string, unknown>): Promise<T> {
+      const response = await request(`/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: { apikey: secret, "Content-Type": "application/json" },
+        body: JSON.stringify(parameters),
+      });
+      if (!response.ok) throw new Error("Gateway RPC failed");
+      return await response.json() as T;
+    },
     async verifyMerchant(token: string): Promise<string | null> {
       const publishable = configuredKey(env, "SUPABASE_PUBLISHABLE_KEYS", "sb_publishable_");
       const response = await request("/auth/v1/user", {
@@ -83,16 +161,64 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/(?:functions\/v1\/)?mp-gateway(?=\/|$)/, "");
     const merchantAccess = /^\/merchant\/storefronts\/([A-Za-z0-9_-]{1,96})\/access$/.exec(path);
-    if (request.method !== "GET" || (path !== "/me" && !merchantAccess)) {
-      return error(404, "NOT_FOUND", "此云端功能尚不可用");
-    }
+    const identityRead = request.method === "GET" && (path === "/me" || Boolean(merchantAccess));
+    const identityWrite = request.method === "POST" &&
+      ["/auth/wx-login", "/auth/refresh", "/auth/logout"].includes(path);
+    if (!identityRead && !identityWrite) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
     const token = /^Bearer ([^ ]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
-    if (!token || token.length > 4096 || !(path === "/me" ? consumerToken : jwtToken).test(token)) {
+    if ((identityRead || path === "/auth/logout") &&
+        (!token || token.length > 4096 || !(merchantAccess ? jwtToken : consumerToken).test(token))) {
       return unauthorized();
     }
 
     try {
+      if (identityWrite) {
+        if (path === "/auth/logout") {
+          const api = dataApi(env, fetchImpl);
+          await api.rpc<boolean>("mp_revoke_customer_session", { p_token_hash: await hashToken(token!) });
+          return ok({ revoked: true });
+        }
+        const body = await readBody(request);
+        let name: string;
+        let args: Record<string, unknown>;
+        if (path === "/auth/refresh") {
+          if (typeof body?.refreshToken !== "string" || !refreshToken.test(body.refreshToken)) {
+            return error(401, "SESSION_EXPIRED", "刷新令牌无效");
+          }
+          name = "mp_rotate_customer_session";
+          args = { p_old_refresh_hash: await hashToken(body.refreshToken) };
+        } else {
+          const code = typeof body?.code === "string" ? body.code.trim() : "";
+          if (!/^[A-Za-z0-9_-]{1,128}$/.test(code)) return error(401, "WX_LOGIN_FAILED", "微信 code 格式无效");
+          const exchange = await exchangeIdentity(env, fetchImpl, code, body?.nickname);
+          if ("response" in exchange) return exchange.response;
+          name = "mp_issue_wechat_session";
+          args = exchange.args;
+        }
+        const session = makeToken("mps");
+        const nextRefresh = makeToken("mpr");
+        const hashes = await Promise.all([hashToken(session), hashToken(nextRefresh)]);
+        const api = dataApi(env, fetchImpl);
+        const rows = await api.rpc<IssuedAccount[]>(name, {
+          ...args,
+          ...(path === "/auth/refresh"
+            ? { p_new_token_hash: hashes[0], p_new_refresh_hash: hashes[1] }
+            : { p_token_hash: hashes[0], p_refresh_hash: hashes[1] }),
+        });
+        if (!Array.isArray(rows) || rows.length > 1) throw new Error("Unexpected session result");
+        const row = rows[0];
+        if (!row) {
+          return path === "/auth/refresh"
+            ? error(401, "SESSION_EXPIRED", "刷新令牌无效")
+            : error(403, "FORBIDDEN", "店铺或消费者账号不可用");
+        }
+        const previewAuth = Boolean(row.preview_subject);
+        return ok({
+          session, refreshToken: nextRefresh, expiresAt: row.expires_at, previewAuth,
+          account: publicAccount(row.account_id, row.nickname, previewAuth),
+        });
+      }
       const api = dataApi(env, fetchImpl);
       const activeStore = (id: string) => api.row<Scope>("mp_storefronts", "id,studio_id,owner_id", {
         id: `eq.${id}`, status: "eq.active",
@@ -101,7 +227,7 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
       if (path === "/me") {
         const session = await api.row<Session>(
           "mp_customer_sessions", "account_id,storefront_id,studio_id,owner_id,expires_at",
-          { token_hash: `eq.${await hashToken(token)}`, revoked_at: "is.null" },
+          { token_hash: `eq.${await hashToken(token!)}`, revoked_at: "is.null" },
         );
         if (!session) return unauthorized();
         const expiry = Date.parse(session.expires_at);
@@ -118,13 +244,10 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
           studio_id: `eq.${store.studio_id}`, owner_id: `eq.${store.owner_id}`, disabled_at: "is.null",
         });
         if (!account) return unauthorized();
-        return ok({ account: {
-          id: account.id, kind: "consumer", b2bStatus: "none",
-          nickname: account.nickname, preview: Boolean(account.preview_subject),
-        } });
+        return ok({ account: publicAccount(account.id, account.nickname, Boolean(account.preview_subject)) });
       }
 
-      const verifiedUser = await api.verifyMerchant(token);
+      const verifiedUser = await api.verifyMerchant(token!);
       if (!verifiedUser) return unauthorized();
       const store = await activeStore(merchantAccess![1]);
       if (!store) return forbidden();
