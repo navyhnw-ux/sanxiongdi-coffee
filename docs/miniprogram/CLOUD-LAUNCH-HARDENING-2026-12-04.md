@@ -46,3 +46,17 @@ The trusted `mp-gateway` Edge Function has not yet been deployed. No storefront,
 - Production: untouched.
 - WeChat Pay: not configured.
 - WeChat mini-program upload/release: not performed.
+
+## Production schema rollout — 2026-12-04
+
+After explicit Production authorization, the same consumer schema migration was applied successfully to Production project `ehtorkecueqatwympgsy` (`ap-southeast-1`). This adds the isolated tables only; no production consumer, storefront, catalogue, SKU mapping, stock, or order rows were inserted.
+
+Production readiness inspection found:
+- Existing studios: 2.
+- Existing products: 0.
+- Existing SKUs: 0.
+- Existing finished lots: 0.
+- Existing Supabase Edge Functions: 0 before gateway implementation.
+- Vercel Production environment has Supabase URL and publishable key, but no `MP_CLOUD_GATEWAY_URL`, `WECHAT_APPID`, or `WECHAT_APPSECRET` variables were present in the returned environment list.
+
+Therefore the schema is deployed but the production mini-program is not yet order-capable. Real storefront-to-Workspace binding, menu-to-internal-SKU mapping, released stock, WeChat credentials, and the trusted gateway remain prerequisites. No dummy stock or fake order data was seeded.
