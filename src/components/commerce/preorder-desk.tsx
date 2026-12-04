@@ -58,6 +58,8 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
   const [mpSkuId, setMpSkuId] = useState("");
   const [productId, setProductId] = useState("");
   const [skuId, setSkuId] = useState("");
+  const [shippingOrderId, setShippingOrderId] = useState("");
+  const [loading, setLoading] = useState(true);
   const [carrierName, setCarrierName] = useState("");
   const [trackingNumber, setTrackingNumber] = useState("");
   const [error, setError] = useState("");
@@ -70,10 +72,13 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
     setMappings(mapping.value?.items ?? []);
     setMappingNote(mapping.value?.note ?? mapping.error?.message ?? "");
     setMpSkuId((current) => current || mapping.value?.items[0]?.mpSkuId || "");
-    setError(orderData.ok ? "" : orderData.error?.message ?? "订单读取失败");
+    setError([orderData, catalog].find((result) => !result.ok)?.error?.message ??
+      (!orderData.ok || !catalog.ok ? "工作台读取失败" : ""));
+    setLoading(false);
   }, []);
 
   async function load() {
+    setLoading(true);
     applyDesk(await fetchDesk());
   }
 
@@ -88,18 +93,23 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
   async function setOffered(productId: string, offered: boolean) {
     setPending(productId);
     setError("");
-    const response = await fetch("/api/studio/mp-catalog", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ productId, offered }),
-    });
-    const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
-    setPending("");
-    if (!body.ok) {
-      setError(body.error?.message || "豆单更新失败");
-      return;
+    try {
+      const response = await fetch("/api/studio/mp-catalog", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ productId, offered }),
+      });
+      const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
+      if (!response.ok || !body.ok) {
+        setError(body.error?.message || "豆单更新失败");
+        return;
+      }
+      await load();
+    } catch {
+      setError("暂未确认保存结果，请刷新工作台核对。");
+    } finally {
+      setPending("");
     }
-    await load();
   }
 
   async function advance(order: MerchantOrder) {
@@ -129,20 +139,25 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
   async function bindSku() {
     setPending("mapping");
     setError("");
-    const response = await fetch("/api/studio/mp-catalog/mappings", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mpSkuId, productId, skuId }),
-    });
-    const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
-    setPending("");
-    if (!body.ok) {
-      setError(body.error?.message || "映射没有保存");
-      return;
+    try {
+      const response = await fetch("/api/studio/mp-catalog/mappings", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mpSkuId, productId, skuId }),
+      });
+      const body = (await response.json()) as { ok?: boolean; error?: { message: string } };
+      if (!response.ok || !body.ok) {
+        setError(body.error?.message || "映射没有保存");
+        return;
+      }
+      setProductId("");
+      setSkuId("");
+      await load();
+    } catch {
+      setError("暂未确认保存结果，请刷新工作台核对。");
+    } finally {
+      setPending("");
     }
-    setProductId("");
-    setSkuId("");
-    await load();
   }
 
   async function ship(orderId: string) {
@@ -163,6 +178,9 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
         setError(body.error?.message || "发货失败");
         return;
       }
+      setShippingOrderId("");
+      setCarrierName("");
+      setTrackingNumber("");
       await load();
     } catch {
       setError("暂未确认发货结果，请保留原承运商和运单号后重试。");
@@ -178,7 +196,13 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
         <h1 className="font-display text-2xl text-primary">{mode === "tablet" ? "平板 · 豆单与进度" : "豆单与进度"}</h1>
         <p className="text-sm text-text-secondary">查看预烘焙订单、确认接单并按预留库存发货。</p>
       </header>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <div className="flex items-center gap-3">
+        <button className={`${touch} border border-border px-3 text-primary`} type="button"
+          disabled={loading || Boolean(pending)} onClick={() => void load()}>
+          {loading ? "正在读取…" : "刷新工作台"}
+        </button>
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+      </div>
       <section className="flex flex-col gap-2">
         <h2 className="text-sm text-text-secondary">豆单</h2>
         <ul className="divide-y divide-border border border-border">
@@ -194,7 +218,7 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
               <button
                 type="button"
                 className={`${touch} border border-border px-3 text-primary`}
-                disabled={pending === item.productId}
+                disabled={loading || Boolean(pending)}
                 onClick={() => void setOffered(item.productId, !item.offered)}
               >
                 {item.offered ? "接受下单" : "暂不接受"}
@@ -205,58 +229,75 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-sm text-text-secondary">进度</h2>
-        {orders.length === 0 && !error ? <p className="text-sm text-text-secondary">还没有预烘焙订单。</p> : null}
+        {orders.length === 0 && !error && !loading ? <p className="text-sm text-text-secondary">还没有预烘焙订单。</p> : null}
         <ul className="divide-y divide-border border border-border">
           {orders.map((order) => {
             const next = order.canAdvance === false ? null : nextPublicStage(order.publicStage);
             return (
-              <li key={order.id} className="flex items-center justify-between gap-4 px-3 py-3">
-                <div>
-                  <p className="tabular-nums text-foreground">{order.code}</p>
-                  <p className="text-xs text-text-secondary">
-                    {order.externalStatus} · {order.totalText}
-                  </p>
+              <li key={order.id} className="flex flex-col gap-3 px-3 py-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="tabular-nums text-foreground">{order.code}</p>
+                    <p className="text-xs text-text-secondary">
+                      {order.externalStatus} · {order.totalText}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    {next ? (
+                      <button
+                        type="button"
+                        className={`${touch} bg-primary px-3 text-primary-foreground`}
+                        disabled={loading || Boolean(pending)}
+                        onClick={() => void advance(order)}
+                      >
+                        {pending === order.id ? "处理中" : `推进到${next}`}
+                      </button>
+                    ) : null}
+                    {order.canShip && shippingOrderId !== order.id ? (
+                      <button
+                        type="button"
+                        className={`${touch} border border-border px-3 text-primary`}
+                        disabled={loading || Boolean(pending)}
+                        onClick={() => {
+                          setShippingOrderId(order.id);
+                          setCarrierName("");
+                          setTrackingNumber("");
+                        }}
+                      >
+                        填写发货信息
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="flex flex-col items-end gap-2">
-                  {next ? (
-                    <button
-                      type="button"
-                      className={`${touch} bg-primary px-3 text-primary-foreground`}
-                      disabled={pending === order.id}
-                      onClick={() => void advance(order)}
-                    >
-                      {pending === order.id ? "处理中" : `推进到${next}`}
-                    </button>
-                  ) : null}
-                  {order.canShip ? (
-                    <button
-                      type="button"
-                      className={`${touch} border border-border px-3 text-primary`}
-                      disabled={pending === order.id || !carrierName.trim() || !trackingNumber.trim()}
-                      onClick={() => void ship(order.id)}
-                    >
+                {order.canShip && shippingOrderId === order.id ? (
+                  <form className="flex flex-wrap items-end gap-2 border-t border-border pt-3"
+                    onSubmit={(event) => { event.preventDefault(); void ship(order.id); }}>
+                    <label className="flex flex-col gap-1 text-sm">
+                      承运商
+                      <input className={`${touch} w-full border border-border bg-background px-3`}
+                        required disabled={Boolean(pending)} value={carrierName}
+                        onChange={(event) => setCarrierName(event.target.value)} />
+                    </label>
+                    <label className="flex flex-col gap-1 text-sm">
+                      运单号
+                      <input className={`${touch} w-full border border-border bg-background px-3`}
+                        required disabled={Boolean(pending)} value={trackingNumber}
+                        onChange={(event) => setTrackingNumber(event.target.value)} />
+                    </label>
+                    <button type="submit" className={`${touch} bg-primary px-3 text-primary-foreground`}
+                      disabled={loading || Boolean(pending) || !carrierName.trim() || !trackingNumber.trim()}>
                       按预留发货
                     </button>
-                  ) : null}
-                </div>
+                    <button type="button" className={`${touch} px-3 text-primary`}
+                      disabled={Boolean(pending)} onClick={() => setShippingOrderId("")}>
+                      收起
+                    </button>
+                  </form>
+                ) : null}
               </li>
             );
           })}
         </ul>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            className="min-h-11 border border-border bg-background px-3 text-sm"
-            placeholder="承运商"
-            value={carrierName}
-            onChange={(event) => setCarrierName(event.target.value)}
-          />
-          <input
-            className="min-h-11 border border-border bg-background px-3 text-sm"
-            placeholder="运单号"
-            value={trackingNumber}
-            onChange={(event) => setTrackingNumber(event.target.value)}
-          />
-        </div>
         <p className="text-xs text-text-secondary">发货会扣减本单预留的已放行成品。进度按钮只改顾客可见阶段，不扣库存。</p>
       </section>
       <section className="flex flex-col gap-2">
@@ -315,7 +356,7 @@ export function PreorderDesk({ mode }: { mode: "web" | "tablet" }) {
             <button
               type="button"
               className={`${touch} bg-primary px-3 text-primary-foreground`}
-              disabled={pending === "mapping" || !mpSkuId || !productId.trim() || !skuId.trim()}
+              disabled={loading || Boolean(pending) || !mpSkuId || !productId.trim() || !skuId.trim()}
               onClick={() => void bindSku()}
             >
               {pending === "mapping" ? "保存中" : "保存映射"}
