@@ -71,7 +71,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ code: s
       signal: AbortSignal.timeout(5000),
     });
     if ([403, 404, 410].includes(upstream.status)) return missing();
-    if (upstream.status === 429) return jsonError("RATE_LIMITED", "查询过于频繁，请稍后再试。", 429);
+    if (upstream.status === 429) {
+      const response = jsonError("RATE_LIMITED", "查询过于频繁，请稍后再试。", 429);
+      response.headers.set("Cache-Control", "no-store");
+      const retryAfter = upstream.headers.get("retry-after");
+      if (retryAfter && /^\d{1,4}$/.test(retryAfter)) response.headers.set("Retry-After", retryAfter);
+      return response;
+    }
     if (!upstream.ok) return unavailable();
     const trace = publicTrace(await upstream.json());
     if (!trace) return unavailable();

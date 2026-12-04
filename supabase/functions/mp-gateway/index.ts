@@ -90,6 +90,7 @@ function publicAccount(id: string, nickname: string | null, preview: boolean) {
 
 async function exchangeIdentity(
   env: Env, fetchImpl: typeof fetch, code: string, nickname: unknown,
+  claim: () => Promise<Response | null>,
 ): Promise<{ args: Record<string, unknown> } | { response: Response }> {
   const appId = env("WECHAT_APPID")?.trim();
   const appSecret = env("WECHAT_APPSECRET")?.trim();
@@ -97,6 +98,8 @@ async function exchangeIdentity(
   if (!appId || !appSecret || !storeId || !storefrontId.test(storeId)) {
     return { response: error(503, "WX_LOGIN_NOT_CONFIGURED", "Staging 微信登录尚未配置") };
   }
+  const limited = await claim();
+  if (limited) return { response: limited };
   const url = new URL("https://api.weixin.qq.com/sns/jscode2session");
   url.search = new URLSearchParams({
     appid: appId, secret: appSecret, js_code: code, grant_type: "authorization_code",
@@ -169,6 +172,16 @@ function dataApi(env: Env, fetchImpl: typeof fetch) {
   };
 }
 
+async function claimPublicRequest(api: ReturnType<typeof dataApi>, action: "trace_lookup" | "wechat_code_exchange") {
+  const result = await api.rpc<{ allowed: boolean; retryAfter: number }>("mp_claim_public_rate_slot", { p_action: action });
+  if (result?.allowed === true) return null;
+  if (result?.allowed !== false || !Number.isInteger(result.retryAfter) ||
+      result.retryAfter < 1 || result.retryAfter > 60) throw new Error("Invalid gateway rate budget result");
+  const limited = error(429, "RATE_LIMITED", "请求过于频繁，请稍后再试");
+  limited.headers.set("Retry-After", String(result.retryAfter));
+  return limited;
+}
+
 export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: () => number = Date.now) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -195,7 +208,10 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
 
     try {
       if (publicTrace) {
-        const trace = await dataApi(env, fetchImpl).rpc<unknown>("mp_read_public_trace", {
+        const api = dataApi(env, fetchImpl);
+        const limited = await claimPublicRequest(api, "trace_lookup");
+        if (limited) return limited;
+        const trace = await api.rpc<unknown>("mp_read_public_trace", {
           p_code_hash: await hashToken(publicTrace[1]),
         });
         return trace
@@ -227,7 +243,10 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
         } else {
           const code = typeof body?.code === "string" ? body.code.trim() : "";
           if (!/^[A-Za-z0-9_-]{1,128}$/.test(code)) return error(401, "WX_LOGIN_FAILED", "微信 code 格式无效");
-          const exchange = await exchangeIdentity(env, fetchImpl, code, body?.nickname);
+          const exchange = await exchangeIdentity(
+            env, fetchImpl, code, body?.nickname,
+            () => claimPublicRequest(dataApi(env, fetchImpl), "wechat_code_exchange"),
+          );
           if ("response" in exchange) return exchange.response;
           name = "mp_issue_wechat_session";
           args = exchange.args;

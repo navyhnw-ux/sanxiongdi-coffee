@@ -83,11 +83,13 @@ export async function forwardConsumerRequest(
       signal: AbortSignal.timeout(15000),
     });
     const text = await upstream.text();
+    const retryAfter = upstream.status === 429 ? upstream.headers.get("retry-after") : null;
     return new Response(text, {
       status: upstream.status,
       headers: {
         "content-type": upstream.headers.get("content-type") || "application/json",
         "cache-control": "no-store",
+        ...(retryAfter && /^\d{1,4}$/.test(retryAfter) ? { "retry-after": retryAfter } : {}),
       },
     });
   } catch {

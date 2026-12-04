@@ -36,6 +36,7 @@ const CANONICAL_FILES = [
   "20261204072402_mp_gateway_merchant_catalog.sql",
   "20261204090028_mp_gateway_published_trace.sql",
   "20261204090409_mp_gateway_trace_publication.sql",
+  "20261204094554_mp_gateway_public_rate_limits.sql",
 ];
 
 /**

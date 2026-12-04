@@ -22,7 +22,9 @@ function setup(replies: Record<string, unknown> = {}, settings: Record<string, s
   const fetcher = vi.fn<(input: URL, init?: RequestInit) => Promise<Response>>(async (input) => {
     const reply = replies[input.pathname];
     if (reply instanceof Response) return reply;
-    return Response.json(reply ?? []);
+    return Response.json(reply ?? (input.pathname.endsWith("/mp_claim_public_rate_slot")
+      ? { allowed: true, retryAfter: 60 }
+      : []));
   });
   const handle = createGateway((key) => env[key], fetcher as typeof fetch, () => Date.parse("2026-12-04"));
   function request(path: string, token: string, method = "GET", body?: unknown, idempotencyKey = "checkout_fixture") {
@@ -134,7 +136,7 @@ describe("consumer session lifecycle", () => {
     const { value } = await response.json();
     expect(value.session).toMatch(/^mps_[A-Za-z0-9_-]{32}$/);
     expect(value.refreshToken).toMatch(/^mpr_[A-Za-z0-9_-]{32}$/);
-    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
+    expect(JSON.parse(String(fetcher.mock.calls[2][1]?.body))).toEqual({
       p_storefront_id: "store-1", p_app_id: "wx_test", p_openid: "wx_verified",
       p_unionid: null, p_nickname: null,
       p_token_hash: hash(value.session), p_refresh_hash: hash(value.refreshToken),
@@ -323,7 +325,7 @@ describe("public lot trace", () => {
     const response = await request("/trace/" + trace, "");
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
       p_code_hash: createHash("sha256").update(trace).digest("hex"),
     });
   });
@@ -332,7 +334,7 @@ describe("public lot trace", () => {
     const { request, fetcher } = setup({ "/rest/v1/rpc/mp_read_public_trace": Response.json(null) });
     expect((await request("/trace/" + trace, "")).status).toBe(404);
     expect((await request("/trace/internal-id", "")).status).toBe(404);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -406,5 +408,35 @@ describe("merchant trace status and revocation", () => {
       p_storefront_id: "configured-shop",
       p_lot_id: "lot-1",
     });
+  });
+});
+
+describe("shared limits for expensive public operations", () => {
+  const rate = "/rest/v1/rpc/mp_claim_public_rate_slot";
+
+  it("returns Retry-After without looking up the code after the trace budget is exhausted", async () => {
+    const { request, fetcher } = setup({ [rate]: { allowed: false, retryAfter: 12 } });
+    const response = await request("/trace/" + "a".repeat(22), "");
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("12");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ p_action: "trace_lookup" });
+  });
+
+  it("does not call WeChat after the exchange budget is exhausted", async () => {
+    const { request, fetcher } = setup({ [rate]: { allowed: false, retryAfter: 23 } }, {
+      WECHAT_APPID: "wx_test", WECHAT_APPSECRET: "secret_fixture", MP_WECHAT_STOREFRONT_ID: "store-1",
+    });
+    const response = await request("/auth/wx-login", "", "POST", { code: "valid-fixture" });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("23");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ p_action: "wechat_code_exchange" });
+  });
+
+  it("fails closed if the shared limiter is unavailable", async () => {
+    const { request, fetcher } = setup({ [rate]: new Response("unavailable", { status: 503 }) });
+    expect((await request("/trace/" + "a".repeat(22), "")).status).toBe(503);
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

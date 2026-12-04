@@ -49,6 +49,17 @@ describe("published consumer trace", () => {
     expect(await revoked.json()).toEqual(await invalid.json());
   });
 
+  it("tells consumers how long to wait when the Staging gateway is throttled", async () => {
+    vi.stubEnv("MP_CLOUD_GATEWAY_URL", "https://staging.example.test");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, {
+      status: 429, headers: { "retry-after": "15" },
+    })));
+    const response = await lookup();
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("15");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("fails closed when publishing is unavailable", async () => {
     vi.stubEnv("MP_CLOUD_GATEWAY_URL", "");
     const gateway = vi.fn();
