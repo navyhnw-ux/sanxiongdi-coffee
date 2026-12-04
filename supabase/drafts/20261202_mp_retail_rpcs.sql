@@ -44,7 +44,9 @@ declare
   v_hash text;
   v_make_default boolean;
 begin
-  if p_op not in ('create', 'update', 'delete') then
+  if p_op is null or p_op not in ('create', 'update', 'delete')
+     or p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128
+     or p_request_hash is null or length(p_request_hash) <> 64 then
     raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
 
@@ -457,6 +459,10 @@ declare
   v_lot record;
   v_left integer;
 begin
+  if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128
+     or p_request_hash is null or length(p_request_hash) <> 64 then
+    raise exception 'INVALID_INPUT' using errcode = 'P0001';
+  end if;
   perform 1 from public.mp_orders
    where id = p_order_id and studio_id = p_studio_id and owner_id = p_owner_id
      and customer_account_id = p_account_id

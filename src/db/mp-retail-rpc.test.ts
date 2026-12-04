@@ -64,16 +64,41 @@ async function loadDrafts(db: PGlite) {
       created_at timestamptz not null default now()
     );
   `);
-  for (const file of [
-    "20261201_mp_consumer_identity.sql",
-    "20261202_mp_cloud_orders_inventory_logistics.sql",
-    "20261202_mp_retail_rpcs.sql",
-  ]) {
-    await db.exec(readFileSync(path.join(process.cwd(), "supabase/drafts", file), "utf8"));
-  }
+  const supabase = path.join(process.cwd(), "supabase");
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204022344_mp_consumer_retail_schema.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "drafts", "20261202_mp_retail_rpcs.sql"), "utf8"));
+  await db.exec(`
+    insert into public.mp_official_menu_skus
+      (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
+    values ('rock_blend_1_227', 'rock_blend_1', '测试拼配', '227g', 227, '袋', 4580);
+  `);
 }
 
-describe("draft retail RPCs on PGlite", () => {
+describe("draft retail RPCs on the deployed consumer table schema", () => {
+  it("restricts retail write RPCs to the service role", async () => {
+    const db = new PGlite();
+    try {
+      await loadDrafts(db);
+      const { rows } = await db.query(`
+        select proname,
+          has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
+          has_function_privilege('authenticated', p.oid, 'EXECUTE') as user_execute,
+          has_function_privilege('service_role', p.oid, 'EXECUTE') as service_execute
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname in (
+          'mp_write_customer_address', 'mp_bind_catalog_sku', 'mp_create_retail_order',
+          'mp_cancel_retail_order', 'mp_post_retail_shipment'
+        )
+      `);
+      expect(rows).toHaveLength(5);
+      for (const row of rows) {
+        expect(row).toMatchObject({ anon_execute: false, user_execute: false, service_execute: true });
+      }
+    } finally {
+      await db.close();
+    }
+  });
+
   it("reserves, refuses the last bag twice, cancels, and ships without touching an unmapped twin", async () => {
     const db = new PGlite();
     await loadDrafts(db);
@@ -82,7 +107,8 @@ describe("draft retail RPCs on PGlite", () => {
       insert into public.mp_storefronts (id, studio_id, owner_id, slug)
       values ('sf-a', '${studio}', '${owner}', 'sf-a');
       insert into public.mp_customer_accounts (id, studio_id, owner_id, storefront_id, preview_subject)
-      values ('cus-a', '${studio}', '${owner}', 'sf-a', 'buyer-a');
+      values ('cus-a', '${studio}', '${owner}', 'sf-a', 'buyer-a'),
+             ('cus-b', '${studio}', '${owner}', 'sf-a', 'buyer-b');
       insert into public.products (id, studio_id, owner_id, name)
       values ('prod-name', '${studio}', '${owner}', '经济 · 岩石拼配 1'),
              ('prod-real', '${studio}', '${owner}', '内部规格');
@@ -97,11 +123,11 @@ describe("draft retail RPCs on PGlite", () => {
     `);
     await db.query(`select public.mp_write_customer_address(
       'create', 'cus-a', 'addr-1', '陈一', '13800138000', '上海市', '上海市', '徐汇区', '演示路 1 号',
-      true, 'addr-key-1', 'hash-1'
+      true, 'addr-key-1', repeat('a', 64)
     )`);
     await db.query(`select public.mp_write_customer_address(
       'create', 'cus-a', 'addr-2', '陈一', '13800138000', '上海市', '上海市', '徐汇区', '演示路 2 号',
-      true, 'addr-key-2', 'hash-2'
+      true, 'addr-key-2', repeat('b', 64)
     )`);
     const defaults = await db.query<{ n: number }>(
       `select count(*)::int as n from public.mp_customer_addresses where account_id = 'cus-a' and is_default`,
@@ -172,12 +198,15 @@ describe("draft retail RPCs on PGlite", () => {
     ]);
 
     const orderId = created.rows[0]?.r.orderId ?? "";
-    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1','hash-cancel')`, [
+    const cancelSql = `select public.mp_cancel_retail_order($1,$2,$3,$4,'cancel-key-1',$5)`;
+    await expect(db.query(cancelSql, [studio, owner, "cus-a", orderId, "short"])).rejects.toThrow(/INVALID_INPUT/);
+    await expect(db.query(cancelSql, [studio, owner, "cus-b", orderId, "c".repeat(64)])).rejects.toThrow(/NOT_FOUND/);
+    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1',repeat('c', 64))`, [
       studio,
       owner,
       orderId,
     ]);
-    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1','hash-cancel')`, [
+    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1',repeat('c', 64))`, [
       studio,
       owner,
       orderId,
