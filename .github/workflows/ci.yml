@@ -45,6 +45,29 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+      - name: Install Chromium for UI checks
+        run: npm exec -- playwright-core install --with-deps chromium
+
+      - name: Check workbench responsive layout
+        env:
+          ACCEPT_OUTPUT_DIR: ${{ runner.temp }}/workbench-ui
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          mkdir -p "$ACCEPT_OUTPUT_DIR"
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3847 > "$ACCEPT_OUTPUT_DIR/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:3847/ -o /dev/null
+          npm run check:ui
+
+      - name: Upload workbench UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbench-ui
+          path: ${{ runner.temp }}/workbench-ui
+          if-no-files-found: ignore
+
       - name: Install mini-program dependencies
         run: npm ci --prefix apps/miniprogram
 
