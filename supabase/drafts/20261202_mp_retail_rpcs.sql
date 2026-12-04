@@ -1,4 +1,7 @@
 -- DRAFT ONLY. Do not apply this file to any hosted database.
+-- Merchant authorization is enforced by the trusted gateway before this service-role RPC is called.
+-- The RPC is not a public merchant endpoint; never expose it to anon/authenticated.
+-- Staging review only: verify storefront, Workspace membership, and role at every merchant write.
 -- Prerequisite drafts: 20261201_mp_consumer_identity.sql and
 -- 20261202_mp_cloud_orders_inventory_logistics.sql.
 -- These functions are the cloud transaction boundary. They are not deployed.
@@ -236,11 +239,25 @@ declare
   v_take integer;
   v_lot record;
   v_now timestamptz := now();
+  v_store_status text;
 begin
-  if v_key is null or v_hash is null or v_address is null then
+  if v_key is null or length(v_key) < 8 or length(v_key) > 128
+     or v_hash is null or length(v_hash) <> 64
+     or v_address is null
+     or jsonb_typeof(p_payload->'lines') is distinct from 'array'
+     or jsonb_array_length(p_payload->'lines') = 0
+     or jsonb_array_length(p_payload->'lines') > 50 then
     raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
   v_scope := v_studio::text || ':' || v_account || ':order.create:' || v_key;
+
+  select status into v_store_status
+    from public.mp_storefronts
+   where id = v_store and studio_id = v_studio and owner_id = v_owner
+   for share;
+  if not found or v_store_status <> 'active' then
+    raise exception 'STORE_UNAVAILABLE' using errcode = 'P0001';
+  end if;
 
   perform 1 from public.mp_customer_accounts
    where id = v_account and studio_id = v_studio and owner_id = v_owner
@@ -276,10 +293,14 @@ begin
       into v_map_id, v_internal, v_price, v_product, v_name, v_sku_name, v_grams
       from public.mp_catalog_skus c
       join public.mp_official_menu_skus m on m.mp_sku_id = c.mp_sku_id
+      join public.skus s on s.id = c.internal_sku_id
      where c.storefront_id = v_store
        and c.mp_sku_id = v_line->>'mpSkuId'
        and c.enabled
-       and c.price_minor = m.price_minor;
+       and c.price_minor = m.price_minor
+       and s.product_id = c.product_id
+       and s.studio_id = v_studio
+       and s.owner_id = v_owner;
     if not found then
       raise exception 'PRODUCT_UNAVAILABLE' using errcode = 'P0001';
     end if;
@@ -307,11 +328,14 @@ begin
     payment_status, shipping_address_snapshot, buyer_note, subtotal_minor, shipping_fee_minor, total_minor
   )
   select v_order, v_studio, v_owner, v_store, v_account,
-         'MP' || to_char(v_now, 'YYYYMMDD') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 4),
+         'MP' || to_char(v_now, 'YYYYMMDD') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 10),
          'awaiting_confirmation', 'offline_pending',
-         to_jsonb(a), v_note, v_subtotal, 0, v_subtotal
+         jsonb_build_object(
+           'name', a.name, 'phone', a.phone, 'province', a.province,
+           'city', a.city, 'district', a.district, 'detail', a.detail
+         ), v_note, v_subtotal, 0, v_subtotal
     from public.mp_customer_addresses a
-   where a.id = v_address;
+   where a.id = v_address and a.account_id = v_account;
 
   for v_line in select value from jsonb_array_elements(p_payload->'lines')
   loop
@@ -321,7 +345,10 @@ begin
       into v_map_id, v_internal, v_price, v_product, v_name, v_sku_name, v_grams
       from public.mp_catalog_skus c
       join public.mp_official_menu_skus m on m.mp_sku_id = c.mp_sku_id
-     where c.storefront_id = v_store and c.mp_sku_id = v_line->>'mpSkuId' and c.enabled;
+      join public.skus s on s.id = c.internal_sku_id
+     where c.storefront_id = v_store and c.mp_sku_id = v_line->>'mpSkuId' and c.enabled
+       and c.price_minor = m.price_minor and s.product_id = c.product_id
+       and s.studio_id = v_studio and s.owner_id = v_owner;
     v_item := 'item_' || replace(gen_random_uuid()::text, '-', '');
     insert into public.mp_order_items (
       id, order_id, line_no, mp_catalog_sku_id, internal_sku_id, mp_sku_id_snapshot,
@@ -462,6 +489,8 @@ declare
   v_prev_ship text;
   v_status text;
   v_ship text;
+  v_line_count integer;
+  v_duplicate_reservations integer;
   v_line jsonb;
   v_res record;
   v_lot record;
@@ -469,18 +498,30 @@ declare
   v_ordered integer;
   v_shipped integer;
 begin
-  if v_carrier is null or v_carrier = '' or v_tracking is null or v_tracking = '' then
+  if v_carrier is null or v_carrier = '' or v_tracking is null or v_tracking = ''
+     or v_key is null or length(v_key) < 8 or length(v_key) > 128
+     or v_hash is null or length(v_hash) <> 64 then
     raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
-  v_scope := v_studio::text || ':merchant:order.ship:' || v_order || ':' || v_key;
-  select request_hash, shipment_id into v_prev_hash, v_prev_ship
-    from public.mp_idempotency where scope_key = v_scope;
-  if found then
-    if v_prev_hash is distinct from v_hash then
-      raise exception 'IDEMPOTENCY_MISMATCH' using errcode = 'P0001';
-    end if;
-    return jsonb_build_object('ok', true, 'shipmentId', v_prev_ship, 'idempotent', true);
+  if p_payload ? 'lines' and (
+    jsonb_typeof(p_payload->'lines') is distinct from 'array'
+    or jsonb_array_length(p_payload->'lines') = 0
+    or jsonb_array_length(p_payload->'lines') > 100
+  ) then
+    raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
+  if p_payload ? 'lines' then
+    select count(*) into v_line_count from jsonb_array_elements(p_payload->'lines');
+    select count(*) into v_duplicate_reservations from (
+      select value->>'reservationId'
+        from jsonb_array_elements(p_payload->'lines')
+       group by value->>'reservationId' having count(*) > 1
+    ) duplicates;
+    if v_duplicate_reservations > 0 then
+      raise exception 'INVALID_INPUT' using errcode = 'P0001';
+    end if;
+  end if;
+  v_scope := v_studio::text || ':merchant:order.ship:' || v_order || ':' || v_key;
 
   select status into v_status
     from public.mp_orders
@@ -491,6 +532,15 @@ begin
   end if;
   if v_status not in ('confirmed', 'preparing', 'partially_shipped') then
     raise exception 'CONFLICT' using errcode = 'P0001';
+  end if;
+
+  select request_hash, shipment_id into v_prev_hash, v_prev_ship
+    from public.mp_idempotency where scope_key = v_scope;
+  if found then
+    if v_prev_hash is distinct from v_hash then
+      raise exception 'IDEMPOTENCY_MISMATCH' using errcode = 'P0001';
+    end if;
+    return jsonb_build_object('ok', true, 'shipmentId', v_prev_ship, 'idempotent', true);
   end if;
 
   v_ship := 'shp_' || replace(gen_random_uuid()::text, '-', '');
