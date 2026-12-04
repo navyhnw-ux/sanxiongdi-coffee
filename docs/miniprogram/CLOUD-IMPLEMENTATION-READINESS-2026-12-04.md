@@ -141,3 +141,25 @@ The live Staging schema confirms the following types and relationships:
 - Existing `public.finished_lot_reservations.order_id` and `order_item_id` reference B2B `public.orders` and `public.order_items`. Consumer retail reservations must therefore remain in separate `mp_order_reservations` rows, as planned.
 
 These facts validate the identifier types used by the draft at a high level, but do not validate the draft SQL as executable. Owner/studio consistency, constraints, grants, function semantics and all draft foreign keys still require a full review against Staging before migration generation.
+
+
+## Launch-blocking review of the current SQL drafts
+
+A second pass over the full SQL drafts found issues that must be fixed before these drafts can become executable migrations:
+
+1. **Merchant authorization is not encoded in the shipment RPC.** `mp_post_retail_shipment(jsonb)` accepts caller-supplied `studioId` and `ownerId`; EXECUTE is granted to `service_role`. The trusted gateway must validate the caller's Supabase JWT, active Workspace membership, tenant/studio scope and allowed merchant role before invoking it. Prefer deriving scope server-side rather than trusting client-supplied identifiers. Add negative tests for non-member, wrong-Workspace and insufficient-role calls.
+2. **Order creation must validate the active storefront and all scope links inside the transaction.** The current RPC validates the customer account scope but should explicitly verify that the storefront is active and maps to the same `studio_id` and `owner_id`, and verify that the SKU mapping belongs to that storefront and points to a SKU in the same studio/owner. Do not rely only on the Edge Function.
+3. **Catalog price source is duplicated.** The mapping table stores `price_minor`, while the order RPC joins the official menu and checks equality. Define one authoritative pricing policy and make both catalog reads and order writes use that same source; price changes must be versioned or surfaced as a price-changed response.
+4. **Shipment validation needs stronger invariants.** Validate non-empty idempotency key and request hash, reject empty shipment lines, reject duplicate reservation IDs in one payload or normalize them before processing, and verify every reservation/order item/lot belongs to the same order, studio and owner. Ensure shipped totals cannot exceed ordered quantity even if data is malformed.
+5. **Reservation and lot consistency must be asserted.** Before decrementing stock, verify `reserved_bags >= quantity`, `on_hand_bags >= quantity`, and `released_bags >= quantity`; use guarded updates and assert exactly one row changed. Add a reconciliation query for `reserved_bags` versus outstanding retail and existing reservation sources so retail reservations do not collide with other reservation workflows.
+6. **Address snapshot should be explicit.** The order currently serializes the entire address row with `to_jsonb(a)`. Store only the shipping fields needed for fulfillment; do not include internal account linkage or unnecessary personal metadata.
+7. **Order code uniqueness can collide.** The code currently uses a short random suffix. Keep the unique constraint and add a bounded retry or use a sufficiently large collision-resistant suffix; test collision handling.
+8. **State transition coverage is incomplete.** The draft creates and cancels orders and posts shipments, but merchant confirm/preparing/completed transitions, tracking updates and consumer completion/read endpoints need a complete authorized contract before launch.
+
+## Launch gates (updated)
+
+- Do not convert the drafts into production migrations until items 1–8 are resolved and reviewed.
+- Implement the gateway so consumer identity tokens are validated independently from Supabase Auth; never trust an account, owner, studio or storefront ID supplied by the mini-program.
+- Merchant endpoints must validate the Supabase user JWT and current Workspace membership on every write.
+- Add SQL integration tests for concurrency, rollback, idempotency replay/mismatch, wrong tenant, wrong customer, disabled account, inactive storefront, SKU remapping, stock underflow, partial shipments and duplicate tracking/idempotency keys.
+- Staging must contain synthetic workspaces, customers, SKUs, lots and inventory only. No real customer PII or live inventory until the Staging acceptance report is approved.
