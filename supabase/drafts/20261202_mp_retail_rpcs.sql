@@ -447,7 +447,10 @@ begin
       select * into v_lot from public.finished_lots where id = v_res.finished_lot_id for update;
       update public.finished_lots
          set reserved_bags = reserved_bags - v_left, updated_at = now()
-       where id = v_lot.id;
+       where id = v_lot.id and reserved_bags >= v_left;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       insert into public.finished_lot_movements (
         id, owner_id, studio_id, finished_lot_id, movement_type, direction, quantity_bags,
         quality_status, balance_after_on_hand, balance_after_reserved, reference_type, reference_id
@@ -567,7 +570,11 @@ begin
              released_bags = released_bags - v_qty,
              reserved_bags = reserved_bags - v_qty,
              updated_at = now()
-       where id = v_lot.id;
+       where id = v_lot.id
+         and on_hand_bags >= v_qty and released_bags >= v_qty and reserved_bags >= v_qty;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.mp_order_reservations
          set fulfilled_bags = fulfilled_bags + v_qty,
              status = case when fulfilled_bags + v_qty >= quantity_bags then 'fulfilled' else 'partially_fulfilled' end,
@@ -599,7 +606,11 @@ begin
              released_bags = released_bags - v_qty,
              reserved_bags = reserved_bags - v_qty,
              updated_at = now()
-       where id = v_lot.id;
+       where id = v_lot.id
+         and on_hand_bags >= v_qty and released_bags >= v_qty and reserved_bags >= v_qty;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.mp_order_reservations
          set fulfilled_bags = fulfilled_bags + v_qty,
              status = case when fulfilled_bags + v_qty >= quantity_bags then 'fulfilled' else 'partially_fulfilled' end,
