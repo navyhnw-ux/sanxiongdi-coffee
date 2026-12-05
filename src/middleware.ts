@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isMiniProgramBffPath } from "@/domain/mp/access";
+import { loginInviteDestination } from "@/lib/login-flow";
 import { loggedInLoginDestination } from "@/lib/tablet-login-next";
 import { isTabletPwaShellAsset } from "@/lib/tablet-pwa-policy";
 import {
@@ -112,11 +113,16 @@ export async function middleware(request: NextRequest) {
     }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.search = "";
+    url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
 
-  if (user && pathname === "/login") {
+  if (user && pathname === "/login" && request.nextUrl.searchParams.get("mode") !== "forgot") {
+    const invite = loginInviteDestination(
+      request.nextUrl.searchParams.get("invite"), request.nextUrl.searchParams.get("next") ?? undefined,
+    );
+    if (invite) return NextResponse.redirect(new URL(invite, request.nextUrl.origin));
     const destination = loggedInLoginDestination(request.nextUrl.searchParams.get("next"));
     const url = request.nextUrl.clone();
     url.pathname = destination.pathname;

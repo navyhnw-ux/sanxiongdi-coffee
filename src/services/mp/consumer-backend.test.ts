@@ -59,8 +59,11 @@ describe("consumer backend selection", () => {
       "https://gateway.example/mp",
       "/orders",
       request,
-      async (input) => {
+      async (input, options) => {
         target = String(input);
+        expect(options?.redirect).toBe("error");
+        expect(options?.cache).toBe("no-store");
+        expect(options?.signal).toBeInstanceOf(AbortSignal);
         return new Response(JSON.stringify({ ok: true, value: { items: [] } }), {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -68,6 +71,7 @@ describe("consumer backend selection", () => {
       },
     );
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(target).toBe("https://gateway.example/mp/orders?status=shipping&limit=20");
   });
 

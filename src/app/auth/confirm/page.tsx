@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { authMessage } from "@/lib/login-flow";
 import { cn } from "@/lib/utils";
 
 function ConfirmRecoveryContent() {
@@ -41,14 +42,14 @@ function ConfirmRecoveryContent() {
           verifyError.message.toLowerCase().includes("expired") ||
             verifyError.message.toLowerCase().includes("invalid")
             ? "重置链接已过期或已使用，请返回登录页重新发送。"
-            : verifyError.message,
+            : authMessage(verifyError.message, "验证失败，请重试"),
         );
         return;
       }
       router.replace("/reset-password");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "验证失败，请重试。");
+      setError(authMessage(caught instanceof Error ? caught.message : "", "验证失败，请重试。"));
     } finally {
       setLoading(false);
     }
@@ -66,6 +67,9 @@ function ConfirmRecoveryContent() {
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           点击下方按钮验证邮件，然后设置新密码。为避免邮件安全扫描器提前消耗一次性链接，验证只会在你主动点击后进行。
         </p>
+        {!validRequest ? (
+          <p className="mt-4 text-sm text-status-hold" role="alert">重置链接缺少必要信息，请重新发送邮件。</p>
+        ) : null}
         {error ? (
           <p className="mt-4 rounded-md bg-status-hold-bg px-3 py-2.5 text-sm text-status-hold" role="alert">
             {error}

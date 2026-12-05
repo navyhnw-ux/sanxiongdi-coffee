@@ -164,33 +164,33 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
             cache: "no-store",
           }),
         ]);
-        const detailJson = (await detailRes.json()) as {
+        const detailJson = (await detailRes.json().catch(() => null)) as {
           ok: boolean;
           value?: { events?: DetailEvent[]; updatedAt?: string };
           error?: { message?: string };
-        };
-        const curveJson = (await curveRes.json()) as {
+        } | null;
+        const curveJson = (await curveRes.json().catch(() => null)) as {
           ok: boolean;
           value?: CurveValue;
           error?: { message?: string };
-        };
+        } | null;
         if (cancelled) return;
         if (isRevokedRead(detailRes.status)) {
           setEvents([]);
           setCurve(null);
           setCurveAt(null);
           setFetchedAt(null);
-          setDetailError(detailJson.error?.message ?? "当前身份不能再查看这条批次");
+          setDetailError(detailJson?.error?.message ?? "当前身份不能再查看这条批次");
           return;
         }
-        if (!detailRes.ok || !detailJson.ok) {
-          setDetailError(detailJson.error?.message ?? "这条批次现在读不到。");
+        if (!detailRes.ok || detailJson?.ok !== true) {
+          setDetailError(detailJson?.error?.message ?? (detailJson == null ? "批次响应无法读取，请稍后重试。" : "这条批次现在读不到。"));
           return;
         }
         setDetailError(null);
         setEvents(detailJson.value?.events ?? []);
-        if (!curveRes.ok || !curveJson.ok) {
-          setCurveError(curveJson.error?.message ?? "曲线这次没有读到。");
+        if (!curveRes.ok || curveJson?.ok !== true) {
+          setCurveError(curveJson?.error?.message ?? "曲线这次没有读到。");
         } else {
           setCurveError(null);
           setCurve(curveJson.value ?? null);

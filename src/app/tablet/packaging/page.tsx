@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Toolbar } from "@/components/ui/toolbar";
@@ -44,7 +45,12 @@ export default async function TabletPackagingPage() {
             {finished.length === 0 ? <EmptyState title="尚无成品库存" description="执行包装后会在这里显示。" /> : (
               <ul className="tablet-ops-list">{finished.map((item) => (
                 <li key={item.id}>
-                  <span><strong>{item.lotCode}</strong><small>{item.skuName} · {QUALITY_STATUS_LABEL[item.qualityStatus as QualityStatus] ?? item.qualityStatus}</small></span>
+                  <span><Link
+                    className="inline-flex min-h-11 items-center font-semibold underline"
+                    href={`/tablet/packaging/${encodeURIComponent(item.id)}`}
+                  >
+                    {item.lotCode}
+                  </Link><small>{item.skuName} · {QUALITY_STATUS_LABEL[item.qualityStatus as QualityStatus] ?? item.qualityStatus}</small></span>
                   <strong>{item.onHandBags} 袋</strong>
                 </li>
               ))}</ul>
