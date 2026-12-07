@@ -87,13 +87,11 @@ export default function ResetPasswordPage() {
             </p>
             {error ? <p className="text-sm text-status-hold" role="alert">{error}</p> : null}
             {readyForLogin ? (
-              <button
-                type="button"
-                onClick={() => window.location.assign("/login")}
-                className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full rounded-md")}
-              >
-                使用新密码登录
-              </button>
+              <form action="/login" method="get">
+                <button type="submit" className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full rounded-md")}>
+                  使用新密码登录
+                </button>
+              </form>
             ) : (
               <button
                 type="button"
