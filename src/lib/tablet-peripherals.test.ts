@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyScan, parseScaleLine, pushScannerKey, tracePrintJob } from "./tablet-peripherals";
+import { classifyScan, parseScaleLine, peripheralLabel, pushScannerKey, tracePrintJob } from "./tablet-peripherals";
 
 describe("平板外设解析", () => {
   it("解析克和千克，并区分不稳定读数", () => {
@@ -24,6 +24,14 @@ describe("平板外设解析", () => {
     expect(classifyScan("abCDEfghijklmnopqrstuv").kind).toBe("trace");
     expect(classifyScan("rock_blend_1_227")).toEqual({ kind: "sku", code: "rock_blend_1_227" });
     expect(classifyScan("你好").kind).toBe("unknown");
+  });
+
+  it("外设状态用连接、断开、异常和手动区分", () => {
+    expect(peripheralLabel("disconnected")).toBe("未连接");
+    expect(peripheralLabel("connecting")).toBe("正在连接");
+    expect(peripheralLabel("connected")).toBe("已连接");
+    expect(peripheralLabel("error")).toBe("连接异常");
+    expect(peripheralLabel("manual")).toBe("手动");
   });
 
   it("没有合格追溯码时不能打印", () => {

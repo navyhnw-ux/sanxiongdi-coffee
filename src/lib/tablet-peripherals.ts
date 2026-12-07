@@ -5,6 +5,23 @@
  * 标签机：本层只判断能否生成既有追溯标签，不发送 ESC/POS。
  */
 
+export type PeripheralLink = "disconnected" | "connecting" | "connected" | "error" | "manual";
+
+export function peripheralLabel(state: PeripheralLink): string {
+  switch (state) {
+    case "disconnected":
+      return "未连接";
+    case "connecting":
+      return "正在连接";
+    case "connected":
+      return "已连接";
+    case "error":
+      return "连接异常";
+    case "manual":
+      return "手动";
+  }
+}
+
 export type ScaleReading = {
   grams: number;
   stable: boolean;

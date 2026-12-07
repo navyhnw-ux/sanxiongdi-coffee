@@ -6,6 +6,7 @@
 | --- | --- | --- | --- | --- |
 | `/tablet/home` 烘焙师 | 烘豆师、只读 | 今日炉次、继续当前批次、新建计划 | 部分 | 曲线只在批次详情，内部可见 |
 | `/tablet/home` 店员 | 可写角色 | 称重、订单、预烘焙、库存、扫码入口 | 部分 | 同屏结算在 `/tablet/counter` |
+| `/tablet/home` 管理 | 老板、管理 | 库存、异常与杯测、生产进度、销售概况 | 部分 | 烘豆师和只读看不到管理导航 |
 | `/tablet/roast` `/tablet/roast/[id]` `/tablet/roast/new` | 可写 | 沿用既有烘焙流程 | 已有 | 本分支不重做领料事务 |
 | `/tablet/batches` `/tablet/batches/[id]` | 全部 | 批次与曲线 | 已有 | 曲线不进顾客页 |
 | `/tablet/inventory` | 全部 | 生豆、熟豆只读 | 已有 | 不在客户端做成本核算 |

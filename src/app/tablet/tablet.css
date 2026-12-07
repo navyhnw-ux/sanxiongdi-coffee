@@ -208,6 +208,9 @@
   background: var(--background);
   padding: 1rem;
 }
+@media (min-width: 1194px) and (orientation: landscape) {
+  .tablet-counter { grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 22rem); }
+}
 @media (max-width: 1023px) {
   .tablet-counter, .tablet-floor-links { grid-template-columns: 1fr; }
   .tablet-counter-pay { position: sticky; bottom: 0; }

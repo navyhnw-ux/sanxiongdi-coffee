@@ -30,6 +30,7 @@ import {
 } from "./tablet-states";
 import { ROLE_LABEL } from "@/lib/studio-roles";
 import {
+  canOpenAdmin,
   defaultTabletScene,
   isTabletScene,
   tabletNav,
@@ -390,7 +391,7 @@ export function useTabletSession() {
 function TabletChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const session = useTabletSession();
-  const links = tabletNav(session.scene);
+  const links = tabletNav(session.scene, session.role);
   return (
     <div className="tablet-shell min-h-dvh bg-background text-foreground">
       <header className="tablet-topbar">
@@ -415,6 +416,16 @@ function TabletChrome({ children }: { children: React.ReactNode }) {
           >
             店员
           </button>
+          {canOpenAdmin(session.role) ? (
+            <button
+              type="button"
+              className={session.scene === "admin" ? "is-active" : ""}
+              aria-pressed={session.scene === "admin"}
+              onClick={() => session.setScene("admin")}
+            >
+              管理
+            </button>
+          ) : null}
         </div>
         <div className="tablet-topbar-meta">
           <TabletPwaStatus />

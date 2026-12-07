@@ -86,8 +86,31 @@ function BatchList({
 
 export function TabletHome() {
   const session = useTabletSession();
+  if (session.scene === "admin") return <TabletAdminHome />;
   if (session.scene === "floor") return <TabletFloorHome />;
   return <TabletRoastHome />;
+}
+
+function TabletAdminHome() {
+  const session = useTabletSession();
+  const groups = partitionBatches(session.batches);
+  const hold = session.batches.filter((batch) => batch.status === "awaiting_review" || batch.status === "cancelled");
+  return (
+    <TabletGate>
+      <Toolbar title="概况" description="库存、异常、生产进度和销售入口。收款未确认前不是已售出。" />
+      <div className="grid grid-cols-3 gap-2">
+        <p className="border border-border px-3 py-2 font-num tabular-nums">进行中 {groups.inProgress.length} 炉</p>
+        <p className="border border-border px-3 py-2 font-num tabular-nums">待复盘或取消 {hold.length}</p>
+        <p className="border border-border px-3 py-2">销售以现场订单为准</p>
+      </div>
+      <div className="tablet-floor-links">
+        <Link href="/tablet/inventory" className="tablet-floor-link"><strong>库存</strong><span>生豆与熟豆</span></Link>
+        <Link href="/tablet/quality" className="tablet-floor-link"><strong>异常与杯测</strong><span>待复测、隔离、放行</span></Link>
+        <Link href="/tablet/roast" className="tablet-floor-link"><strong>生产进度</strong><span>进行中的批次</span></Link>
+        <Link href="/tablet/orders" className="tablet-floor-link"><strong>销售概况</strong><span>待商家确认，不是支付成功</span></Link>
+      </div>
+    </TabletGate>
+  );
 }
 
 function TabletFloorHome() {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { TabletAlert, TabletEmpty } from "@/components/tablet/tablet-states";
 import { TabletButton } from "@/components/tablet/ui/tablet-controls";
 import { classifyScan, pushScannerKey, tracePrintJob } from "@/lib/tablet-peripherals";
+import { publicQrPayload, publicQrSvg } from "@/lib/tablet-qr";
 
 type PublicEvent = { stage?: string; title?: string; occurredAt?: string };
 type PublicTrace = { productName: string; lotCode: string; events: PublicEvent[] };
@@ -17,6 +18,9 @@ export default function TabletScanPage() {
   const [trace, setTrace] = useState<PublicTrace | null>(null);
   const [message, setMessage] = useState("扫码或输入追溯短码。购买页在小程序，这里不生成。");
   const [busy, setBusy] = useState(false);
+  const [qrKind, setQrKind] = useState<"trace" | "product" | "order">("trace");
+  const [qrInput, setQrInput] = useState("");
+  const preview = publicQrPayload(qrKind, qrInput);
 
   async function lookup(raw: string) {
     const event = classifyScan(raw);
@@ -130,6 +134,31 @@ export default function TabletScanPage() {
       {message.includes("网络断开") ? (
         <TabletButton onClick={() => void lookup(code)}>重新查询</TabletButton>
       ) : null}
+      <div className="flex flex-wrap gap-2">
+        {(["trace", "product", "order"] as const).map((kind) => (
+          <TabletButton key={kind} onClick={() => setQrKind(kind)}>
+            {kind === "trace" ? "批次" : kind === "product" ? "商品" : "订单"}
+          </TabletButton>
+        ))}
+      </div>
+      <input
+        className="min-h-11 border border-border bg-background px-3"
+        aria-label="二维码短码"
+        value={qrInput}
+        onChange={(event) => setQrInput(event.target.value)}
+      />
+      {preview.ok ? (
+        <div className="flex flex-col gap-2">
+          <p className="break-all font-num text-sm tabular-nums">{preview.payload}</p>
+          <div
+            className="h-28 w-28"
+            dangerouslySetInnerHTML={{ __html: publicQrSvg(preview.payload) }}
+          />
+          <p>预览只含短参数。未接标签机，不标打印通过。</p>
+        </div>
+      ) : (
+        <p>暂无记录</p>
+      )}
     </section>
   );
 }

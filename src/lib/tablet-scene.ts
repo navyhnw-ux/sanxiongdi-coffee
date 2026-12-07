@@ -1,7 +1,7 @@
 import { canWriteBusiness, type StudioRole } from "@/lib/studio-roles";
 
-/** 烘焙师工作台与店员工作台。权限仍看工作室角色，场景只改首页和导航。 */
-export type TabletScene = "roast" | "floor";
+/** 烘焙师、店员、管理。权限仍看工作室角色，场景只改首页和导航。 */
+export type TabletScene = "roast" | "floor" | "admin";
 
 export type TabletNavItem = {
   href: string;
@@ -9,7 +9,11 @@ export type TabletNavItem = {
 };
 
 export function isTabletScene(value: unknown): value is TabletScene {
-  return value === "roast" || value === "floor";
+  return value === "roast" || value === "floor" || value === "admin";
+}
+
+export function canOpenAdmin(role: StudioRole | null | undefined) {
+  return role === "owner" || role === "manager";
 }
 
 /** 管理默认进门店；烘豆师和只读默认进生产。用户手动切换后以本地选择为准。 */
@@ -18,7 +22,17 @@ export function defaultTabletScene(role: StudioRole | null): TabletScene {
   return "roast";
 }
 
-export function tabletNav(scene: TabletScene): TabletNavItem[] {
+export function tabletNav(scene: TabletScene, role: StudioRole | null = null): TabletNavItem[] {
+  if (scene === "admin") {
+    if (!canOpenAdmin(role)) return tabletNav("roast", role);
+    return [
+      { href: "/tablet/home", label: "概况" },
+      { href: "/tablet/inventory", label: "库存" },
+      { href: "/tablet/quality", label: "异常与杯测" },
+      { href: "/tablet/roast", label: "生产进度" },
+      { href: "/tablet/orders", label: "销售" },
+    ];
+  }
   if (scene === "floor") {
     return [
       { href: "/tablet/home", label: "门店" },

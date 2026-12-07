@@ -25,7 +25,7 @@ import {
   type WeightSource,
 } from "@/lib/tablet-counter";
 import { canSettleCounter } from "@/lib/tablet-scene";
-import { parseScaleLine } from "@/lib/tablet-peripherals";
+import { parseScaleLine, peripheralLabel, type PeripheralLink } from "@/lib/tablet-peripherals";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { TabletAlert } from "./tablet-states";
 import { TabletButton } from "./ui/tablet-controls";
@@ -76,6 +76,8 @@ export function TabletCounterDesk({
   const [source, setSource] = useState<WeightSource | null>(null);
   const [stable, setStable] = useState(false);
   const [device, setDevice] = useState("电子秤未连接");
+  const [link, setLink] = useState<PeripheralLink>("disconnected");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -158,15 +160,19 @@ export function TabletCounterDesk({
       serial?: { requestPort: () => Promise<{ open: (options: { baudRate: number }) => Promise<void>; readable: ReadableStream<Uint8Array> | null }> };
     }).serial;
     if (!serial) {
+      setLink("error");
       setDevice("此浏览器不能打开串口。请手动录入重量。");
       return;
     }
+    setLink("connecting");
     try {
       const port = await serial.requestPort();
       await port.open({ baudRate: 9600 });
-      setDevice("电子秤已连接。未用真机验收。");
+      setLink("connected");
+      setDevice("串口已打开。未用真机验收。");
       const reader = port.readable?.getReader();
       if (!reader) {
+        setLink("error");
         setDevice("电子秤没有读数。请改为手动录入。");
         return;
       }
@@ -184,10 +190,12 @@ export function TabletCounterDesk({
           setReading(String(parsed.grams));
           setSource("serial");
           setStable(parsed.stable);
-          setDevice(parsed.stable ? "电子秤稳定" : "电子秤读数未稳定");
+          setLink("connected");
+          setDevice(parsed.stable ? "读数稳定" : "读数未稳定");
         }
       }
     } catch {
+      setLink("error");
       setDevice("电子秤没有连上。可以改为手动录入。");
     }
   }
@@ -439,7 +447,14 @@ export function TabletCounterDesk({
   return (
     <div className="tablet-counter">
       <section className="border border-border bg-bg-elevated" aria-label="官方价目">
-        {catalog.map((sku) => {
+        <input
+          className="min-h-11 w-full border-b border-border bg-background px-3"
+          value={query}
+          aria-label="搜索商品"
+          placeholder="搜索商品"
+          onChange={(event) => setQuery(event.target.value.trim())}
+        />
+        {catalog.filter((sku) => !query || sku.productName.includes(query) || sku.skuName.includes(query)).map((sku) => {
           const selected = sku.mpSkuId === skuId;
           const bound = mappings[sku.mpSkuId]?.mapped;
           return (
@@ -477,7 +492,7 @@ export function TabletCounterDesk({
           <span className="font-num min-w-12 text-center text-xl tabular-nums">{quantity}</span>
           <button type="button" className="min-w-11 border border-border" onClick={() => setQuantity((value) => value + 1)} aria-label="增加袋数">+</button>
         </div>
-        <p>重量来源：{weightSourceLabel(source)}。{device}</p>
+        <p>电子秤 {peripheralLabel(link)}。重量来源：{weightSourceLabel(source)}。{device}</p>
         <label className="flex flex-col gap-1 text-sm">
           单袋重量（克）
           <input
@@ -488,6 +503,7 @@ export function TabletCounterDesk({
               setReading(event.target.value);
               setSource("manual");
               setStable(true);
+              setLink("manual");
             }}
           />
         </label>
