@@ -149,6 +149,40 @@ describe("现场称重结算", () => {
     );
   });
 
+  it("模拟接口：断网、重复提交和库存不足", () => {
+    expect(classifyCreateResponse({ networkError: true, httpStatus: null, ok: false })).toBe(
+      "unconfirmed",
+    );
+    const lost = blockNewSale({
+      phase: "unconfirmed",
+      orderId: null,
+      reserveKey: "same-reserve",
+      shipKey: "same-ship",
+    });
+    expect(lost).toContain("不要再次扣库存");
+    expect(
+      blockNewSale({
+        phase: "open",
+        orderId: "order-1",
+        reserveKey: "same-reserve",
+        shipKey: "same-ship",
+      }),
+    ).toContain("不要重新开单");
+    const short = prepareCounterSettlement({
+      row: mapped,
+      quantityBags: 5,
+      lots: [{ ...lot, availableBags: 1 }],
+      customerId: "cust-1",
+      readingGrams: 227,
+      source: "manual",
+      stable: true,
+      roleCanWrite: true,
+    });
+    expect(short.ok).toBe(false);
+    if (short.ok) return;
+    expect(short.reason).toContain("没有足够");
+  });
+
   it("确认冲突可以继续，出库按预留和已发数量决定下一步", () => {
     expect(confirmCanContinue({ ok: false, message: "仅草稿订单可确认" })).toBe(true);
     expect(confirmCanContinue({ ok: false, message: "找不到订单" })).toBe(false);

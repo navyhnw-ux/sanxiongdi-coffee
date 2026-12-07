@@ -159,9 +159,9 @@ export function cachesToClear(names: readonly string[]): string[] {
 export function buildTabletManifest() {
   return {
     id: TABLET_SW_SCOPE,
-    name: "三兄弟咖啡 · 平板跟随",
-    short_name: "烘焙跟随",
-    description: "在线只读平板跟随。需要网络，不能离线写入。",
+    name: "三兄弟咖啡 · iPad 工作台",
+    short_name: "三兄弟咖啡",
+    description: "烘焙与门店工作台。断网时不会把未确认的写入当成成功。",
     lang: "zh-CN",
     start_url: TABLET_START_URL,
     scope: TABLET_SW_SCOPE,
@@ -184,7 +184,7 @@ export function tabletOfflineShellHtml(): string {
 <title>需要网络</title>
 <body style="font-family: sans-serif; padding: 24px; background: #f8f7f1; color: #241e19">
 <h1>需要网络</h1>
-<p>平板跟随这一版必须联网才能读取数据。不能离线写入。</p>
+<p>需要网络。未确认的结算、出库和放行不会记成成功。</p>
 <p>这里没有保存上一名用户的批次、曲线或库存。</p>
 </body>
 </html>`;

@@ -498,12 +498,12 @@ export function TabletGate({ children }: { children: React.ReactNode }) {
         <TabletAlert
           tone="info"
           title="未连接云端"
-          body="还没有云端会话。连接并登录后才能查看跟随数据。这里不会显示炉温。"
+          body="还没有云端会话。连接并登录后才能查看这个工作室的生产和库存。"
         />
       ) : null}
       {session.phase === "unauthenticated" ? (
         <section className="flex flex-col gap-3">
-          <TabletAlert tone="warning" title="未登录" body="请先登录后再查看跟随数据。" />
+          <TabletAlert tone="warning" title="未登录" body="请先登录后再使用工作台。" />
           <Link
             href={loginHref(pathname || "/tablet/home")}
             className="flex min-h-11 items-center justify-center rounded-lg bg-primary text-primary-foreground"
@@ -568,7 +568,7 @@ export function TabletGate({ children }: { children: React.ReactNode }) {
             <TabletAlert
               tone="warning"
               title="网络断开"
-              body="当前没有网络。已显示的数字不是最新炉温。"
+              body="当前没有网络。已显示的内容不是最新，未确认的写入不会记成成功。"
             />
           ) : null}
           {session.stale ? (

@@ -152,15 +152,15 @@ export function TabletInstallGuide() {
     >
       <h2 className="text-base font-medium">添加到主屏幕</h2>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary">
-        <li>在 iPad 上用 Safari 打开这个平板跟随页。</li>
+        <li>在 iPad 上用 Safari 打开这个工作台。</li>
         <li>点分享。</li>
         <li>点「添加到主屏幕」。</li>
       </ol>
       <p className="text-sm leading-relaxed text-text-secondary">
-        从主屏幕打开会进入平板跟随，不会打开电脑工作台首页。其他浏览器和其他系统的菜单位置不一样，不能把这三步当成它们也一样。
+        从主屏幕打开会进入 iPad 工作台，不会打开电脑工作台首页。其他浏览器的菜单位置不一样。
       </p>
       <p className="text-sm leading-relaxed text-text-secondary">
-        这一版必须有网络才能读取批次、曲线和库存。不能离线写入，也不能在没网时修改批次或库存。这不是 App Store 应用，也不是完全离线的工作端。
+        断网时可以看见上次读到的内容，但结算、放行和库存扣减在结果确认前不会记成成功。这不是 App Store 应用。
       </p>
     </section>
   );

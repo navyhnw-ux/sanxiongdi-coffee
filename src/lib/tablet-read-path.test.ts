@@ -44,7 +44,11 @@ describe("平板只读路径不会把快照写回云端", () => {
       listFiles(resolve(process.cwd(), "src/app/tablet")),
     );
     const sale = files.filter(
-      (file) => file.endsWith("tablet-counter-desk.tsx") || file.endsWith(`${join("orders", "page.tsx")}`),
+      (file) =>
+        file.endsWith("tablet-counter-desk.tsx") ||
+        file.endsWith("tablet-quality-desk.tsx") ||
+        file.endsWith(join("orders", "page.tsx")) ||
+        file.endsWith(join("quality", "page.tsx")),
     );
     const follow = files.filter((file) => !sale.includes(file));
     const sources = follow.map((file) => readFileSync(file, "utf8")).join("\n");
@@ -63,6 +67,7 @@ describe("平板只读路径不会把快照写回云端", () => {
     const saleSource = sale.map((file) => readFileSync(file, "utf8")).join("\n");
     expect(saleSource).toMatch(/\/api\/orders/);
     expect(saleSource).toMatch(/\/api\/shipments/);
+    expect(saleSource).toMatch(/\/api\/cupping-sessions/);
     expect(saleSource).not.toMatch(/\/api\/roast-batches/);
     expect(saleSource).not.toMatch(/localStorage|indexedDB/i);
   });

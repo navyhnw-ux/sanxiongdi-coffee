@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { CUPPING_QUALITY_DECISION_LABEL, type CuppingQualityDecision } from "@/domain/cupping";
+import { TabletQualityDesk } from "@/components/tablet/tablet-quality-desk";
 import { QUALITY_STATUS_LABEL } from "@/components/cupping/cupping-labels";
 import type { QualityStatus } from "@/domain/types";
 import { TabletGate, useTabletSession } from "@/components/tablet/tablet-session";
@@ -34,6 +34,8 @@ export default function TabletQualityPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showScores, setShowScores] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (session.phase !== "ready") return;
@@ -55,7 +57,7 @@ export default function TabletQualityPage() {
       }
     })();
     return () => controller.abort();
-  }, [session.phase]);
+  }, [session.phase, reloadKey]);
 
   return (
     <TabletGate>
@@ -70,7 +72,7 @@ export default function TabletQualityPage() {
           {showScores ? "隐藏分数" : "显示分数（仅工作室）"}
         </button>
       </div>
-      <p className="text-sm text-text-secondary">分数默认不公开。放行仍走既有杯测提交，此屏不代为打分。</p>
+      <p className="text-sm text-text-secondary">分数默认不出现在列表。评分和放行在本页提交，不离开平板。</p>
       {loading ? <TabletSkeleton /> : null}
       {error ? <TabletAlert tone="danger" title="杯测" body={error} /> : null}
       {!loading && rows.length === 0 ? (
@@ -99,14 +101,27 @@ export default function TabletQualityPage() {
                 {showScores ? (
                   <span className="font-num tabular-nums">{row.session.totalScore ?? "—"}</span>
                 ) : null}
-                <Link className="inline-flex min-h-11 items-center" href={`/production/cupping/${row.session.id}`}>
-                  打开杯测
-                </Link>
+                <button
+                  type="button"
+                  className="min-h-11 border border-border px-3"
+                  onClick={() => setOpenId(row.session.id)}
+                >
+                  {row.session.status === "submitted" ? "查看" : "评分放行"}
+                </button>
               </span>
             </li>
           ))}
         </ul>
       )}
+      {openId ? (
+        <TabletQualityDesk
+          sessionId={openId}
+          onSubmitted={() => {
+            setOpenId(null);
+            setReloadKey((value) => value + 1);
+          }}
+        />
+      ) : null}
     </TabletGate>
   );
 }
