@@ -275,17 +275,31 @@ body {
 .sku {
   display: inline-flex;
   width: auto;
-  margin: 0;
+  margin: 0 8px 8px 0;
+  min-height: 64px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #795548;
+  font-size: 26px;
+  line-height: 64px;
+}
+
+.chip.on {
+  border-bottom-color: #173f35;
+  background: transparent;
+  color: #173f35;
+}
+
+.sku {
   min-height: 72px;
   padding: 0 20px;
   border: 1px solid #deded5;
-  background: transparent;
   color: #173f35;
-  font-size: 24px;
   line-height: 72px;
 }
 
-.chip.on,
 .sku.on {
   border-color: #173f35;
   background: #173f35;
@@ -513,10 +527,15 @@ body {
 }
 
 taro-button-core.btn,
-taro-button-core.chip.on,
 taro-button-core.sku.on {
   color: #f7f5ef;
   background: #173f35;
+}
+
+taro-button-core.chip.on {
+  color: #173f35;
+  background: transparent;
+  border-bottom: 2px solid #173f35;
 }
 
 taro-button-core.btn-secondary,
@@ -538,6 +557,24 @@ taro-button-core.search-go {
 
 .page {
   opacity: 1;
+}
+
+.shelf-line {
+  padding-top: 36px;
+  padding-bottom: 36px;
+}
+
+.text-link {
+  display: inline-block;
+  margin: 0 0 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip,
+  .text-link,
+  .menu-row {
+    transition: color 160ms ease, border-color 160ms ease;
+  }
 }
 
 taro-button-core.btn[disabled],

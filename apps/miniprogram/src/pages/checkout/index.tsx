@@ -2,7 +2,7 @@ import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
 import { Empty, PageHeading, ServerPrice } from "../../components/ui";
-import { gateCheckout } from "../../domain/failure";
+import { gateCheckout, submitOutcome } from "../../domain/failure";
 import { retryLeavesOrderUnconfirmed } from "../../domain/product-media";
 import { describePayment } from "../../domain/payment-copy";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
@@ -19,10 +19,6 @@ type CheckoutAttempt = {
     expectedTotalMinor: number;
   };
 };
-
-const rejectedOrderCodes = new Set([
-  "PRICE_CHANGED", "INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "ADDRESS_REQUIRED",
-]);
 
 function attemptStorageKey(accountId: string) {
   return `mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`;
@@ -167,7 +163,10 @@ export default function CheckoutPage() {
       if (!value?.order?.id) throw new Error("订单结果缺少编号");
       orderId = value.order.id;
     } catch (cause) {
-      if (cause instanceof ApiError && rejectedOrderCodes.has(cause.code)) {
+      const code = cause instanceof ApiError ? cause.code : "NETWORK";
+      const outcome = submitOutcome(code);
+      const detail = cause instanceof Error ? cause.message : "请求失败";
+      if (outcome === "reload-quote") {
         try {
           Taro.removeStorageSync(storageKey);
         } catch {
@@ -175,9 +174,12 @@ export default function CheckoutPage() {
           return;
         }
         setAttempt(null);
-        await load(cause.code === "PRICE_CHANGED" ? "价格已更新，请核对最新应付金额后再提交。" : cause.message);
+        await load(detail);
+      } else if (outcome === "sign-in") {
+        setError("登录已失效。请重新登录，并先到订单列表看有没有这一笔。");
+      } else if (outcome === "check-orders") {
+        setError(detail);
       } else {
-        const detail = cause instanceof Error ? cause.message : "请求失败";
         setError(retryLeavesOrderUnconfirmed(detail));
       }
       return;

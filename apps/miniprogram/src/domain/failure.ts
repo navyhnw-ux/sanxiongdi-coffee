@@ -54,6 +54,18 @@ export function serverTotalWins(clientMinor: number, serverMinor: number): { cha
   return { changed: clientMinor !== serverMinor, minor: serverMinor };
 }
 
+export type SubmitOutcome = "reload-quote" | "sign-in" | "check-orders" | "unconfirmed";
+
+/** 登录失效和报价拒绝不能写成“也许已经下单”。断网才保持不确定。 */
+export function submitOutcome(code: string): SubmitOutcome {
+  if (code === "PRICE_CHANGED" || code === "INSUFFICIENT_STOCK" || code === "PRODUCT_UNAVAILABLE" || code === "ADDRESS_REQUIRED") {
+    return "reload-quote";
+  }
+  if (code === "UNAUTHENTICATED" || code === "SESSION_EXPIRED") return "sign-in";
+  if (code === "IDEMPOTENCY_MISMATCH") return "check-orders";
+  return "unconfirmed";
+}
+
 export type SubmitGate = "busy" | "reopen" | "login" | "stale-cart" | "ready" | "blocked";
 
 export function gateCheckout(input: {

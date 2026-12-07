@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { availableFlavorGroups, configureBrandCatalog, filterShelf, presentShelf, resetBrandCatalog, type BrandEntry } from "./brand-shelf.ts";
 import { readCatalogIntent } from "./catalog-intent.ts";
-import { explainFailure, gateCheckout, serverTotalWins } from "./failure.ts";
+import { explainFailure, gateCheckout, serverTotalWins, submitOutcome } from "./failure.ts";
 import { describePayment } from "./payment-copy.ts";
 
 describe("request failures", () => {
@@ -40,6 +40,12 @@ describe("request failures", () => {
     assert.equal(gateCheckout({
       inFlight: false, completed: false, loggedIn: true, hasAttempt: false, cartMatchesQuote: false, sellable: true, hasAddress: true,
     }), "stale-cart");
+    assert.equal(submitOutcome("PRICE_CHANGED"), "reload-quote");
+    assert.equal(submitOutcome("INSUFFICIENT_STOCK"), "reload-quote");
+    assert.equal(submitOutcome("SESSION_EXPIRED"), "sign-in");
+    assert.equal(submitOutcome("IDEMPOTENCY_MISMATCH"), "check-orders");
+    assert.equal(submitOutcome("NETWORK"), "unconfirmed");
+    assert.equal(submitOutcome("TIMEOUT"), "unconfirmed");
   });
 });
 

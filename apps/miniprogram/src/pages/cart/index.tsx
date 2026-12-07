@@ -2,7 +2,7 @@ import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
 import { Empty, PageHeading, ServerPrice } from "../../components/ui";
-import { api, type PreviewValue } from "../../services/api";
+import { ApiError, api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
 import { loadSession } from "../../services/session";
 
@@ -28,6 +28,9 @@ export default function CartPage() {
         }),
       );
     } catch (cause) {
+      if (cause instanceof ApiError && (cause.code === "UNAUTHENTICATED" || cause.code === "SESSION_EXPIRED")) {
+        setLoggedIn(false);
+      }
       setError(cause instanceof Error ? cause.message : "试算失败");
     }
   }
@@ -47,12 +50,14 @@ export default function CartPage() {
       {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
+        const issue = preview?.issues.find((item) => item.skuId === line.skuId);
         return (
           <View className="line" key={line.skuId}>
             <View className="line-copy">
               <Text className="line-name">{line.productName}</Text>
               <Text className="muted">{line.skuName}</Text>
-              <ServerPrice text={priced?.lineTotalText || line.unitPriceText} />
+              {priced ? <ServerPrice text={priced.lineTotalText} /> : <Text className="muted">{loggedIn ? "金额待服务端报价" : "登录后报价"}</Text>}
+              {issue ? <Text className="warning">{issue.message}</Text> : null}
             </View>
             <View className="stepper">
               <Button className="stepper-btn" onClick={() => change(line.skuId, line.quantity - 1)}>

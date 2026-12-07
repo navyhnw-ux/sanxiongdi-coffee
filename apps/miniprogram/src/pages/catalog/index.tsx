@@ -143,9 +143,9 @@ export default function CatalogPage() {
       {visible.map((row) => (
         <View key={row.id}>
           <ShelfLine row={row} onClick={() => Taro.navigateTo({ url: openShelf(row) })} />
-          <Button className={picked.includes(row.id) ? "chip on" : "chip"} onClick={() => toggle(row.id)}>
+          <Text className="text-link" onClick={() => toggle(row.id)}>
             {picked.includes(row.id) ? "取消对比" : "加入对比"}
-          </Button>
+          </Text>
         </View>
       ))}
       <View className="dock">
