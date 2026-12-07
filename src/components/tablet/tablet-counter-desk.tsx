@@ -477,8 +477,20 @@ export function TabletCounterDesk({
           );
         })}
       </section>
-      <section className="tablet-counter-panel tablet-counter-pay">
-        <h1 className="text-lg font-medium">{row ? `${row.productName} ${row.skuName}` : "选择规格"}</h1>
+      <section className="tablet-counter-panel" aria-label="称重与规格">
+        <h1 className="text-lg font-medium">{row ? row.productName : "选择规格"}</h1>
+        <div className="flex flex-wrap gap-2">
+          {catalog.filter((sku) => row && sku.productName === row.productName).map((sku) => (
+            <button
+              key={sku.mpSkuId}
+              type="button"
+              className={sku.mpSkuId === skuId ? "tablet-button is-primary" : "tablet-button"}
+              onClick={() => setSkuId(sku.mpSkuId)}
+            >
+              {sku.skuName}
+            </button>
+          ))}
+        </div>
         {row ? (
           <p className="font-num text-2xl tabular-nums">
             {formatCnyMinor(row.priceMinor * quantity)}
@@ -523,6 +535,8 @@ export function TabletCounterDesk({
             填入标称净含量（模拟）
           </button>
         </div>
+      </section>
+      <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">
         {weight && !weight.ok ? <TabletAlert tone="warning" title="重量" body={weight.reason} /> : null}
         {mapError ? <TabletAlert tone="info" title="规格绑定" body={mapError} /> : null}
         {!session.online ? <TabletAlert tone="warning" title="网络断开" body="现在不能结算，也不会显示支付成功。" /> : null}

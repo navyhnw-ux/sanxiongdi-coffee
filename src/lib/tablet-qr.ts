@@ -1,5 +1,5 @@
 import { create } from "qrcode";
-import { findMenuProduct } from "@/domain/mp/menu-catalog";
+import { resolveOfficialProductId } from "@/lib/tablet-catalog-adapter";
 
 const SECRET = /配比|生豆|曲线|RoR|排产/;
 
@@ -16,8 +16,9 @@ export function publicQrPayload(kind: "trace" | "product" | "order", value: stri
     return { ok: true, payload: token };
   }
   if (kind === "product") {
-    if (!findMenuProduct(token)) return { ok: false, reason: "暂无记录" };
-    return { ok: true, payload: `pages/product/index?id=${token}` };
+    const productId = resolveOfficialProductId(token);
+    if (!productId) return { ok: false, reason: "暂无记录" };
+    return { ok: true, payload: `pages/product/index?id=${productId}` };
   }
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) return { ok: false, reason: "暂无记录" };
   return { ok: true, payload: `pages/order-detail/index?id=${token}` };

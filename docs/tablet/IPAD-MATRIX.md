@@ -12,7 +12,8 @@
 | `/tablet/inventory` | 全部 | 生豆、熟豆只读 | 已有 | 不在客户端做成本核算 |
 | `/tablet/packaging` | 可写 | 包装与成品 | 已有 | 沿用包装表单 |
 | `/tablet/quality` | 可写可看，只读不可提交 | 列表、评分、放行确认 | 部分 | 未登录看不到提交表。Staging 会话 NOT TESTED |
-| `/tablet/counter` | 可写 | 官方价目、重量、结算、失败后先查单 | 部分 | 未绑定规格不能结算。建单幂等键 BLOCKED，由 Codex 接 |
+| `/tablet/counter` | 可写 | 左商品搜索、中称重规格、右订单结算 | 部分 | 导航在横屏收到顶栏。未绑定不能结算 |
+| `/tablet/stock` | 可写 | 待烘领料、生豆入库 | 部分 | 走现有领料和入库接口。成品扣减仍在称重 |
 | `/tablet/orders` | 可写确认草稿 | 现场订单、预烘焙入口 | 部分 | 不标记支付成功 |
 | `/tablet/preorders` | 可写 | 接单与发货 | 已有 | 沿用商户接口 |
 | `/tablet/scan` | 全部 | 短码查询、追溯标签 | 部分 | 无记录写「暂无记录」。真机扫码 NOT TESTED |

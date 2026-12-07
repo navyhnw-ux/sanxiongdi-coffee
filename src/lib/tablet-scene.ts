@@ -48,6 +48,7 @@ export function tabletNav(scene: TabletScene, role: StudioRole | null = null): T
     { href: "/tablet/roast", label: "烘焙" },
     { href: "/tablet/batches", label: "批次" },
     { href: "/tablet/inventory", label: "库存" },
+    { href: "/tablet/stock", label: "领料入库" },
     { href: "/tablet/packaging", label: "包装" },
     { href: "/tablet/quality", label: "杯测" },
   ];
