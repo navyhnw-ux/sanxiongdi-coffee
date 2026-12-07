@@ -1,0 +1,606 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { listOfficialMenuSkus } from "@/domain/mp/catalog-map";
+import { findMenuSku } from "@/domain/mp/menu-catalog";
+import { formatCnyMinor } from "@/domain/mp/money";
+import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
+import { createStableIdempotencyKey } from "@/lib/idempotency-key";
+import {
+  COUNTER_PAYMENT_LABEL,
+  COUNTER_PAYMENT_STATUS,
+  reconcileUnconfirmedCreate,
+  assessBagWeight,
+  blockNewSale,
+  classifyCreateResponse,
+  confirmCanContinue,
+  counterOrderNotes,
+  nextSettlementStep,
+  prepareCounterSettlement,
+  weightSourceLabel,
+  type CounterAttempt,
+  type MenuMappingRow,
+  type ReleasedLot,
+  type WeightSource,
+} from "@/lib/tablet-counter";
+import { canSettleCounter } from "@/lib/tablet-scene";
+import { parseScaleLine, peripheralLabel, type PeripheralLink } from "@/lib/tablet-peripherals";
+import { DemoBadge } from "@/components/ui/demo-badge";
+import { TabletAlert } from "./tablet-states";
+import { TabletButton } from "./ui/tablet-controls";
+import { useTabletSession } from "./tablet-session";
+
+type CustomerOpt = { id: string; name: string; isDemo: boolean };
+
+const ATTEMPT_KEY = "tablet-counter-attempt";
+
+function readAttempt(): CounterAttempt | null {
+  try {
+    const raw = sessionStorage.getItem(ATTEMPT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CounterAttempt;
+    if (!parsed || typeof parsed.phase !== "string") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeAttempt(attempt: CounterAttempt | null) {
+  try {
+    if (!attempt) sessionStorage.removeItem(ATTEMPT_KEY);
+    else sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempt));
+  } catch {
+    /* 无本地存储时只靠当前页面阻止连点 */
+  }
+}
+
+export function TabletCounterDesk({
+  customers,
+  lots,
+  initialSkuId,
+}: {
+  customers: CustomerOpt[];
+  lots: ReleasedLot[];
+  initialSkuId?: string;
+}) {
+  const session = useTabletSession();
+  const catalog = useMemo(() => listOfficialMenuSkus(), []);
+  const [mappings, setMappings] = useState<Record<string, MenuMappingRow>>({});
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [skuId, setSkuId] = useState(initialSkuId && findMenuSku(initialSkuId) ? initialSkuId : catalog[0]?.mpSkuId ?? "");
+  const [quantity, setQuantity] = useState(1);
+  const [customerId, setCustomerId] = useState(customers.find((item) => !item.isDemo)?.id ?? "");
+  const [reading, setReading] = useState("");
+  const [source, setSource] = useState<WeightSource | null>(null);
+  const [stable, setStable] = useState(false);
+  const [device, setDevice] = useState("电子秤未连接");
+  const [link, setLink] = useState<PeripheralLink>("disconnected");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<CounterAttempt | null>(null);
+  const [allowSameKeyRetry, setAllowSameKeyRetry] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAttempt(readAttempt()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/studio/mp-catalog/mappings", {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const body = (await response.json()) as {
+          ok?: boolean;
+          value?: { items?: MenuMappingRow[]; note?: string };
+          error?: { message?: string };
+        };
+        if (!response.ok || !body.ok) {
+          setMapError(body.error?.message || body.value?.note || "规格绑定没有读到。未绑定的规格不能结算。");
+          return;
+        }
+        const next: Record<string, MenuMappingRow> = {};
+        for (const item of body.value?.items ?? []) next[item.mpSkuId] = item;
+        setMappings(next);
+        setMapError(body.value?.note ?? null);
+      } catch {
+        if (!controller.signal.aborted) setMapError("规格绑定没有读到。未绑定的规格不能结算。");
+      }
+    })();
+    return () => controller.abort();
+  }, []);
+
+  const row = useMemo<MenuMappingRow | null>(() => {
+    const menu = findMenuSku(skuId);
+    if (!menu) return null;
+    const bound = mappings[skuId];
+    return {
+      mpSkuId: menu.skuId,
+      productName: menu.product.name,
+      skuName: menu.name,
+      netWeightGrams: menu.netWeightGrams,
+      unitLabel: menu.unitLabel,
+      priceMinor: menu.priceMinor,
+      mapped: Boolean(bound?.mapped && bound.internalSkuId),
+      internalProductId: bound?.internalProductId ?? null,
+      internalSkuId: bound?.internalSkuId ?? null,
+    };
+  }, [mappings, skuId]);
+
+  const readingGrams = reading.trim() === "" ? null : Number(reading);
+  const weight = row
+    ? assessBagWeight({
+        netWeightGrams: row.netWeightGrams,
+        readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
+        source,
+        stable: source === "serial" ? stable : true,
+      })
+    : null;
+  const prepared = prepareCounterSettlement({
+    row,
+    quantityBags: quantity,
+    lots,
+    customerId,
+    readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
+    source,
+    stable: source === "serial" ? stable : true,
+    roleCanWrite: canSettleCounter(session.role) && session.phase === "ready" && session.online,
+  });
+  const blocked = blockNewSale(attempt);
+
+  async function connectScale() {
+    const serial = (navigator as Navigator & {
+      serial?: { requestPort: () => Promise<{ open: (options: { baudRate: number }) => Promise<void>; readable: ReadableStream<Uint8Array> | null }> };
+    }).serial;
+    if (!serial) {
+      setLink("error");
+      setDevice("此浏览器不能打开串口。请手动录入重量。");
+      return;
+    }
+    setLink("connecting");
+    try {
+      const port = await serial.requestPort();
+      await port.open({ baudRate: 9600 });
+      setLink("connected");
+      setDevice("串口已打开。未用真机验收。");
+      const reader = port.readable?.getReader();
+      if (!reader) {
+        setLink("error");
+        setDevice("电子秤没有读数。请改为手动录入。");
+        return;
+      }
+      const decoder = new TextDecoder();
+      let carry = "";
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        carry += decoder.decode(chunk.value, { stream: true });
+        const lines = carry.split(/\r?\n/);
+        carry = lines.pop() ?? "";
+        for (const line of lines) {
+          const parsed = parseScaleLine(line);
+          if (!parsed) continue;
+          setReading(String(parsed.grams));
+          setSource("serial");
+          setStable(parsed.stable);
+          setLink("connected");
+          setDevice(parsed.stable ? "读数稳定" : "读数未稳定");
+        }
+      }
+    } catch {
+      setLink("error");
+      setDevice("电子秤没有连上。可以改为手动录入。");
+    }
+  }
+
+  function remember(next: CounterAttempt | null) {
+    setAttempt(next);
+    writeAttempt(next);
+  }
+
+  async function lookupAttempt() {
+    if (!attempt?.clientKey || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/orders", { cache: "no-store" });
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        value?: Array<{ id: string; notes: string | null }>;
+      } | null;
+      const decision = reconcileUnconfirmedCreate({
+        clientKey: attempt.clientKey,
+        queryOk: response.ok && body?.ok === true,
+        orders: body?.value ?? [],
+      });
+      if (decision.action === "resume") {
+        const open: CounterAttempt = { ...attempt, phase: "open", orderId: decision.orderId };
+        remember(open);
+        setAllowSameKeyRetry(false);
+        setError("已找到原来的订单。请继续这一单，不要新开。");
+        return;
+      }
+      if (decision.action === "hold") {
+        setAllowSameKeyRetry(false);
+        setError(decision.reason);
+        return;
+      }
+      setAllowSameKeyRetry(true);
+      setError("列表里没有这个请求号。只有确认没有原单后，才可以用同一请求号再试。");
+    } catch {
+      setError("订单列表没有读到。先不要再开一单。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function settle() {
+    if (busy) return;
+    const stop = blockNewSale(attempt);
+    if (stop) {
+      setError(stop);
+      return;
+    }
+    const plan = prepareCounterSettlement({
+      row,
+      quantityBags: quantity,
+      lots,
+      customerId,
+      readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
+      source,
+      stable: source === "serial" ? stable : true,
+      roleCanWrite: canSettleCounter(session.role) && session.phase === "ready" && session.online,
+    });
+    if (!plan.ok || !source) {
+      setError(plan.ok ? "还没有重量。" : plan.reason);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setReceipt(null);
+    const pending: CounterAttempt = attempt?.clientKey
+      ? { ...attempt, phase: "creating" }
+      : {
+          phase: "creating",
+          orderId: null,
+          clientKey: createStableIdempotencyKey("tablet-req"),
+          reserveKey: createStableIdempotencyKey("tablet-reserve"),
+          shipKey: createStableIdempotencyKey("tablet-ship"),
+        };
+    remember(pending);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          customerId,
+          notes: counterOrderNotes({
+            productName: plan.quote.productName,
+            skuName: plan.quote.skuName,
+            quantityBags: plan.quote.quantityBags,
+            readingGrams: Number(reading),
+            source,
+            lotCode: plan.lot.lotCode,
+            clientKey: pending.clientKey,
+          }),
+          items: [
+            {
+              skuId: plan.quote.internalSkuId,
+              quantityBags: plan.quote.quantityBags,
+              unitPriceMinor: plan.quote.unitPriceMinor,
+            },
+          ],
+          isDemo: false,
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        value?: { order?: { id?: string } };
+        error?: { code?: string; message?: string };
+      } | null;
+      const outcome = classifyCreateResponse({
+        networkError: false,
+        httpStatus: response.status,
+        ok: body?.ok === true,
+      });
+      if (outcome !== "created" || !body?.value?.order?.id) {
+        const failed = outcome === "rejected";
+        remember(failed ? { ...pending, phase: "failed" } : { ...pending, phase: "unconfirmed" });
+        setError(
+          failed
+            ? explainDomainError(body?.error?.code, body?.error?.message) || explainHttpFailure(response.status)
+            : "结算结果未确认。请到现场订单核对，不要再次提交。",
+        );
+        return;
+      }
+      const orderId = body.value.order.id;
+      const open: CounterAttempt = { ...pending, phase: "open", orderId };
+      remember(open);
+      await continueOpen(open, plan.quote.quantityBags, plan.lot.id, plan.quote.productName);
+    } catch {
+      remember({ ...pending, phase: "unconfirmed" });
+      setError("网络断开，结算结果未确认。请到现场订单核对，不要再次提交。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function continueOpen(
+    current: CounterAttempt,
+    quantityBags: number,
+    finishedLotId: string,
+    productName: string,
+  ) {
+    if (!current.orderId) return;
+    const detailRes = await fetch(`/api/orders/${current.orderId}`, { cache: "no-store" });
+    const detail = (await detailRes.json()) as {
+      ok?: boolean;
+      value?: {
+        order: { status: "draft" | "confirmed" | "partially_shipped" | "completed" | "cancelled" };
+        items: Array<{ id: string; reservedBags: number; shippedBags: number }>;
+      };
+      error?: { message?: string };
+    };
+    if (!detailRes.ok || !detail.ok || !detail.value) {
+      setError(detail.error?.message || "订单已建立，但明细没有读到。请到现场订单核对。");
+      return;
+    }
+    const item = detail.value.items[0];
+    if (!item) {
+      setError("订单没有商品行。请到现场订单核对，不要重新开单。");
+      return;
+    }
+    const step = nextSettlementStep({
+      orderStatus: detail.value.order.status,
+      reservedBags: item.reservedBags,
+      shippedBags: item.shippedBags,
+      quantityBags,
+    });
+    if (typeof step !== "string") {
+      setError(step.blocked);
+      return;
+    }
+    if (step === "done") {
+      remember({ ...current, phase: "settled" });
+      setReceipt(`${productName} 已出库。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`);
+      return;
+    }
+    if (step === "confirm") {
+      const confirmRes = await fetch(`/api/orders/${current.orderId}/confirm`, { method: "POST" });
+      const confirmBody = (await confirmRes.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: { message?: string };
+      } | null;
+      if (!confirmCanContinue({ ok: confirmBody?.ok === true, message: confirmBody?.error?.message ?? "" })) {
+        setError(confirmBody?.error?.message || "订单确认失败。请到现场订单核对。");
+        return;
+      }
+    }
+    if (step === "ship") {
+      setError("这一单已经预留。出库编号不在本屏，不会再次扣库存。请到现场订单核对。");
+      return;
+    }
+    if (step === "confirm" || step === "reserve") {
+      const reserveRes = await fetch(`/api/orders/${current.orderId}/reserve`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          orderItemId: item.id,
+          finishedLotId,
+          quantityBags,
+          idempotencyKey: current.reserveKey,
+        }),
+      });
+      const reserveBody = (await reserveRes.json().catch(() => null)) as {
+        ok?: boolean;
+        value?: { reservationId?: string };
+        error?: { code?: string; message?: string };
+      } | null;
+      if (!reserveRes.ok || !reserveBody?.ok || !reserveBody.value?.reservationId) {
+        setError(
+          explainDomainError(reserveBody?.error?.code, reserveBody?.error?.message) ||
+            "预留没有完成。库存未扣减。请核对后用同一单继续，不要重新开单。",
+        );
+        return;
+      }
+      const shipRes = await fetch("/api/shipments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          orderId: current.orderId,
+          lines: [
+            {
+              orderItemId: item.id,
+              finishedLotId,
+              reservationId: reserveBody.value.reservationId,
+              quantityBags,
+            },
+          ],
+          idempotencyKey: current.shipKey,
+          notes: "现场出库",
+          isDemo: false,
+        }),
+      });
+      const shipBody = (await shipRes.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: { code?: string; message?: string };
+      } | null;
+      if (!shipRes.ok || !shipBody?.ok) {
+        setError(
+          explainDomainError(shipBody?.error?.code, shipBody?.error?.message) ||
+            "出库没有完成。请用同一单继续，不要重新开单。",
+        );
+        return;
+      }
+    }
+    remember({ ...current, phase: "settled" });
+    setReceipt(`${productName} 已出库。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`);
+  }
+
+  return (
+    <div className="tablet-counter">
+      <section className="border border-border bg-bg-elevated" aria-label="官方价目">
+        <input
+          className="min-h-11 w-full border-b border-border bg-background px-3"
+          value={query}
+          aria-label="搜索商品"
+          placeholder="搜索商品"
+          onChange={(event) => setQuery(event.target.value.trim())}
+        />
+        {catalog.filter((sku) => !query || sku.productName.includes(query) || sku.skuName.includes(query)).map((sku) => {
+          const selected = sku.mpSkuId === skuId;
+          const bound = mappings[sku.mpSkuId]?.mapped;
+          return (
+            <button
+              key={sku.mpSkuId}
+              type="button"
+              className={selected ? "tablet-sku-row is-selected" : "tablet-sku-row"}
+              aria-pressed={selected}
+              onClick={() => setSkuId(sku.mpSkuId)}
+            >
+              <span>
+                {sku.productName}
+                <small> {sku.skuName}</small>
+              </span>
+              <span className="font-num tabular-nums">
+                {formatCnyMinor(sku.priceMinor)}
+                {bound ? "" : " · 未绑定"}
+              </span>
+            </button>
+          );
+        })}
+      </section>
+      <section className="tablet-counter-panel" aria-label="称重与规格">
+        <h1 className="text-lg font-medium">{row ? row.productName : "选择规格"}</h1>
+        <div className="flex flex-wrap gap-2">
+          {catalog.filter((sku) => row && sku.productName === row.productName).map((sku) => (
+            <button
+              key={sku.mpSkuId}
+              type="button"
+              className={sku.mpSkuId === skuId ? "tablet-button is-primary" : "tablet-button"}
+              onClick={() => setSkuId(sku.mpSkuId)}
+            >
+              {sku.skuName}
+            </button>
+          ))}
+        </div>
+        {row ? (
+          <p className="font-num text-2xl tabular-nums">
+            {formatCnyMinor(row.priceMinor * quantity)}
+            <span className="ml-2 text-sm text-text-secondary">
+              {quantity} {row.unitLabel} · 标称 {row.netWeightGrams} g
+            </span>
+          </p>
+        ) : null}
+        <div className="flex gap-2">
+          <button type="button" className="min-w-11 border border-border" onClick={() => setQuantity((value) => Math.max(1, value - 1))} aria-label="减少袋数">−</button>
+          <span className="font-num min-w-12 text-center text-xl tabular-nums">{quantity}</span>
+          <button type="button" className="min-w-11 border border-border" onClick={() => setQuantity((value) => value + 1)} aria-label="增加袋数">+</button>
+        </div>
+        <p>电子秤 {peripheralLabel(link)}。重量来源：{weightSourceLabel(source)}。{device}</p>
+        <label className="flex flex-col gap-1 text-sm">
+          单袋重量（克）
+          <input
+            className="border border-border bg-background px-3 tabular-nums"
+            inputMode="decimal"
+            value={reading}
+            onChange={(event) => {
+              setReading(event.target.value);
+              setSource("manual");
+              setStable(true);
+              setLink("manual");
+            }}
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="border border-border px-3" onClick={() => void connectScale()}>连接电子秤</button>
+          <button
+            type="button"
+            className="border border-border px-3"
+            onClick={() => {
+              if (!row) return;
+              setReading(String(row.netWeightGrams));
+              setSource("simulator");
+              setStable(true);
+              setDevice("模拟读数，不是电子秤。");
+            }}
+          >
+            填入标称净含量（模拟）
+          </button>
+        </div>
+      </section>
+      <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">
+        {weight && !weight.ok ? <TabletAlert tone="warning" title="重量" body={weight.reason} /> : null}
+        {mapError ? <TabletAlert tone="info" title="规格绑定" body={mapError} /> : null}
+        {!session.online ? <TabletAlert tone="warning" title="网络断开" body="现在不能结算，也不会显示支付成功。" /> : null}
+        <label className="flex flex-col gap-1 text-sm">
+          顾客
+          <select className="border border-border bg-background px-3" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+            <option value="">选择顾客</option>
+            {customers.map((customer) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {customers.find((item) => item.id === customerId)?.isDemo ? <DemoBadge /> : null}
+        <p>
+          收款 {COUNTER_PAYMENT_STATUS} · {COUNTER_PAYMENT_LABEL}
+        </p>
+        {error ? <TabletAlert tone="danger" title="结算没有完成" body={error} /> : null}
+        {blocked ? <TabletAlert tone="warning" title="不能再开一单" body={blocked} /> : null}
+        {attempt?.phase === "unconfirmed" ? (
+          <TabletButton busy={busy} onClick={() => void lookupAttempt()}>查询这一单是否已建立</TabletButton>
+        ) : null}
+        {allowSameKeyRetry ? (
+          <TabletButton
+            busy={busy}
+            onClick={() => {
+              if (!attempt) return;
+              remember({ ...attempt, phase: "failed" });
+              setAllowSameKeyRetry(false);
+            }}
+          >
+            已核对没有原单，准备用同一请求号重试
+          </TabletButton>
+        ) : null}
+        {receipt ? <TabletAlert tone="info" title="出库已记录" body={receipt} /> : null}
+        {!prepared.ok && !blocked ? <p className="text-sm text-text-secondary">{prepared.reason}</p> : null}
+        <TabletButton
+          tone="primary"
+          busy={busy}
+          disabled={Boolean(blocked) || !prepared.ok}
+          onClick={() => void settle()}
+        >
+          结算并出库
+        </TabletButton>
+        {attempt?.phase === "open" && attempt.orderId ? (
+          <button
+            type="button"
+            className="border border-border"
+            disabled={busy}
+            onClick={() => {
+              if (!row) return;
+              setBusy(true);
+              void continueOpen(attempt, quantity, lots.find((lot) => lot.skuId === row.internalSkuId)?.id ?? "", row.productName).finally(() => setBusy(false));
+            }}
+          >
+            继续这一单
+          </button>
+        ) : null}
+        {attempt?.phase === "settled" ? (
+          <button type="button" className="border border-border" onClick={() => remember(null)}>下一单</button>
+        ) : null}
+        <Link href="/tablet/orders" className="inline-flex min-h-11 items-center">核对现场订单</Link>
+      </section>
+    </div>
+  );
+}
