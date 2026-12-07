@@ -52,3 +52,5 @@ PR #19 的候选版本以实际提交 SHA 为准。每次验收记录 SHA、环�
 受保护的测试预览须同时配置 `MP_QA_ENTRY_KEY` 和 `MP_QA_PUBLIC_READ_KEY`，两个值分别生成，各为 32 字节随机十六进制，互不相同。前者仅通过安全渠道给获准的 Staging 测试人员，在请求中使用 `X-MP-QA-Entry-Key`。后者只放在服务端 BFF 和 Staging 网关。测试客户端不得打包凭据，正式预览和正式站不设置这两个变量。
 
 先配置明确的 Staging HTTPS `MP_CLOUD_GATEWAY_URL`。浏览器 CORS 预检可通过，但匿名、错误凭据或只提交内部网关凭据的实际 API 请求均返回 401，配置不全返回 503。有效入口凭据随后才进入业务授权与云端转发；即使网关缺失，QA 入口也不展示静态备用目录。验证后再绑定测试店铺和放行库存。
+
+分支预览验收时先请求 `/api/mp/v1/catalog/products` 和 `/api/mp/v1/content/home`：匿名、错误凭据和只带网关密钥均须返回 401；有效入口凭据在未绑定店铺时可到达 Staging 并返回 `CATALOG_UNAVAILABLE` 503。保留这组 HTTP 证据后，按顺序准备库存与绑定。
