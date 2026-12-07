@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { classifyScan, parseScaleLine, pushScannerKey, tracePrintJob } from "./tablet-peripherals";
+
+describe("平板外设解析", () => {
+  it("解析克和千克，并区分不稳定读数", () => {
+    expect(parseScaleLine("ST,GS,  227.4 g")).toMatchObject({ grams: 227.4, stable: true });
+    expect(parseScaleLine("US,GS, 0.454 kg")).toMatchObject({ grams: 454, stable: false });
+    expect(parseScaleLine("227")).toMatchObject({ grams: 227, stable: true });
+    expect(parseScaleLine("0 g")).toBeNull();
+    expect(parseScaleLine("not-a-scale")).toBeNull();
+  });
+
+  it("扫码枪快速回车才提交，慢速按键清空缓冲", () => {
+    let buffer = "";
+    for (const key of ["A", "B", "C", "D"]) {
+      buffer = pushScannerKey(buffer, key, 20).buffer;
+    }
+    const emitted = pushScannerKey(buffer, "Enter", 30);
+    expect(emitted.emit).toBe("ABCD");
+    expect(pushScannerKey("ABCDEFGH", "Z", 500).buffer).toBe("Z");
+  });
+
+  it("追溯码、规格码和未知码分开", () => {
+    expect(classifyScan("abCDEfghijklmnopqrstuv").kind).toBe("trace");
+    expect(classifyScan("rock_blend_1_227")).toEqual({ kind: "sku", code: "rock_blend_1_227" });
+    expect(classifyScan("你好").kind).toBe("unknown");
+  });
+
+  it("没有合格追溯码时不能打印", () => {
+    expect(tracePrintJob("")).toEqual({ status: "blocked", reason: "暂无记录" });
+    expect(tracePrintJob("short")).toEqual({ status: "blocked", reason: "暂无记录" });
+    expect(tracePrintJob("abCDEfghijklmnopqrstuv").status).toBe("ready");
+  });
+});

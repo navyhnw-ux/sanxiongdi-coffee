@@ -1,11 +1,12 @@
 /**
  * /tablet 专用 PWA 策略。
- * 颜色字面量对齐 globals.css：--primary #314235，--background #f8f7f1。
- * manifest 与 Service Worker 不能引用 CSS 变量。
+ * 颜色只用于平板壳层与 manifest。viewport / manifest 不能引用 CSS 变量。
+ * 与 Web 工作台令牌分开：暖米白 #F7F5EF、森林绿 #173F35（Issue #18 comment 7475378739）。
+ * 不改 globals.css。
  */
 
-export const TABLET_THEME_COLOR = "#314235";
-export const TABLET_BACKGROUND_COLOR = "#f8f7f1";
+export const TABLET_THEME_COLOR = "#173F35";
+export const TABLET_BACKGROUND_COLOR = "#F7F5EF";
 
 export const TABLET_PWA_VERSION = "p1b-1";
 export const TABLET_CACHE_PREFIX = "tablet-static-";
