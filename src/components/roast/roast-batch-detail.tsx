@@ -167,7 +167,7 @@ export function RoastBatchDetailView({
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
-      <Toolbar title={batch.batchCode} description={description || undefined}>
+      <Toolbar sectionLabel={tabletMode ? undefined : "烘焙生产"} title={batch.batchCode} description={description || undefined}>
         <StatusBadge
           label={ROAST_STATUS_LABEL[batch.status]}
           tone={roastStatusTone(batch.status)}
@@ -232,7 +232,7 @@ export function RoastBatchDetailView({
         </FormAlert>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4", !tabletMode && "os-workspace-metrics border border-border p-3")}>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
           <span className="text-xs text-text-tertiary">净领料</span>
           <MetricValue>{formatWeightGrams(netIssuedGrams)}</MetricValue>

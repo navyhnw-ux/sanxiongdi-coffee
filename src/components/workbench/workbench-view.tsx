@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { StatusChip } from "@/components/ui/status-chip";
+import { Toolbar } from "@/components/ui/toolbar";
 import { formatWeightGrams } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +57,7 @@ function ItemList({
     return <EmptyState title={emptyTitle} description={emptyDetail} />;
   }
   return (
-    <ul className="min-w-0 divide-y divide-border border border-border">
+    <ul className="min-w-0 divide-y divide-border border border-border bg-bg-elevated">
       {items.map((item) => (
         <li key={item.id}>
           <Link
@@ -88,16 +89,7 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
       data-testid="workbench"
     >
       <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-3xl font-extralight tracking-tight text-foreground md:text-4xl">
-              工作台
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-text-secondary">
-              北京时间 {model.todayKey}。待办、进行中和异常都链到现有记录；没有记录就保持空白。
-            </p>
-          </div>
-        </div>
+        <Toolbar sectionLabel="工作室运营" title="工作台" description={`北京时间 ${model.todayKey}`} />
         <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4">
           {QUICK.map((item) => (
             <Link
@@ -138,7 +130,7 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
       ) : null}
 
       {model.counts ? (
-        <dl className="grid min-w-0 grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x [&>*]:min-w-0">
+        <dl className="os-workspace-metrics grid min-w-0 grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x [&>*]:min-w-0">
           <Count
             label="今日新建批次"
             value={String(model.counts.roastToday)}
