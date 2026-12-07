@@ -29,6 +29,7 @@ export function selectConsumerBackend(env: NodeJS.ProcessEnv = process.env): Con
   const durableRequired =
     env.NODE_ENV === "production" ||
     env.MP_ALLOW_EPHEMERAL_PERSISTENCE === "0" ||
+    qaBffConfigured(env) ||
     isSupabaseConfigured();
   if (durableRequired) {
     return cloud ? { mode: "cloud", baseUrl: cloud } : { mode: "blocked" };
@@ -56,6 +57,10 @@ export function cloudMerchantGatewayUnavailableResponse(): Response {
     "商家端订单与豆单管理尚未接入当前云端网关，本次操作未写入本地预览数据。",
     503,
   );
+}
+
+export function qaBffConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.MP_QA_PUBLIC_READ_KEY !== undefined || env.MP_QA_ENTRY_KEY !== undefined;
 }
 
 export function qaPublicReadHeaders(): Record<string, string> | undefined {

@@ -1,5 +1,5 @@
 import { gateway, mpResponse } from "../../_lib/http";
-import { forwardConsumerRequest, selectConsumerBackend } from "@/services/mp/consumer-backend";
+import { cloudStorageBlockedResponse, forwardConsumerRequest, qaBffConfigured, selectConsumerBackend } from "@/services/mp/consumer-backend";
 import { getRetailLedger } from "@/services/mp/retail-ledger";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +9,7 @@ export async function GET(req: Request) {
   const selected = selectConsumerBackend();
   const url = new URL(req.url);
   if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, "/catalog/products", req);
+  if (selected.mode === "blocked" && qaBffConfigured()) return cloudStorageBlockedResponse();
   if (selected.mode === "sqlite") {
     return mpResponse(
       getRetailLedger().catalog({
