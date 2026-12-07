@@ -1,7 +1,10 @@
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
-import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
+import { Empty, PageHeading, ServerPrice } from "../../components/ui";
+import { gateCheckout, submitOutcome } from "../../domain/failure";
+import { retryLeavesOrderUnconfirmed } from "../../domain/product-media";
+import { describePayment } from "../../domain/payment-copy";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
 import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -16,10 +19,6 @@ type CheckoutAttempt = {
     expectedTotalMinor: number;
   };
 };
-
-const rejectedOrderCodes = new Set([
-  "PRICE_CHANGED", "INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "ADDRESS_REQUIRED",
-]);
 
 function attemptStorageKey(accountId: string) {
   return `mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`;
@@ -106,22 +105,32 @@ export default function CheckoutPage() {
   }
 
   async function submit() {
-    if (inFlight.current) return;
-    if (completedOrderId) {
+    const session = loadSession();
+    const gate = gateCheckout({
+      inFlight: inFlight.current,
+      completed: Boolean(completedOrderId),
+      loggedIn: Boolean(session),
+      hasAttempt: Boolean(attempt),
+      cartMatchesQuote: JSON.stringify(cartItems()) === JSON.stringify(quotedItems),
+      sellable: Boolean(preview?.sellable),
+      hasAddress: Boolean(address),
+    });
+    if (gate === "busy") return;
+    if (gate === "reopen" && completedOrderId) {
       openOrder(completedOrderId);
       return;
     }
-    const session = loadSession();
-    if (!session) {
+    if (gate === "login" || !session) {
       void Taro.switchTab({ url: "/pages/mine/index" });
       return;
     }
     const storageKey = attemptStorageKey(session.account.id);
     if (attempt && attempt.storageKey !== storageKey) return;
-    if (!attempt && JSON.stringify(cartItems()) !== JSON.stringify(quotedItems)) {
+    if (gate === "stale-cart") {
       await load("购物袋已更新，请核对最新报价后再提交。");
       return;
     }
+    if (gate === "blocked") return;
 
     const current = attempt ?? (preview?.sellable && address ? {
       storageKey,
@@ -154,7 +163,10 @@ export default function CheckoutPage() {
       if (!value?.order?.id) throw new Error("订单结果缺少编号");
       orderId = value.order.id;
     } catch (cause) {
-      if (cause instanceof ApiError && rejectedOrderCodes.has(cause.code)) {
+      const code = cause instanceof ApiError ? cause.code : "NETWORK";
+      const outcome = submitOutcome(code);
+      const detail = cause instanceof Error ? cause.message : "请求失败";
+      if (outcome === "reload-quote") {
         try {
           Taro.removeStorageSync(storageKey);
         } catch {
@@ -162,10 +174,13 @@ export default function CheckoutPage() {
           return;
         }
         setAttempt(null);
-        await load(cause.code === "PRICE_CHANGED" ? "价格已更新，请核对最新应付金额后再提交。" : cause.message);
+        await load(detail);
+      } else if (outcome === "sign-in") {
+        setError("登录已失效。请重新登录，并先到订单列表看有没有这一笔。");
+      } else if (outcome === "check-orders") {
+        setError(detail);
       } else {
-        const detail = cause instanceof Error ? cause.message : "请求失败";
-        setError(`暂未确认订单状态。请重试本次提交。 ${detail}`);
+        setError(retryLeavesOrderUnconfirmed(detail));
       }
       return;
     } finally {
@@ -187,13 +202,12 @@ export default function CheckoutPage() {
 
   return (
     <View className="page">
-      <DemoBadge label="售价清单" />
-      <Text className="page-title">确认订单</Text>
-      <Text className="muted">提交后为待商家确认，尚未付款。</Text>
+      <PageHeading kicker="结算" title="确认订单" />
+      <Text className="muted">{describePayment("offline_pending").detail}</Text>
       {attempt && !preview ? (
         <View className="receipt">
           <Text className="line-name">有一笔提交待确认</Text>
-          <Text className="muted">重试会核对原订单，仍使用提交时的商品、地址和金额。</Text>
+          <Text className="muted">再提交仍用刚才的商品、地址和金额。服务端是否收成同一笔，要以订单列表为准。</Text>
         </View>
       ) : loading ? (error ? null : <Text className="muted">正在获取订单报价…</Text>) : !preview && error ? (
         <Button className="btn-secondary" onClick={() => void load()}>重新获取报价</Button>

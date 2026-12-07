@@ -7,7 +7,8 @@
     "build:weapp": "taro build --type weapp && node ./scripts/stamp-wechat-project.mjs",
     "dev:weapp": "taro build --type weapp --watch",
     "build:h5": "taro build --type h5",
-    "dev:h5": "taro build --type h5 --watch"
+    "dev:h5": "taro build --type h5 --watch",
+    "test": "node --experimental-strip-types --import ./scripts/domain-test-register.mjs --test src/domain/*.test.ts"
   },
   "browserslist": [
     "last 3 versions",

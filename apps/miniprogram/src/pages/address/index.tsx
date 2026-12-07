@@ -1,7 +1,7 @@
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { Empty } from "../../components/ui";
+import { Empty, PageHeading } from "../../components/ui";
 import { api, type AddressItem } from "../../services/api";
 import { loadSession } from "../../services/session";
 
@@ -26,7 +26,7 @@ export default function AddressPage() {
 
   return (
     <View className="page">
-      <Text className="page-title">收货地址</Text>
+      <PageHeading kicker="地址" title="收货地址" />
       {error ? <Text className="error">{error}</Text> : null}
       {items.length === 0 ? <Empty title="还没有地址" /> : null}
       {items.map((item) => (
