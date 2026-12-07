@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { ACTIVE_STUDIO_COOKIE, parseActiveStudioId } from "@/lib/active-studio";
+import { forwardConsumerRequest, cloudMerchantGatewayUnavailableResponse } from "@/services/mp/consumer-backend";
 import { resolveActiveMembership } from "@/lib/active-studio-context";
 import {
   ForbiddenError,
@@ -106,4 +109,29 @@ export function merchantWriteErrorResponse(error: unknown) {
     return jsonError("FORBIDDEN", error.message, 403);
   }
   return null;
+}
+
+/** The cookie selects a Workspace. The gateway verifies the user and that Workspace on every call. */
+export async function relayMerchantOrder(
+  baseUrl: string,
+  path: string,
+  request: Request,
+): Promise<Response> {
+  if (!isSupabaseConfigured()) return cloudMerchantGatewayUnavailableResponse();
+
+  const supabase = await createServerSupabaseClient();
+  // This token is only transported. The gateway verifies it with Supabase Auth.
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return jsonError("UNAUTHENTICATED", "请先登录后再访问订单", 401);
+  const active = parseActiveStudioId((await cookies()).get(ACTIVE_STUDIO_COOKIE)?.value);
+  if (!active) return jsonError("FORBIDDEN", "请先选择当前工作室", 403);
+
+  const url = new URL(request.url);
+  url.search = new URLSearchParams({ workspace: active }).toString();
+  const headers = new Headers({ authorization: `Bearer ${token}` });
+  const key = request.headers.get("idempotency-key");
+  if (key) headers.set("idempotency-key", key);
+  const body = request.method === "GET" ? undefined : await request.text();
+  return forwardConsumerRequest(baseUrl, path, new Request(url, { method: request.method, headers, body }));
 }

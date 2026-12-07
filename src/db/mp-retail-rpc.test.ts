@@ -14,6 +14,10 @@ async function loadDrafts(db: PGlite) {
       if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
     end $$;
     create table public.studios (id uuid primary key, created_by uuid);
+    create table public.studio_members (
+      studio_id uuid references public.studios(id), user_id uuid, role text, status text,
+      primary key (studio_id,user_id)
+    );
     create table public.products (
       id text primary key,
       studio_id uuid,
@@ -29,12 +33,17 @@ async function loadDrafts(db: PGlite) {
       net_weight_grams integer,
       unit_label text
     );
+    create table public.production_runs (
+      id text primary key, studio_id uuid, owner_id uuid, run_type text, status text,
+      completed_at timestamptz, is_demo boolean not null default false
+    );
     create table public.finished_lots (
       id text primary key,
       owner_id uuid,
       studio_id uuid,
       sku_id text references public.skus(id),
       lot_code text,
+      production_run_id text references public.production_runs(id),
       quality_status text,
       on_hand_bags integer not null default 0,
       pending_bags integer not null default 0,
@@ -42,6 +51,7 @@ async function loadDrafts(db: PGlite) {
       rejected_bags integer not null default 0,
       quarantined_bags integer not null default 0,
       reserved_bags integer not null default 0,
+      is_demo boolean not null default false,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now(),
       check (pending_bags + released_bags + rejected_bags + quarantined_bags = on_hand_bags),
@@ -64,16 +74,48 @@ async function loadDrafts(db: PGlite) {
       created_at timestamptz not null default now()
     );
   `);
-  for (const file of [
-    "20261201_mp_consumer_identity.sql",
-    "20261202_mp_cloud_orders_inventory_logistics.sql",
-    "20261202_mp_retail_rpcs.sql",
-  ]) {
-    await db.exec(readFileSync(path.join(process.cwd(), "supabase/drafts", file), "utf8"));
-  }
+  const supabase = path.join(process.cwd(), "supabase");
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204022344_mp_consumer_retail_schema.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204070152_mp_gateway_consumer_sessions.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "drafts", "20261202_mp_retail_rpcs.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071115_mp_gateway_consumer_orders.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204071629_mp_gateway_public_catalog.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072053_mp_gateway_merchant_fulfillment.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204072402_mp_gateway_merchant_catalog.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204090028_mp_gateway_published_trace.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(supabase, "migrations", "20261204090409_mp_gateway_trace_publication.sql"), "utf8"));
+  await db.exec(`
+    insert into public.mp_official_menu_skus
+      (mp_sku_id, mp_product_id, product_name, sku_name, net_weight_grams, unit_label, price_minor)
+    values ('rock_blend_1_227', 'rock_blend_1', '测试拼配', '227g', 227, '袋', 4580);
+  `);
 }
 
-describe("draft retail RPCs on PGlite", () => {
+describe("draft retail RPCs on the deployed consumer table schema", () => {
+  it("restricts retail write RPCs to the service role", async () => {
+    const db = new PGlite();
+    try {
+      await loadDrafts(db);
+      const { rows } = await db.query(`
+        select proname,
+          has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
+          has_function_privilege('authenticated', p.oid, 'EXECUTE') as user_execute,
+          has_function_privilege('service_role', p.oid, 'EXECUTE') as service_execute
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname in (
+          'mp_write_customer_address', 'mp_bind_catalog_sku', 'mp_create_retail_order',
+          'mp_cancel_retail_order', 'mp_post_retail_shipment'
+        )
+      `);
+      expect(rows).toHaveLength(5);
+      for (const row of rows) {
+        expect(row).toMatchObject({ anon_execute: false, user_execute: false, service_execute: true });
+      }
+    } finally {
+      await db.close();
+    }
+  });
+
   it("reserves, refuses the last bag twice, cancels, and ships without touching an unmapped twin", async () => {
     const db = new PGlite();
     await loadDrafts(db);
@@ -82,7 +124,8 @@ describe("draft retail RPCs on PGlite", () => {
       insert into public.mp_storefronts (id, studio_id, owner_id, slug)
       values ('sf-a', '${studio}', '${owner}', 'sf-a');
       insert into public.mp_customer_accounts (id, studio_id, owner_id, storefront_id, preview_subject)
-      values ('cus-a', '${studio}', '${owner}', 'sf-a', 'buyer-a');
+      values ('cus-a', '${studio}', '${owner}', 'sf-a', 'buyer-a'),
+             ('cus-b', '${studio}', '${owner}', 'sf-a', 'buyer-b');
       insert into public.products (id, studio_id, owner_id, name)
       values ('prod-name', '${studio}', '${owner}', '经济 · 岩石拼配 1'),
              ('prod-real', '${studio}', '${owner}', '内部规格');
@@ -97,11 +140,11 @@ describe("draft retail RPCs on PGlite", () => {
     `);
     await db.query(`select public.mp_write_customer_address(
       'create', 'cus-a', 'addr-1', '陈一', '13800138000', '上海市', '上海市', '徐汇区', '演示路 1 号',
-      true, 'addr-key-1', 'hash-1'
+      true, 'addr-key-1', repeat('a', 64)
     )`);
     await db.query(`select public.mp_write_customer_address(
       'create', 'cus-a', 'addr-2', '陈一', '13800138000', '上海市', '上海市', '徐汇区', '演示路 2 号',
-      true, 'addr-key-2', 'hash-2'
+      true, 'addr-key-2', repeat('b', 64)
     )`);
     const defaults = await db.query<{ n: number }>(
       `select count(*)::int as n from public.mp_customer_addresses where account_id = 'cus-a' and is_default`,
@@ -117,7 +160,7 @@ describe("draft retail RPCs on PGlite", () => {
       buyerNote: "",
       expectedTotalMinor: 4580,
       idempotencyKey: "order-key-0001",
-      requestHash: "hash-order-1",
+      requestHash: "1".repeat(64),
       lines: [{ mpSkuId: "rock_blend_1_227", quantity: 1 }],
     };
     await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(payload)])).rejects.toThrow(
@@ -128,11 +171,67 @@ describe("draft retail RPCs on PGlite", () => {
       studio,
       owner,
     ]);
+    const catalog = () => db.query("select sku_id,price_minor,in_stock from public.mp_read_public_catalog('sf-a')");
+    const bind = `select public.mp_bind_merchant_catalog_sku($1,$2,'sf-a','rock_blend_1_227','prod-real','sku-real')`;
+    await expect(db.query(bind, [owner, studio])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`insert into public.studio_members values ($1,$2,'manager','active')`, [studio, owner]);
+    await db.query(bind, [owner, studio]);
+    await db.query(`select public.mp_set_merchant_product_enabled($1,$2,'sf-a','rock_blend_1',false)`, [owner, studio]);
+    expect((await catalog()).rows).toHaveLength(0);
+    await db.query(`select public.mp_set_merchant_product_enabled($1,$2,'sf-a','rock_blend_1',true)`, [owner, studio]);
+    expect((await catalog()).rows).toEqual([{ sku_id: "rock_blend_1_227", price_minor: 4580, in_stock: true }]);
+
+    const traceHash = "8".repeat(64);
+    await db.query(`insert into public.mp_trace_publications
+      (code_hash,storefront_id,studio_id,owner_id,finished_lot_id,product_name,lot_code,events)
+      values ($1,'sf-a',$2,$3,'lot-real','测试拼配','PACK-QA',$4)`, [traceHash, studio, owner,
+      JSON.stringify([{ stage: "packed", title: "包装完成", orderId: "private" }, { stage: ["bad"], title: "invalid" }])]);
+    const readTrace = async () => (await db.query<{ record: unknown }>(
+      "select public.mp_read_public_trace($1) as record", [traceHash],
+    )).rows[0].record;
+    expect(await readTrace()).toBeNull();
+    await db.query("update public.mp_trace_publications set published_by=$1,published_at=now()", [owner]);
+    expect(await readTrace()).toEqual({
+      productName: "测试拼配", lotCode: "PACK-QA", events: [{ stage: "packed", title: "包装完成" }],
+    });
+    await db.exec("update public.finished_lots set is_demo=true where id='lot-real'");
+    expect(await readTrace()).toBeNull();
+    await db.exec("update public.finished_lots set is_demo=false where id='lot-real'");
+    await db.exec("update public.mp_trace_publications set revoked_at=now()");
+    expect(await readTrace()).toBeNull();
+    const approve = "select public.mp_publish_batch_trace($1,$2,'sf-a','lot-real',$3)";
+    const approvedHash = "9".repeat(64);
+    await expect(db.query(approve, [owner, studio, approvedHash])).rejects.toThrow(/TRACE_NOT_ELIGIBLE/);
+    await db.query(`insert into public.production_runs
+      (id,studio_id,owner_id,run_type,status,completed_at) values ('pack-run',$1,$2,'packaging','completed',now())`, [studio, owner]);
+    await db.exec("update public.finished_lots set production_run_id='pack-run',lot_code='PACK-QA' where id='lot-real'");
+    await expect(db.query(approve, ["00000000-0000-0000-0000-000000000000", studio, approvedHash])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(approve, [owner, studio, approvedHash]);
+    await expect(db.query(approve, [owner, studio, "0".repeat(64)])).rejects.toThrow(/TRACE_ALREADY_PUBLISHED/);
+    const approved = await db.query("select public.mp_read_public_trace($1) as record", [approvedHash]);
+    expect(approved.rows[0]).toMatchObject({ record: { lotCode: "PACK-QA", events: [{ stage: "packed" }] } });
+    await db.query("select public.mp_revoke_batch_trace($1,$2,'sf-a','lot-real')", [owner, studio]);
+    expect((await db.query("select public.mp_read_public_trace($1) as record", [approvedHash])).rows[0]).toEqual({ record: null });
+
+    const orderRows = () => db.query(`
+      select
+        (select count(*)::int from public.mp_orders) as orders,
+        (select count(*)::int from public.mp_order_reservations) as reservations,
+        (select count(*)::int from public.finished_lot_movements) as movements
+    `);
+    // Both lines initially see one bag. The second reservation must roll back the first.
+    const overbooked = { ...payload, expectedTotalMinor: 9160, lines: [...payload.lines, ...payload.lines] };
+    await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [
+      JSON.stringify(overbooked),
+    ])).rejects.toThrow(/INSUFFICIENT_STOCK/);
+    expect((await orderRows()).rows).toEqual([{ orders: 0, reservations: 0, movements: 0 }]);
+
     const created = await db.query<{ r: { orderId: string; idempotent: boolean; paymentStatus: string } }>(
       `select public.mp_create_retail_order($1::jsonb) as r`,
       [JSON.stringify(payload)],
     );
     expect(created.rows[0]?.r.paymentStatus).toBe("offline_pending");
+    expect((await catalog()).rows).toEqual([{ sku_id: "rock_blend_1_227", price_minor: 4580, in_stock: false }]);
     expect(created.rows[0]?.r.idempotent).toBe(false);
     const replay = await db.query<{ r: { orderId: string; idempotent: boolean } }>(
       `select public.mp_create_retail_order($1::jsonb) as r`,
@@ -140,8 +239,13 @@ describe("draft retail RPCs on PGlite", () => {
     );
     expect(replay.rows[0]?.r.idempotent).toBe(true);
     expect(replay.rows[0]?.r.orderId).toBe(created.rows[0]?.r.orderId);
+    await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [
+      JSON.stringify({ ...payload, buyerNote: "changed", requestHash: "5".repeat(64) }),
+    ])).rejects.toThrow(/IDEMPOTENCY_MISMATCH/);
+    expect((await orderRows()).rows).toEqual([{ orders: 1, reservations: 1, movements: 1 }]);
 
-    const second = { ...payload, idempotencyKey: "order-key-0002", requestHash: "hash-order-2" };
+
+    const second = { ...payload, idempotencyKey: "order-key-0002", requestHash: "2".repeat(64) };
     await expect(db.query(`select public.mp_create_retail_order($1::jsonb)`, [JSON.stringify(second)])).rejects.toThrow(
       /INSUFFICIENT_STOCK/,
     );
@@ -154,12 +258,15 @@ describe("draft retail RPCs on PGlite", () => {
     ]);
 
     const orderId = created.rows[0]?.r.orderId ?? "";
-    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1','hash-cancel')`, [
+    const cancelSql = `select public.mp_cancel_retail_order($1,$2,$3,$4,'cancel-key-1',$5)`;
+    await expect(db.query(cancelSql, [studio, owner, "cus-a", orderId, "short"])).rejects.toThrow(/INVALID_INPUT/);
+    await expect(db.query(cancelSql, [studio, owner, "cus-b", orderId, "c".repeat(64)])).rejects.toThrow(/NOT_FOUND/);
+    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1',repeat('c', 64))`, [
       studio,
       owner,
       orderId,
     ]);
-    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1','hash-cancel')`, [
+    await db.query(`select public.mp_cancel_retail_order($1,$2,'cus-a',$3,'cancel-key-1',repeat('c', 64))`, [
       studio,
       owner,
       orderId,
@@ -169,16 +276,23 @@ describe("draft retail RPCs on PGlite", () => {
     );
     expect(released.rows[0]?.reserved_bags).toBe(0);
 
-    const again = { ...payload, idempotencyKey: "order-key-0003", requestHash: "hash-order-3" };
+    const again = { ...payload, idempotencyKey: "order-key-0003", requestHash: "3".repeat(64) };
     const recreated = await db.query<{ r: { orderId: string } }>(
       `select public.mp_create_retail_order($1::jsonb) as r`,
       [JSON.stringify(again)],
     );
     const nextId = recreated.rows[0]?.r.orderId ?? "";
-    await db.exec(`update public.mp_orders set status = 'confirmed' where id = '${nextId}'`);
+    const confirm = `select public.mp_confirm_merchant_order($1,$2,$3)`;
+    await expect(db.query(confirm, [studio, "00000000-0000-0000-0000-000000000000", nextId])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`update public.studio_members set role='viewer' where studio_id=$1 and user_id=$2`, [studio, owner]);
+    await expect(db.query(confirm, [studio, owner, nextId])).rejects.toThrow(/FORBIDDEN/);
+    await db.query(`update public.studio_members set role='manager' where studio_id=$1 and user_id=$2`, [studio, owner]);
+    await db.query(confirm, [studio, owner, nextId]);
+    await db.query(confirm, [studio, owner, nextId]);
     const shipped = await db.query<{ r: { shipmentId: string; idempotent: boolean } }>(
-      `select public.mp_post_retail_shipment($1::jsonb) as r`,
+      `select public.mp_ship_merchant_order($1,$2::jsonb) as r`,
       [
+        owner,
         JSON.stringify({
           studioId: studio,
           ownerId: owner,
@@ -186,13 +300,14 @@ describe("draft retail RPCs on PGlite", () => {
           carrierName: "顺丰",
           trackingNumber: "SF100",
           idempotencyKey: "ship-key-1",
-          requestHash: "hash-ship-1",
+          requestHash: "4".repeat(64),
         }),
       ],
     );
     const replayShip = await db.query<{ r: { shipmentId: string; idempotent: boolean } }>(
-      `select public.mp_post_retail_shipment($1::jsonb) as r`,
+      `select public.mp_ship_merchant_order($1,$2::jsonb) as r`,
       [
+        owner,
         JSON.stringify({
           studioId: studio,
           ownerId: owner,
@@ -200,7 +315,7 @@ describe("draft retail RPCs on PGlite", () => {
           carrierName: "顺丰",
           trackingNumber: "SF100",
           idempotencyKey: "ship-key-1",
-          requestHash: "hash-ship-1",
+          requestHash: "4".repeat(64),
         }),
       ],
     );
@@ -215,4 +330,32 @@ describe("draft retail RPCs on PGlite", () => {
     );
     expect(nameLot.rows[0]).toEqual({ on_hand_bags: 5, reserved_bags: 0 });
   });
+});
+
+it("issues, rotates and revokes consumer sessions on the deployed table schema", async () => {
+  const db = new PGlite();
+  try {
+    await loadDrafts(db);
+    await db.exec(`
+      insert into public.studios (id) values ('${studio}');
+      insert into public.mp_storefronts (id, studio_id, owner_id, slug, wechat_app_id)
+      values ('tf', '${studio}', '${owner}', 'session-test', 'wx_test');
+    `);
+    const issue = `select * from public.mp_issue_wechat_session('tf',$1,'open-test',null,'Test',$2,$3)`;
+    const rotate = `select * from public.mp_rotate_customer_session($1,$2,$3)`;
+    const h = (value: string) => value.repeat(64);
+    expect((await db.query(issue, ["wrong", h("a"), h("b")])).rows).toHaveLength(0);
+    const first = await db.query<{ account_id: string }>(issue, ["wx_test", h("a"), h("b")]);
+    expect(first.rows).toHaveLength(1);
+    const another = await db.query<{ account_id: string }>(issue, ["wx_test", h("e"), h("f")]);
+    expect(another.rows[0]?.account_id).toBe(first.rows[0]?.account_id);
+    expect((await db.query(rotate, [h("b"), h("c"), h("d")])).rows).toHaveLength(1);
+    expect((await db.query(rotate, [h("b"), h("1"), h("2")])).rows).toHaveLength(0);
+    await db.query("select public.mp_revoke_customer_session($1)", [h("c")]);
+    expect((await db.query(rotate, [h("d"), h("3"), h("4")])).rows).toHaveLength(0);
+    await db.exec("update public.mp_storefronts set status='paused' where id='tf'");
+    expect((await db.query(rotate, [h("f"), h("5"), h("6")])).rows).toHaveLength(0);
+  } finally {
+    await db.close();
+  }
 });

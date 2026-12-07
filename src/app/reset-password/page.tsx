@@ -2,19 +2,34 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { authMessage } from "@/lib/login-flow";
 import { cn } from "@/lib/utils";
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [readyForLogin, setReadyForLogin] = useState(false);
+
+  async function endRecoverySession() {
+    setError(null);
+    setLoading(true);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) throw signOutError;
+      setReadyForLogin(true);
+    } catch {
+      setError("密码已更新。暂时无法结束重置会话，请重试后再登录。");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,13 +56,16 @@ export default function ResetPasswordPage() {
         setError(
           updateError.message.toLowerCase().includes("session")
             ? "重置链接已失效或已过期，请返回登录页重新发送邮件"
-            : updateError.message,
+            : authMessage(updateError.message, "密码更新失败，请重试"),
         );
         return;
       }
+      setPassword("");
+      setConfirmPassword("");
       setSuccess(true);
+      await endRecoverySession();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "密码更新失败，请重试");
+      setError(authMessage(caught instanceof Error ? caught.message : "", "密码更新失败，请重试"));
     } finally {
       setLoading(false);
     }
@@ -63,14 +81,27 @@ export default function ResetPasswordPage() {
           设置新密码
         </h1>
         {success ? (
-          <div className="mt-5 flex flex-col gap-3" role="status">
-            <p className="text-sm leading-relaxed text-status-pass">密码已更新，可以使用新密码登录。</p>
-            <Link
-              href="/login"
-              className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full rounded-md bg-primary text-base font-semibold text-text-on-primary hover:bg-primary-hover")}
-            >
-              返回登录
-            </Link>
+          <div className="mt-5 flex flex-col gap-3">
+            <p className="text-sm leading-relaxed text-status-pass" role="status">
+              {readyForLogin ? "密码已更新，请使用新密码重新登录。" : "密码已更新。"}
+            </p>
+            {error ? <p className="text-sm text-status-hold" role="alert">{error}</p> : null}
+            {readyForLogin ? (
+              <form action="/login" method="get">
+                <button type="submit" className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full rounded-md")}>
+                  使用新密码登录
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void endRecoverySession()}
+                className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full rounded-md")}
+              >
+                {loading ? "正在结束重置会话…" : "重试结束重置会话"}
+              </button>
+            )}
           </div>
         ) : (
           <form className="mt-5 flex flex-col gap-3.5" onSubmit={onSubmit}>

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
   assertOrderAllowsReservation,
@@ -305,28 +306,48 @@ export function createOrderDraft(
       unitPriceMinor?: number;
     }>;
     isDemo?: boolean;
+    idempotencyKey?: string;
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<{ order: SalesOrder }> {
-  if (input.items.length === 0) {
-    return err("INVALID_INPUT", "订单至少一行商品");
-  }
-  const customer = db
-    .prepare(`SELECT id FROM customers WHERE id = ? AND owner_id = ?`)
-    .get(input.customerId, ownerId);
-  if (!customer) return err("NOT_FOUND", "找不到客户");
-
-  for (const line of input.items) {
-    if (!Number.isInteger(line.quantityBags) || line.quantityBags <= 0) {
-      return err("INVALID_INPUT", "订购袋数须为正整数");
-    }
-    const sku = db
-      .prepare(`SELECT id FROM skus WHERE id = ? AND owner_id = ?`)
-      .get(line.skuId, ownerId);
-    if (!sku) return err("NOT_FOUND", `找不到 SKU ${line.skuId}`);
-  }
-
   return withTransaction(db, () => {
+    const key = input.idempotencyKey;
+    const hash = key ? createHash("sha256").update(JSON.stringify({
+      customerId: input.customerId,
+      code: input.code?.trim() || null,
+      deliveryDate: input.deliveryDate ?? null,
+      notes: input.notes ?? null,
+      isDemo: Boolean(input.isDemo),
+      items: input.items.map(({ skuId, quantityBags, unitPriceMinor }) =>
+        ({ skuId, quantityBags, unitPriceMinor: unitPriceMinor ?? 0 })),
+    })).digest("hex") : null;
+    if (key) {
+      const receipt = db.prepare(
+        "SELECT request_hash, response_json FROM order_create_receipts WHERE owner_id = ? AND request_key = ?",
+      ).get(ownerId, key) as { request_hash: string; response_json: string } | undefined;
+      if (receipt) {
+        if (receipt.request_hash !== hash) return err("CONFLICT", "此建单请求编号已用于其他订单内容");
+        return ok(JSON.parse(receipt.response_json) as { order: SalesOrder });
+      }
+    }
+    if (input.items.length === 0) {
+      return err("INVALID_INPUT", "订单至少一行商品");
+    }
+    const customer = db
+      .prepare(`SELECT id FROM customers WHERE id = ? AND owner_id = ?`)
+      .get(input.customerId, ownerId);
+    if (!customer) return err("NOT_FOUND", "找不到客户");
+
+    for (const line of input.items) {
+      if (!Number.isInteger(line.quantityBags) || line.quantityBags <= 0) {
+        return err("INVALID_INPUT", "订购袋数须为正整数");
+      }
+      const sku = db
+        .prepare(`SELECT id FROM skus WHERE id = ? AND owner_id = ?`)
+        .get(line.skuId, ownerId);
+      if (!sku) return err("NOT_FOUND", `找不到 SKU ${line.skuId}`);
+    }
+
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const code =
@@ -361,12 +382,18 @@ export function createOrderDraft(
       );
     });
     writeAudit(db, "order.create", "order", id, { code });
-    return ok({ order: mapOrder(
+    const response = { order: mapOrder(
       db.prepare(`SELECT * FROM orders WHERE id = ?`).get(id) as Record<
         string,
         unknown
       >,
-    ) });
+    ) };
+    if (key && hash) {
+      db.prepare(
+        "INSERT INTO order_create_receipts (owner_id, request_key, request_hash, response_json) VALUES (?, ?, ?, ?)",
+      ).run(ownerId, key, hash, JSON.stringify(response));
+    }
+    return ok(response);
   });
 }
 
