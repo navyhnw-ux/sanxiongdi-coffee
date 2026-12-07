@@ -1,6 +1,7 @@
-import { Text, View } from "@tarojs/components";
+import { Image, Text, View } from "@tarojs/components";
 import type { ReactNode } from "react";
 import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
+import { productFrames, type ProductFrame } from "../domain/product-media";
 import type { Availability } from "../services/api";
 
 export function PageHeading({ kicker, title, body }: { kicker: string; title: string; body?: string }) {
@@ -36,19 +37,15 @@ export function PhotoFrame({
   );
 }
 
-const VISUALS = [
-  ["pack", "包装"],
-  ["roast", "熟豆"],
-  ["cup", "杯测"],
-] as const;
-
-export function VisualSet() {
+export function VisualSet({ productKey = "" }: { productKey?: string }) {
+  const frames: ProductFrame[] = productFrames(productKey);
   return (
     <View className="visual-set">
-      {VISUALS.map(([key, caption]) => (
-        <View className="visual" key={key}>
-          <Text className="visual-caption">{caption}</Text>
-          <Text className="visual-note">示意 · 非实拍</Text>
+      {frames.map((frame) => (
+        <View className="visual" key={frame.slot}>
+          {frame.src ? <Image className="visual-photo" mode="aspectFill" src={frame.src} /> : null}
+          <Text className="visual-caption">{frame.label}</Text>
+          <Text className="visual-note">{frame.src ? "商品图" : "示意 · 非实拍"}</Text>
         </View>
       ))}
     </View>
@@ -96,16 +93,17 @@ export function originText(origin?: { country?: string; region?: string }): stri
   return origin.country || origin.region;
 }
 
-export function shelfPrice(row: ShelfRow): string {
-  if (row.hidePrice) return "专属价格不对应当前账号";
-  if (row.serverPriceText) return row.serverPriceText;
-  if (row.officialPrices.length === 1) return `${officialPriceText(row.officialPrices[0])} · 官方菜单 · 未开售`;
-  if (row.officialPrices.length > 1) return `${officialPriceText(row.officialPrices[0])} 起 · 官方菜单 · 未开售`;
-  return "未定价";
+export function shelfPrice(row: ShelfRow): { amount: string; note?: string } {
+  if (row.hidePrice) return { amount: "专属价格不对应当前账号" };
+  if (row.serverPriceText) return { amount: row.serverPriceText, note: "以服务端报价为准" };
+  if (row.officialPrices.length === 1) return { amount: officialPriceText(row.officialPrices[0]), note: "官方菜单 · 未开售" };
+  if (row.officialPrices.length > 1) return { amount: `${officialPriceText(row.officialPrices[0])} 起`, note: "官方菜单 · 未开售" };
+  return { amount: "未定价" };
 }
 
 export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void }) {
   const kind = row.kind === "blend" ? "拼配" : row.kind === "single" ? "单品" : row.kind === "blind_box" ? "盲盒" : "店铺";
+  const price = shelfPrice(row);
   return (
     <View className="shelf-line" onClick={onClick}>
       <View className="visual visual-mini">
@@ -116,7 +114,8 @@ export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void
         <Text className="eyebrow">{offerLabel(row.offer)}</Text>
         <Text className="shelf-name">{row.name}</Text>
         <Text className="muted">{row.roastLabel || "烘焙度待确认"}</Text>
-        <Text className="price">{shelfPrice(row)}</Text>
+        <Text className="price">{price.amount}</Text>
+        {price.note ? <Text className="muted">{price.note}</Text> : null}
       </View>
       <Text className="chev">›</Text>
     </View>

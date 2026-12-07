@@ -3,6 +3,7 @@ import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
 import { Empty, PageHeading, ServerPrice } from "../../components/ui";
 import { gateCheckout } from "../../domain/failure";
+import { retryLeavesOrderUnconfirmed } from "../../domain/product-media";
 import { describePayment } from "../../domain/payment-copy";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
 import { clearCart, loadCart } from "../../services/cart";
@@ -177,7 +178,7 @@ export default function CheckoutPage() {
         await load(cause.code === "PRICE_CHANGED" ? "价格已更新，请核对最新应付金额后再提交。" : cause.message);
       } else {
         const detail = cause instanceof Error ? cause.message : "请求失败";
-        setError(`暂未确认订单状态。请重试本次提交。 ${detail}`);
+        setError(retryLeavesOrderUnconfirmed(detail));
       }
       return;
     } finally {
@@ -204,7 +205,7 @@ export default function CheckoutPage() {
       {attempt && !preview ? (
         <View className="receipt">
           <Text className="line-name">有一笔提交待确认</Text>
-          <Text className="muted">重试会核对原订单，仍使用提交时的商品、地址和金额。</Text>
+          <Text className="muted">再提交仍用刚才的商品、地址和金额。服务端是否收成同一笔，要以订单列表为准。</Text>
         </View>
       ) : loading ? (error ? null : <Text className="muted">正在获取订单报价…</Text>) : !preview && error ? (
         <Button className="btn-secondary" onClick={() => void load()}>重新获取报价</Button>

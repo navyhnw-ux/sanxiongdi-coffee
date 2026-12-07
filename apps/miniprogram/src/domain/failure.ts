@@ -34,6 +34,22 @@ export function explainFailure(code: string, serverMessage?: string): FailureGui
   }
 }
 
+export function fulfillmentNote(status: string): string {
+  switch (status) {
+    case "待商家确认":
+      return "商家确认前可以取消。没有微信支付，也没有在线退款。";
+    case "已确认，待发货":
+    case "部分发货":
+      return "等商家发货或补发。到店自提没有单独确认。";
+    case "已发货":
+      return "去物流页看承运商和运单号。没有轨迹就还不能当已送达。";
+    case "已取消":
+      return "订单已取消。没有完成微信支付。";
+    default:
+      return "履约进度以服务端订单状态为准。";
+  }
+}
+
 export function serverTotalWins(clientMinor: number, serverMinor: number): { changed: boolean; minor: number } {
   return { changed: clientMinor !== serverMinor, minor: serverMinor };
 }

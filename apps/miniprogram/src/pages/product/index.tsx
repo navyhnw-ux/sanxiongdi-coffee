@@ -111,7 +111,7 @@ export default function ProductPage() {
   return (
     <View className="page product-page">
       <Text className="eyebrow">{row ? (brand?.kind === "blend" ? "拼配" : brand?.kind === "single" ? "单品" : "咖啡") : "商品"}</Text>
-      <VisualSet />
+      <VisualSet productKey={row?.id || productId} />
       {loading ? <Text className="muted">正在核对店铺里的规格和库存…</Text> : null}
       {error ? <Text className="error" onClick={load}>{error}。点击重试。</Text> : null}
       <Text className="product-detail-title">{title}</Text>

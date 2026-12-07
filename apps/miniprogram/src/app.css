@@ -155,19 +155,33 @@ body {
 .visual-set {
   display: flex;
   flex-direction: row;
-  gap: 12px;
+  gap: 16px;
   margin: 0 -40px 32px;
-  padding: 0 40px;
+  padding: 0 40px 8px;
+  overflow-x: auto;
 }
 
 .visual-set .visual {
-  flex: 1;
-  min-height: 220px;
+  flex: 0 0 72%;
+  min-height: 520px;
   margin: 0;
 }
 
+.visual-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .visual-caption,
+.visual-note,
 .frame-label {
+  position: relative;
+  z-index: 1;
   color: #173f35;
   font-family: "Songti SC", "Noto Serif SC", serif;
   font-size: 32px;
