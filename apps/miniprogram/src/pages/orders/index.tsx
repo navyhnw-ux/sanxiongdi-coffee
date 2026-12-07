@@ -1,7 +1,7 @@
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
+import { Empty, PageHeading, ServerPrice } from "../../components/ui";
 import { describePayment } from "../../domain/payment-copy";
 import { api, type PublicOrder } from "../../services/api";
 import { loadSession } from "../../services/session";
@@ -30,8 +30,7 @@ export default function OrdersPage() {
 
   return (
     <View className="page">
-      <DemoBadge label="售价清单" />
-      <Text className="page-title">订单</Text>
+      <PageHeading kicker="订单" title="你的订单" body="未付款会写明待商家确认，不会显示成微信支付成功。" />
       {!loggedIn ? (
         <View onClick={() => Taro.switchTab({ url: "/pages/mine/index" })}>
           <Empty title="登录后查看订单" body="点此去我的" />

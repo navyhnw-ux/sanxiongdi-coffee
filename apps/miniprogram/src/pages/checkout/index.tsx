@@ -1,7 +1,8 @@
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
-import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
+import { Empty, PageHeading, ServerPrice } from "../../components/ui";
+import { gateCheckout } from "../../domain/failure";
 import { describePayment } from "../../domain/payment-copy";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
 import { clearCart, loadCart } from "../../services/cart";
@@ -107,22 +108,32 @@ export default function CheckoutPage() {
   }
 
   async function submit() {
-    if (inFlight.current) return;
-    if (completedOrderId) {
+    const session = loadSession();
+    const gate = gateCheckout({
+      inFlight: inFlight.current,
+      completed: Boolean(completedOrderId),
+      loggedIn: Boolean(session),
+      hasAttempt: Boolean(attempt),
+      cartMatchesQuote: JSON.stringify(cartItems()) === JSON.stringify(quotedItems),
+      sellable: Boolean(preview?.sellable),
+      hasAddress: Boolean(address),
+    });
+    if (gate === "busy") return;
+    if (gate === "reopen" && completedOrderId) {
       openOrder(completedOrderId);
       return;
     }
-    const session = loadSession();
-    if (!session) {
+    if (gate === "login" || !session) {
       void Taro.switchTab({ url: "/pages/mine/index" });
       return;
     }
     const storageKey = attemptStorageKey(session.account.id);
     if (attempt && attempt.storageKey !== storageKey) return;
-    if (!attempt && JSON.stringify(cartItems()) !== JSON.stringify(quotedItems)) {
+    if (gate === "stale-cart") {
       await load("购物袋已更新，请核对最新报价后再提交。");
       return;
     }
+    if (gate === "blocked") return;
 
     const current = attempt ?? (preview?.sellable && address ? {
       storageKey,
@@ -188,8 +199,7 @@ export default function CheckoutPage() {
 
   return (
     <View className="page">
-      <DemoBadge label="售价清单" />
-      <Text className="page-title">确认订单</Text>
+      <PageHeading kicker="结算" title="确认订单" />
       <Text className="muted">{describePayment("offline_pending").detail}</Text>
       {attempt && !preview ? (
         <View className="receipt">

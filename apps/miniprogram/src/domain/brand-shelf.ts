@@ -341,9 +341,20 @@ function toRow(brand: BrandEntry, match: ServerCatalogItem | undefined, viewer: 
   };
 }
 
+let activeCatalog: readonly BrandEntry[] = BRAND_ENTRIES;
+
+/** 豆单数据源可替换。缺省是当前已核实清单；Codex 给出新清单前不要另造名称。 */
+export function configureBrandCatalog(entries: readonly BrandEntry[]): void {
+  activeCatalog = entries;
+}
+
+export function resetBrandCatalog(): void {
+  activeCatalog = BRAND_ENTRIES;
+}
+
 export function presentShelf(items: readonly ServerCatalogItem[], viewer: PriceViewer | null = null): ShelfRow[] {
   const used = new Set<string>();
-  const rows = BRAND_ENTRIES.map((brand) => {
+  const rows = activeCatalog.map((brand) => {
     const match = items.find((item) => !used.has(item.productId) && namesMatch(brand, item.name));
     if (match) used.add(match.productId);
     return toRow(brand, match, viewer);
@@ -384,8 +395,25 @@ export type ShelfQuery = {
   kind: "all" | BeanKind;
   offer: "all" | "sellable" | "candidate" | "menu_unmapped";
   flavor: string;
+  group: string;
   q: string;
 };
+
+/** 只给已经写在豆单上的风味归组，不新增风味词。 */
+export const FLAVOR_GROUPS: readonly { id: string; label: string; flavors: readonly string[] }[] = [
+  { id: "floral", label: "花香", flavors: ["茉莉花", "伯爵红茶"] },
+  { id: "fruit", label: "果香", flavors: ["柠檬柑橘", "乌梅", "黑布林", "圣女果", "百香果", "菠萝蜜", "红色浆果"] },
+  { id: "sweet", label: "甜感", flavors: ["黄糖", "蜂蜜甜", "焦糖", "黑糖"] },
+  { id: "cocoa", label: "坚果可可", flavors: ["榛果", "烤杏仁", "花生酱", "黑巧克力", "牛奶巧克力", "烤核桃", "黑可可", "焦糖布丁"] },
+  { id: "wood", label: "木香", flavors: ["奶油木香", "草本香料", "轻微烟熏"] },
+];
+
+export function availableFlavorGroups(rows: readonly ShelfRow[]): Array<{ id: string; label: string; flavors: string[] }> {
+  return FLAVOR_GROUPS.flatMap((group) => {
+    const flavors = group.flavors.filter((flavor) => rows.some((row) => row.flavors.includes(flavor)));
+    return flavors.length > 0 ? [{ id: group.id, label: group.label, flavors: [...flavors] }] : [];
+  });
+}
 
 export function flavorOptions(rows: readonly ShelfRow[]): string[] {
   const found = new Set<string>();
@@ -400,6 +428,10 @@ export function filterShelf(rows: readonly ShelfRow[], query: ShelfQuery): Shelf
   return rows.filter((row) => {
     if (query.kind !== "all" && row.kind !== query.kind) return false;
     if (query.offer !== "all" && row.offer !== query.offer) return false;
+    if (query.group) {
+      const group = FLAVOR_GROUPS.find((item) => item.id === query.group);
+      if (!group || !row.flavors.some((flavor) => group.flavors.includes(flavor))) return false;
+    }
     if (query.flavor && !row.flavors.includes(query.flavor)) return false;
     if (!q) return true;
     const haystack = [row.name, row.nameEn, row.origin, row.process, row.roastLabel, ...row.flavors]

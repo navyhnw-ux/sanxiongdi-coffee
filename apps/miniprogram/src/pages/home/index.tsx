@@ -2,7 +2,7 @@ import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
 import { openShelf, PhotoFrame, ShelfLine } from "../../components/ui";
-import { confirmedCatalogGap, presentShelf, type ServerCatalogItem, type ShelfRow } from "../../domain/brand-shelf";
+import { confirmedCatalogGap, presentShelf, type ServerCatalogItem, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
 import { api, type CatalogItem, type HomeContent } from "../../services/api";
 
 export default function HomePage() {
@@ -40,6 +40,11 @@ export default function HomePage() {
 
   useDidShow(() => load());
 
+  function openCatalog(intent: Pick<ShelfQuery, "kind" | "offer" | "group">) {
+    Taro.setStorageSync("mp-catalog-intent-v1", JSON.stringify(intent));
+    void Taro.switchTab({ url: "/pages/catalog/index" });
+  }
+
   const selling = rows.filter((row) => row.offer === "sellable" || row.offer === "server_extra");
   const seasonal = rows.filter((row) => row.id === "ethiopia_sidama" || row.id === "ethiopia_yirgacheffe");
   const gap = confirmedCatalogGap();
@@ -72,7 +77,23 @@ export default function HomePage() {
       {seasonal.map((row) => (
         <ShelfLine key={row.id} row={row} onClick={() => Taro.navigateTo({ url: openShelf(row) })} />
       ))}
-      <Text className="text-link" onClick={() => Taro.switchTab({ url: "/pages/catalog/index" })}>看全部豆单</Text>
+      <Text className="text-link" onClick={() => openCatalog({ kind: "all", offer: "all", group: "" })}>看全部豆单</Text>
+      <View className="menu-row" onClick={() => openCatalog({ kind: "single", offer: "all", group: "" })}>
+        <Text className="line-name">精品单品</Text>
+        <Text className="chev">›</Text>
+      </View>
+      <View className="menu-row" onClick={() => openCatalog({ kind: "blend", offer: "all", group: "" })}>
+        <Text className="line-name">经典拼配</Text>
+        <Text className="chev">›</Text>
+      </View>
+      <View className="menu-row" onClick={() => openCatalog({ kind: "all", offer: "all", group: "floral" })}>
+        <Text className="line-name">风味探索</Text>
+        <Text className="chev">›</Text>
+      </View>
+      <View className="menu-row" onClick={() => Taro.navigateTo({ url: "/pages/roast-note/index" })}>
+        <Text className="line-name">烘焙理念</Text>
+        <Text className="chev">›</Text>
+      </View>
 
       <View className="menu-row" onClick={() => Taro.navigateTo({ url: "/pages/trace/index" })}>
         <View>

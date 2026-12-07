@@ -522,13 +522,14 @@ taro-button-core.search-go {
   width: auto;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .page {
-    animation: mp-rise 240ms ease;
-  }
+.page {
+  opacity: 1;
 }
 
-@keyframes mp-rise {
-  from { opacity: 0; }
-  to { opacity: 1; }
+taro-button-core.btn[disabled],
+button[disabled].btn {
+  opacity: 1;
+  border-color: #deded5;
+  background: #efece4;
+  color: #795548;
 }

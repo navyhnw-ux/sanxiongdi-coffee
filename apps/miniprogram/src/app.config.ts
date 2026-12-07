@@ -14,6 +14,7 @@ export default defineAppConfig({
     "pages/order-detail/index",
     "pages/shipments/index",
     "pages/service/index",
+    "pages/roast-note/index",
     "pages/privacy/index",
   ],
   window: {

@@ -1,16 +1,17 @@
 import { Button, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { Empty, openShelf, ShelfLine } from "../../components/ui";
+import { Empty, openShelf, PageHeading, ShelfLine } from "../../components/ui";
 import {
+  availableFlavorGroups,
   filterShelf,
-  flavorOptions,
   presentShelf,
   type BeanKind,
   type ServerCatalogItem,
   type ShelfQuery,
   type ShelfRow,
 } from "../../domain/brand-shelf";
+import { readCatalogIntent } from "../../domain/catalog-intent";
 import { api, type CatalogItem } from "../../services/api";
 
 const kinds: Array<{ id: ShelfQuery["kind"]; label: string }> = [
@@ -30,7 +31,7 @@ const offers: Array<{ id: ShelfQuery["offer"]; label: string }> = [
 export default function CatalogPage() {
   const [rows, setRows] = useState<ShelfRow[]>(() => presentShelf([]));
   const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState<ShelfQuery>({ kind: "all", offer: "all", flavor: "", q: "" });
+  const [query, setQuery] = useState<ShelfQuery>({ kind: "all", offer: "all", flavor: "", group: "", q: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -58,10 +59,19 @@ export default function CatalogPage() {
     }).finally(() => setLoading(false));
   }
 
-  useDidShow(() => load(draft));
+  useDidShow(() => {
+    const stored = Taro.getStorageSync("mp-catalog-intent-v1");
+    if (typeof stored === "string" && stored) {
+      Taro.removeStorageSync("mp-catalog-intent-v1");
+      const intent = readCatalogIntent(stored);
+      if (intent) setQuery((current) => ({ ...current, ...intent, flavor: "" }));
+    }
+    load(draft);
+  });
 
   const visible = filterShelf(rows, query);
-  const flavors = flavorOptions(rows);
+  const groups = availableFlavorGroups(rows);
+  const flavors = groups.find((group) => group.id === query.group)?.flavors ?? [];
 
   function toggle(id: string) {
     setNotice("");
@@ -82,9 +92,7 @@ export default function CatalogPage() {
 
   return (
     <View className="page catalog-page">
-      <Text className="eyebrow">豆单</Text>
-      <Text className="catalog-title">先分清在售和选品。</Text>
-      <Text className="muted">在售才能购买。未开售只展示官方菜单价。选品中不定价。</Text>
+      <PageHeading kicker="豆单" title="先分清在售和选品。" body="在售才能购买。未开售只展示官方菜单价。选品中不定价。" />
       <View className="search-row">
         <Input
           className="search-input"
@@ -111,12 +119,20 @@ export default function CatalogPage() {
           <Button key={item.id} className={query.offer === item.id ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, offer: item.id }))}>{item.label}</Button>
         ))}
       </View>
+      <Text className="eyebrow">已记录风味</Text>
       <View className="chips">
-        <Button className={query.flavor === "" ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, flavor: "" }))}>全部风味</Button>
-        {flavors.map((flavor) => (
-          <Button key={flavor} className={query.flavor === flavor ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, flavor }))}>{flavor}</Button>
+        <Button className={query.group === "" ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, group: "", flavor: "" }))}>全部</Button>
+        {groups.map((group) => (
+          <Button key={group.id} className={query.group === group.id ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, group: group.id, flavor: "" }))}>{group.label}</Button>
         ))}
       </View>
+      {flavors.length > 0 ? (
+        <View className="chips">
+          {flavors.map((flavor) => (
+            <Button key={flavor} className={query.flavor === flavor ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, flavor: current.flavor === flavor ? "" : flavor }))}>{flavor}</Button>
+          ))}
+        </View>
+      ) : null}
       <View className="catalog-meta">
         <Text className="muted">{loading ? "正在核对店铺目录…" : `${visible.length} 支`}</Text>
         <Text className="muted">已选 {picked.length}/2</Text>

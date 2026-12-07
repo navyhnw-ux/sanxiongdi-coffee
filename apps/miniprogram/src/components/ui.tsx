@@ -3,6 +3,16 @@ import type { ReactNode } from "react";
 import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
 import type { Availability } from "../services/api";
 
+export function PageHeading({ kicker, title, body }: { kicker: string; title: string; body?: string }) {
+  return (
+    <View>
+      <Text className="eyebrow">{kicker}</Text>
+      <Text className="page-title">{title}</Text>
+      {body ? <Text className="muted">{body}</Text> : null}
+    </View>
+  );
+}
+
 export function DemoBadge({ label }: { label?: string }) {
   return <Text className="badge">{label || "三兄弟咖啡"}</Text>;
 }

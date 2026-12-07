@@ -105,9 +105,9 @@ describe("shelf purchase boundary", () => {
   it("filters by confirmed flavor without inventing a match", () => {
     const rows = presentShelf([]);
     assert.equal(flavorOptions(rows).includes("茉莉花"), true);
-    const filtered = filterShelf(rows, { kind: "single", offer: "candidate", flavor: "茉莉花", q: "盖德奥" });
+    const filtered = filterShelf(rows, { kind: "single", offer: "candidate", flavor: "茉莉花", group: "", q: "盖德奥" });
     assert.deepEqual(filtered.map((item) => item.id), ["site_yirgacheffe_washed"]);
-    assert.equal(filterShelf(rows, { kind: "all", offer: "all", flavor: "不存在的风味", q: "" }).length, 0);
+    assert.equal(filterShelf(rows, { kind: "all", offer: "all", flavor: "不存在的风味", group: "", q: "" }).length, 0);
   });
 });
 

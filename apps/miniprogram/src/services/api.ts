@@ -1,4 +1,5 @@
 import Taro from "@tarojs/taro";
+import { explainFailure } from "../domain/failure";
 import { clearSession, loadSession, saveSession, type MpSession } from "./session";
 
 export type Availability = "in_stock" | "out_of_stock";
@@ -180,11 +181,22 @@ export async function api<T>(
       method: options.method ?? "GET",
       data: options.data,
       header: headers,
+      timeout: 8000,
     });
-  } catch {
-    throw new ApiError("NETWORK", "网络异常，请重试");
+  } catch (cause) {
+    const text = cause instanceof Error
+      ? cause.message
+      : cause && typeof cause === "object" && "errMsg" in cause && typeof cause.errMsg === "string"
+        ? cause.errMsg
+        : "";
+    const code = /timeout/i.test(text) ? "TIMEOUT" : "NETWORK";
+    throw new ApiError(code, explainFailure(code).message);
   }
   const body = response.data as { ok?: boolean; value?: T; error?: ErrorBody } | null;
+  if (response.statusCode === 503) {
+    const code = body?.error?.code ?? "SERVICE_UNAVAILABLE";
+    throw new ApiError(code, explainFailure(code, body?.error?.message).message, body?.error?.details);
+  }
   if (
     !options.retried &&
     session &&
@@ -196,11 +208,8 @@ export async function api<T>(
     }
   }
   if (!body?.ok || body.value === undefined) {
-    throw new ApiError(
-      body?.error?.code ?? "REQUEST_FAILED",
-      body?.error?.message ?? "请求失败",
-      body?.error?.details,
-    );
+    const code = body?.error?.code ?? "REQUEST_FAILED";
+    throw new ApiError(code, explainFailure(code, body?.error?.message).message, body?.error?.details);
   }
   return body.value;
 }

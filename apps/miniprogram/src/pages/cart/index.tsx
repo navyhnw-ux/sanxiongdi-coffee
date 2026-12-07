@@ -1,7 +1,7 @@
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
+import { Empty, PageHeading, ServerPrice } from "../../components/ui";
 import { api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -43,9 +43,7 @@ export default function CartPage() {
 
   return (
     <View className="page">
-      <DemoBadge label="售价清单" />
-      <Text className="page-title">购物袋</Text>
-      <Text className="muted">库存与金额会在登录后由服务器核验；购物袋暂存在这台设备。</Text>
+      <PageHeading kicker="购物袋" title="核对这一袋" body="库存和应付金额以服务端报价为准。这台设备只暂存商品。" />
       {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
