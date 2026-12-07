@@ -29,6 +29,12 @@ import {
   TabletStatusBoard,
 } from "./tablet-states";
 import { ROLE_LABEL } from "@/lib/studio-roles";
+import {
+  defaultTabletScene,
+  isTabletScene,
+  tabletNav,
+  type TabletScene,
+} from "@/lib/tablet-scene";
 
 export type TabletMembership = {
   studioId: string;
@@ -67,6 +73,8 @@ type SessionValue = {
   lastDataAt: string | null;
   stale: boolean;
   errorMessage: string | null;
+  scene: TabletScene;
+  setScene: (scene: TabletScene) => void;
   switchStudio: (studioId: string) => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -116,6 +124,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
   const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null);
   const [lastDataAt, setLastDataAt] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [scene, setSceneState] = useState<TabletScene>("roast");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const phaseRef = useRef(phase);
   useEffect(() => {
@@ -280,6 +289,31 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     return () => window.clearInterval(timer);
   }, [phase, loadBatches]);
 
+  const setScene = useCallback((next: TabletScene) => {
+    setSceneState(next);
+    try {
+      sessionStorage.setItem("tablet-scene", next);
+    } catch {
+      /* 无本地存储时只保留本次选择 */
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const stored = sessionStorage.getItem("tablet-scene");
+        if (isTabletScene(stored)) {
+          setSceneState(stored);
+          return;
+        }
+      } catch {
+        /* 读取失败时用角色默认场景 */
+      }
+      if (role) setSceneState(defaultTabletScene(role));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [role]);
+
   const switchStudio = useCallback(
     async (nextStudioId: string) => {
       setPhase("loading");
@@ -317,6 +351,8 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       lastDataAt,
       stale,
       errorMessage,
+      scene,
+      setScene,
       switchStudio,
       refresh,
     }),
@@ -333,6 +369,8 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       lastDataAt,
       stale,
       errorMessage,
+      scene,
+      setScene,
       switchStudio,
       refresh,
     ],
@@ -349,49 +387,51 @@ export function useTabletSession() {
   return value;
 }
 
-const LINKS = [
-  { href: "/tablet/home", label: "首页" },
-  { href: "/tablet/batches", label: "批次" },
-  { href: "/tablet/roast", label: "烘焙" },
-  { href: "/tablet/inventory", label: "库存" },
-  { href: "/tablet/packaging", label: "包装" },
-  { href: "/tablet/preorders", label: "预烘焙" },
-];
-
-export function TabletFrame({ children }: { children: React.ReactNode }) {
+function TabletChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const session = useTabletSession();
+  const links = tabletNav(session.scene);
   return (
-    <TabletSessionProvider>
-      <div className="tablet-shell flex min-h-dvh flex-col bg-background text-foreground">
-        <header className="tablet-topbar">
-          <div className="tablet-brand">
-            <span className="tablet-brand-mark">3B</span>
-            <div>
-              <p className="tablet-brand-name">THREE BROTHERS COFFEE</p>
-              <p className="tablet-brand-sub">ROASTERY WORKSPACE</p>
-            </div>
-          </div>
-          <div className="tablet-topbar-meta">
-            <span className="tablet-mode-label">iPad 工作台</span>
-            <TabletPwaStatus />
-          </div>
-        </header>
+    <div className="tablet-shell min-h-dvh bg-background text-foreground">
+      <header className="tablet-topbar">
+        <div className="tablet-brand">
+          <span className="tablet-brand-mark">3B</span>
+          <p className="tablet-brand-name">三兄弟咖啡</p>
+        </div>
+        <div className="tablet-scene" role="group" aria-label="工作场景">
+          <button
+            type="button"
+            className={session.scene === "roast" ? "is-active" : ""}
+            aria-pressed={session.scene === "roast"}
+            onClick={() => session.setScene("roast")}
+          >
+            烘焙师
+          </button>
+          <button
+            type="button"
+            className={session.scene === "floor" ? "is-active" : ""}
+            aria-pressed={session.scene === "floor"}
+            onClick={() => session.setScene("floor")}
+          >
+            店员
+          </button>
+        </div>
+        <div className="tablet-topbar-meta">
+          <TabletPwaStatus />
+        </div>
+      </header>
+      <div className="tablet-body">
         <nav className="tablet-nav" aria-label="平板导航">
-          {LINKS.map((link) => {
+          {links.map((link) => {
             const active =
               link.href === "/tablet/home"
-                ? pathname === "/tablet" ||
-                  pathname === "/tablet/" ||
-                  pathname === "/tablet/home"
+                ? pathname === "/tablet" || pathname === "/tablet/" || pathname === "/tablet/home"
                 : pathname.startsWith(link.href);
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={cn(
-                  "tablet-nav-link",
-                  active ? "is-active" : "",
-                )}
+                className={cn("tablet-nav-link", active ? "is-active" : "")}
                 aria-current={active ? "page" : undefined}
               >
                 {link.label}
@@ -399,10 +439,16 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <main className="tablet-main">
-          {children}
-        </main>
+        <main className="tablet-main">{children}</main>
       </div>
+    </div>
+  );
+}
+
+export function TabletFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <TabletSessionProvider>
+      <TabletChrome>{children}</TabletChrome>
     </TabletSessionProvider>
   );
 }
