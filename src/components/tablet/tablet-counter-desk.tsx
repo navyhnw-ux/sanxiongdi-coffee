@@ -27,6 +27,7 @@ import { canSettleCounter } from "@/lib/tablet-scene";
 import { parseScaleLine } from "@/lib/tablet-peripherals";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { TabletAlert } from "./tablet-states";
+import { TabletButton } from "./ui/tablet-controls";
 import { useTabletSession } from "./tablet-session";
 
 type CustomerOpt = { id: string; name: string; isDemo: boolean };
@@ -486,14 +487,14 @@ export function TabletCounterDesk({
         {blocked ? <TabletAlert tone="warning" title="不能再开一单" body={blocked} /> : null}
         {receipt ? <TabletAlert tone="info" title="出库已记录" body={receipt} /> : null}
         {!prepared.ok && !blocked ? <p className="text-sm text-text-secondary">{prepared.reason}</p> : null}
-        <button
-          type="button"
-          className="bg-primary text-primary-foreground disabled:opacity-50"
-          disabled={busy || Boolean(blocked) || !prepared.ok}
+        <TabletButton
+          tone="primary"
+          busy={busy}
+          disabled={Boolean(blocked) || !prepared.ok}
           onClick={() => void settle()}
         >
-          {busy ? "正在结算…" : "结算并出库"}
-        </button>
+          结算并出库
+        </TabletButton>
         {attempt?.phase === "open" && attempt.orderId ? (
           <button
             type="button"

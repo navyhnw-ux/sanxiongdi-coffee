@@ -8,6 +8,7 @@ import {
 } from "@/domain/cupping";
 import { explainDomainError } from "@/lib/domain-errors";
 import { TabletAlert } from "./tablet-states";
+import { TabletButton, TabletDialog } from "./ui/tablet-controls";
 
 type Detail = {
   session: { id: string; status: string };
@@ -32,9 +33,10 @@ export function TabletQualityDesk({
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [scores, setScores] = useState<Record<string, string>>({});
-  const [confirmChange, setConfirmChange] = useState(false);
+  const [pending, setPending] = useState<CuppingQualityDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,7 +64,7 @@ export function TabletQualityDesk({
       }
     })();
     return () => controller.abort();
-  }, [sessionId]);
+  }, [sessionId, reloadKey]);
 
   function scorePayload() {
     if (!detail) return null;
@@ -108,12 +110,18 @@ export function TabletQualityDesk({
     }
   }
 
-  async function submit(decision: CuppingQualityDecision) {
+  function ask(decision: CuppingQualityDecision) {
     if (busy) return;
-    if (decision !== "keep_pending" && !confirmChange) {
-      setError("改写熟豆质量状态前，请先确认。");
+    if (decision === "keep_pending") {
+      void submit(decision, false);
       return;
     }
+    setPending(decision);
+  }
+
+  async function submit(decision: CuppingQualityDecision, confirmChange: boolean) {
+    if (busy) return;
+    setPending(null);
     setBusy(true);
     setError(null);
     try {
@@ -122,7 +130,7 @@ export function TabletQualityDesk({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           qualityDecision: decision,
-          confirmInventoryQualityChange: decision !== "keep_pending" && confirmChange,
+          confirmInventoryQualityChange: confirmChange,
         }),
       });
       const body = (await response.json()) as { ok?: boolean; error?: { code?: string; message?: string } };
@@ -161,33 +169,37 @@ export function TabletQualityDesk({
               </li>
             ))}
           </ul>
-          <button type="button" className="min-h-11 border border-border" disabled={busy} onClick={() => void saveScores()}>
-            {busy ? "正在保存…" : "保存评分"}
-          </button>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={confirmChange}
-              onChange={(event) => setConfirmChange(event.target.checked)}
-            />
-            确认改写这批熟豆的质量状态
-          </label>
+          <TabletButton busy={busy} onClick={() => void saveScores()}>保存评分</TabletButton>
           <div className="flex flex-wrap gap-2">
             {DECISIONS.map((decision) => (
-              <button
-                key={decision}
-                type="button"
-                className="min-h-11 border border-border px-3"
-                disabled={busy}
-                onClick={() => void submit(decision)}
-              >
+              <TabletButton key={decision} disabled={busy} onClick={() => ask(decision)}>
                 {CUPPING_QUALITY_DECISION_LABEL[decision]}
-              </button>
+              </TabletButton>
             ))}
           </div>
         </>
       ) : null}
-      {error ? <TabletAlert tone="danger" title="没有提交成功" body={error} /> : null}
+      {error ? (
+        <>
+          <TabletAlert tone="danger" title="没有提交成功" body={error} />
+          <TabletButton onClick={() => setReloadKey((value) => value + 1)}>重新读取</TabletButton>
+        </>
+      ) : null}
+      <TabletDialog
+        open={pending != null}
+        title="确认质量状态"
+        body={
+          pending
+            ? `确认把这批熟豆标为${CUPPING_QUALITY_DECISION_LABEL[pending]}？取消则不改库存。`
+            : ""
+        }
+        confirmLabel="确认提交"
+        busy={busy}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          if (pending) void submit(pending, true);
+        }}
+      />
     </section>
   );
 }

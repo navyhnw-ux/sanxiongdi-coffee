@@ -166,6 +166,48 @@
 .tablet-counter-panel button, .tablet-counter-panel input, .tablet-counter-panel select {
   min-height: 2.75rem;
 }
+.tablet-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--foreground);
+}
+.tablet-button:disabled { opacity: 0.55; }
+.tablet-button.is-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.tablet-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem; }
+.tablet-field input, .tablet-field select {
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  padding: 0 0.75rem;
+  color: var(--foreground);
+}
+.tablet-dialog-layer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+.tablet-dialog {
+  display: flex;
+  width: min(24rem, 100%);
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  padding: 1rem;
+}
 @media (max-width: 1023px) {
   .tablet-counter, .tablet-floor-links { grid-template-columns: 1fr; }
   .tablet-counter-pay { position: sticky; bottom: 0; }

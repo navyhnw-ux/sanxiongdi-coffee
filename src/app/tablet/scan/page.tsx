@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TabletAlert, TabletEmpty } from "@/components/tablet/tablet-states";
+import { TabletButton } from "@/components/tablet/ui/tablet-controls";
 import { classifyScan, pushScannerKey, tracePrintJob } from "@/lib/tablet-peripherals";
 
 type PublicEvent = { stage?: string; title?: string; occurredAt?: string };
@@ -103,9 +104,7 @@ export default function TabletScanPage() {
             }
           }}
         />
-        <button type="submit" className="min-h-11 bg-primary px-4 text-primary-foreground" disabled={busy}>
-          {busy ? "正在查询…" : "查询"}
-        </button>
+        <TabletButton type="submit" tone="primary" busy={busy}>查询</TabletButton>
       </form>
       {trace ? (
         <div>
@@ -123,13 +122,14 @@ export default function TabletScanPage() {
               ))}
             </ol>
           )}
-          <button type="button" className="mt-2 min-h-11 border border-border px-3" onClick={() => void printLabel()}>
-            打印追溯标签
-          </button>
+          <TabletButton onClick={() => void printLabel()}>打印追溯标签</TabletButton>
         </div>
       ) : (
         <TabletAlert tone="info" title="顾客购买码" body="暂无记录。小程序落地页不在平板生成。" />
       )}
+      {message.includes("网络断开") ? (
+        <TabletButton onClick={() => void lookup(code)}>重新查询</TabletButton>
+      ) : null}
     </section>
   );
 }
