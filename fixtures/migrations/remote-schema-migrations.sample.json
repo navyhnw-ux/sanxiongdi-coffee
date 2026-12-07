@@ -22,5 +22,6 @@
   { "version": "20261204072402", "name": "mp_gateway_merchant_catalog" },
   { "version": "20261204090028", "name": "mp_gateway_published_trace" },
   { "version": "20261204090409", "name": "mp_gateway_trace_publication" },
-  { "version": "20261204094554", "name": "mp_gateway_public_rate_limits" }
+  { "version": "20261204094554", "name": "mp_gateway_public_rate_limits" },
+  {"version":"20261207152720","name":"studio_order_create_idempotency"}
 ]

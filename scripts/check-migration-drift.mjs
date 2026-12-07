@@ -37,6 +37,7 @@ const CANONICAL_FILES = [
   "20261204090028_mp_gateway_published_trace.sql",
   "20261204090409_mp_gateway_trace_publication.sql",
   "20261204094554_mp_gateway_public_rate_limits.sql",
+  "20261207152720_studio_order_create_idempotency.sql",
 ];
 
 /**
