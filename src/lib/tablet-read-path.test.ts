@@ -40,10 +40,14 @@ describe("平板只读路径不会把快照写回云端", () => {
   });
 
   it("跟随界面只 GET 只读接口，切换工作室是唯一 POST", () => {
-    const sources = listFiles(resolve(process.cwd(), "src/components/tablet"))
-      .concat(listFiles(resolve(process.cwd(), "src/app/tablet")))
-      .map((file) => readFileSync(file, "utf8"))
-      .join("\n");
+    const files = listFiles(resolve(process.cwd(), "src/components/tablet")).concat(
+      listFiles(resolve(process.cwd(), "src/app/tablet")),
+    );
+    const sale = files.filter(
+      (file) => file.endsWith("tablet-counter-desk.tsx") || file.endsWith(`${join("orders", "page.tsx")}`),
+    );
+    const follow = files.filter((file) => !sale.includes(file));
+    const sources = follow.map((file) => readFileSync(file, "utf8")).join("\n");
     expect(sources).not.toMatch(/AppShell/);
     expect(sources).not.toMatch(/localStorage|indexedDB/i);
     expect(sources).not.toMatch(/新建批次|记事件|开始烘焙|下发|中间件|过账|出库|入库/);
@@ -55,6 +59,12 @@ describe("平板只读路径不会把快照写回云端", () => {
     expect(posts).toHaveLength(1);
     expect(sources).toMatch(/\/api\/studio\/active/);
     expect(sources).not.toMatch(/\/api\/roast-batches\/\$\{[^}]*\}\/(events|issue|start|finish)/);
+
+    const saleSource = sale.map((file) => readFileSync(file, "utf8")).join("\n");
+    expect(saleSource).toMatch(/\/api\/orders/);
+    expect(saleSource).toMatch(/\/api\/shipments/);
+    expect(saleSource).not.toMatch(/\/api\/roast-batches/);
+    expect(saleSource).not.toMatch(/localStorage|indexedDB/i);
   });
 
   it("成员列表接口不把第一条成员当成当前工作室", () => {
