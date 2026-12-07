@@ -27,9 +27,9 @@ function setup(replies: Record<string, unknown> = {}, settings: Record<string, s
       : []));
   });
   const handle = createGateway((key) => env[key], fetcher as typeof fetch, () => Date.parse("2026-12-04"));
-  function request(path: string, token: string, method = "GET", body?: unknown, idempotencyKey = "checkout_fixture") {
+  function request(path: string, token: string, method = "GET", body?: unknown, idempotencyKey = "checkout_fixture", extraHeaders: Record<string, string> = {}) {
     return handle(new Request(origin + path, {
-      method, headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": idempotencyKey },
+      method, headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": idempotencyKey, ...extraHeaders },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
   }
@@ -229,6 +229,30 @@ describe("scoped cloud checkout", () => {
 });
 
 describe("configured storefront catalogue", () => {
+  it("fails closed for QA direct reads and permits only the configured preview key", async () => {
+    const configured = "a".repeat(64);
+    const settings = { MP_WECHAT_STOREFRONT_ID: "qa-checkout-fixture" };
+    const paths = ["/catalog/products", "/catalog/products/coffee", "/trace/" + "a".repeat(22)];
+    const unconfigured = setup({}, settings);
+    for (const path of paths) expect((await unconfigured.request(path, "")).status).toBe(503);
+    expect(unconfigured.fetcher).not.toHaveBeenCalled();
+
+    const guarded = setup({
+      "/rest/v1/rpc/mp_read_public_trace": { productName: "Coffee", lotCode: "QA", events: [] },
+    }, { ...settings, MP_QA_PUBLIC_READ_KEY: configured });
+    for (const path of paths) {
+      expect((await guarded.request(path, "")).status).toBe(403);
+      expect((await guarded.request(path, "", "GET", undefined, undefined, {
+        "x-mp-qa-read-key": "b".repeat(64),
+      })).status).toBe(403);
+    }
+    expect(guarded.fetcher).not.toHaveBeenCalled();
+    const headers = { "x-mp-qa-read-key": configured };
+    expect((await guarded.request(paths[0], "", "GET", undefined, undefined, headers)).status).toBe(200);
+    expect((await guarded.request(paths[2], "", "GET", undefined, undefined, headers)).status).toBe(200);
+  });
+
+
   it("returns only public fields and availability from the configured shop", async () => {
     const { request, fetcher } = setup({
       "/rest/v1/rpc/mp_read_public_catalog": [{

@@ -1,5 +1,5 @@
 import { jsonError, jsonOk } from "@/lib/api";
-import { readMpCloudGatewayUrl } from "@/services/mp/consumer-backend";
+import { qaPublicReadHeaders, readMpCloudGatewayUrl } from "@/services/mp/consumer-backend";
 
 type PublicEvent = {
   stage: string;
@@ -66,6 +66,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ code: s
 
   try {
     const upstream = await fetch(`${base}/trace/${code}`, {
+      headers: qaPublicReadHeaders(),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(5000),

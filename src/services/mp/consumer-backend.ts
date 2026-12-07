@@ -58,13 +58,19 @@ export function cloudMerchantGatewayUnavailableResponse(): Response {
   );
 }
 
+export function qaPublicReadHeaders(): Record<string, string> | undefined {
+  const secret = process.env.MP_QA_PUBLIC_READ_KEY;
+  return secret && /^[a-f0-9]{64}$/.test(secret) ? { "x-mp-qa-read-key": secret } : undefined;
+}
+
 export async function forwardConsumerRequest(
   baseUrl: string,
   path: string,
   req: Request,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
-  const headers = new Headers();
+  const catalogueRead = req.method === "GET" && /^\/catalog\/products(?:\/[^/]+)?$/.test(path);
+  const headers = new Headers(catalogueRead ? qaPublicReadHeaders() : undefined);
   const authorization = req.headers.get("authorization");
   if (authorization) headers.set("authorization", authorization);
   const idempotency = req.headers.get("idempotency-key");
