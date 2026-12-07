@@ -2,6 +2,7 @@ import { Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 import { useEffect, useRef, useState } from "react";
 import { DemoBadge, ServerPrice } from "../../components/ui";
+import { describePayment } from "../../domain/payment-copy";
 import { api, newIdempotencyKey, type PublicOrder } from "../../services/api";
 
 export default function OrderDetailPage() {
@@ -45,7 +46,10 @@ export default function OrderDetailPage() {
         <>
           <Text className="kicker">{order.code}</Text>
           <Text className="h1">{order.externalStatus}</Text>
-          <Text className="muted">{order.paymentStatusLabel}</Text>
+          <Text className={describePayment(order.paymentStatus, order.paymentStatusLabel).tone === "danger" ? "error" : "warning"}>
+            {describePayment(order.paymentStatus, order.paymentStatusLabel).title}
+          </Text>
+          <Text className="muted">{describePayment(order.paymentStatus, order.paymentStatusLabel).detail}</Text>
           {order.stages?.map((stage) => (
             <Text className={stage.reached ? "index-item" : "muted"} key={stage.label}>
               {stage.reached ? "● " : "○ "}

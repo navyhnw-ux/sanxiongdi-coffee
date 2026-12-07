@@ -32,7 +32,7 @@ export default function ShipmentsPage() {
       <Text className="page-title">物流</Text>
       {error ? <Text className="error">{error}</Text> : null}
       {items.length === 0 && !error ? (
-        <Empty title="尚未发货" body="商家确认并出库后，这里才会出现承运商和运单号。当前没有物流轨迹。" />
+        <Empty title="尚未发货" body="商家确认并出库后，这里才会出现承运商和运单号。到店自提还没有单独状态，不能在这里确认取货。" />
       ) : null}
       {items.map((item) => (
         <View className="line" key={item.shipmentId}>

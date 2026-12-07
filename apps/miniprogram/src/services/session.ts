@@ -7,6 +7,7 @@ export type MpAccount = {
   kind: "consumer";
   nickname: string | null;
   preview: boolean;
+  b2bStatus?: string;
 };
 
 export type MpSession = {

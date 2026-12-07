@@ -70,6 +70,9 @@ export default function CartPage() {
       })}
       {error ? <Text className="error">{error}</Text> : null}
       {!loggedIn && lines.length > 0 ? <Text className="hint">登录后确认金额</Text> : null}
+      {preview?.issues.map((issue) => (
+        <Text className="warning" key={issue.skuId}>{issue.message}</Text>
+      ))}
       {lines.length > 0 ? (
         <View className="dock">
           <View>
@@ -78,15 +81,17 @@ export default function CartPage() {
           </View>
           <Button
             className="btn"
+            disabled={loggedIn && !preview?.sellable}
             onClick={() => {
               if (!loadSession()) {
                 Taro.switchTab({ url: "/pages/mine/index" });
                 return;
               }
+              if (!preview?.sellable) return;
               Taro.navigateTo({ url: "/pages/checkout/index" });
             }}
           >
-            确认订单
+            {!loggedIn ? "登录后结算" : preview?.sellable ? "确认订单" : "暂时不能结算"}
           </Button>
         </View>
       ) : null}

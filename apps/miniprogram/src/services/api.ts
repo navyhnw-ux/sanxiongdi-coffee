@@ -11,6 +11,7 @@ export type CatalogItem = {
   bakeLevel?: string;
   priceFromText: string;
   priceLabel?: string;
+  priceKind?: string;
 };
 
 export type SkuItem = {

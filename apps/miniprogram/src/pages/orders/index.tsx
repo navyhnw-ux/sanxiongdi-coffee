@@ -2,6 +2,7 @@ import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
 import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
+import { describePayment } from "../../domain/payment-copy";
 import { api, type PublicOrder } from "../../services/api";
 import { loadSession } from "../../services/session";
 
@@ -51,7 +52,7 @@ export default function OrdersPage() {
           <View className="line-copy">
             <Text className="line-name">{order.code}</Text>
             <Text className="muted">{order.externalStatus}</Text>
-            <Text className="muted">{order.paymentStatusLabel}</Text>
+            <Text className="muted">{describePayment(order.paymentStatus, order.paymentStatusLabel).title}</Text>
           </View>
           <ServerPrice text={order.totalText} />
         </View>

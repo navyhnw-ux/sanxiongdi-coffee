@@ -2,6 +2,7 @@ import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
 import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
+import { describePayment } from "../../domain/payment-copy";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
 import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -189,7 +190,7 @@ export default function CheckoutPage() {
     <View className="page">
       <DemoBadge label="售价清单" />
       <Text className="page-title">确认订单</Text>
-      <Text className="muted">提交后为待商家确认，尚未付款。</Text>
+      <Text className="muted">{describePayment("offline_pending").detail}</Text>
       {attempt && !preview ? (
         <View className="receipt">
           <Text className="line-name">有一笔提交待确认</Text>

@@ -1,96 +1,92 @@
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, PhotoFrame, ServerPrice } from "../../components/ui";
-import { api, type HomeContent } from "../../services/api";
+import { openShelf, PhotoFrame, ShelfLine } from "../../components/ui";
+import { confirmedCatalogGap, presentShelf, type ServerCatalogItem, type ShelfRow } from "../../domain/brand-shelf";
+import { api, type CatalogItem, type HomeContent } from "../../services/api";
 
 export default function HomePage() {
-  const [home, setHome] = useState<HomeContent | null>(null);
+  const [rows, setRows] = useState<ShelfRow[]>(() => presentShelf([]));
+  const [story, setStory] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   function load() {
-    void api<HomeContent>("/api/mp/v1/content/home", { auth: false })
-      .then((value) => {
-        setHome(value);
+    setLoading(true);
+    setError("");
+    void Promise.allSettled([
+      api<HomeContent>("/api/mp/v1/content/home", { auth: false }),
+      api<{ items: CatalogItem[] }>("/api/mp/v1/catalog/products?limit=50", { auth: false }),
+    ]).then(([home, catalog]) => {
+      if (home.status === "fulfilled") setStory(home.value.story || "");
+      if (catalog.status === "fulfilled") {
+        const items: ServerCatalogItem[] = catalog.value.items.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          nameEn: item.nameEn,
+          bakeLevel: item.bakeLevel,
+          priceFromText: item.priceFromText,
+        }));
+        setRows(presentShelf(items));
         setError("");
-      })
-      .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "首页加载失败");
-      });
+      } else {
+        setRows(presentShelf([]));
+        const message = catalog.reason instanceof Error ? catalog.reason.message : "在售目录暂时无法读取";
+        setError(message);
+      }
+      setLoading(false);
+    });
   }
 
   useDidShow(() => load());
 
-  const products = home?.products ?? [];
+  const selling = rows.filter((row) => row.offer === "sellable" || row.offer === "server_extra");
+  const seasonal = rows.filter((row) => row.id === "ethiopia_sidama" || row.id === "ethiopia_yirgacheffe");
+  const gap = confirmedCatalogGap();
+
   return (
     <View className="page home-page">
       <View className="home-topline">
-        <DemoBadge label="SPECIALTY COFFEE · SMALL BATCH" />
-        <Text className="cart-link" onClick={() => Taro.navigateTo({ url: "/pages/cart/index" })}>购物袋 ↗</Text>
+        <Text className="eyebrow">THREE BROTHERS</Text>
+        <Text className="cart-link" onClick={() => Taro.navigateTo({ url: "/pages/cart/index" })}>购物袋</Text>
       </View>
       <View className="brand-lockup">
-        <Text className="brand-en">THREE BROTHERS COFFEE</Text>
         <Text className="wordmark">三兄弟咖啡</Text>
-        <Text className="brand-rule">从一颗生豆，到一杯好咖啡。</Text>
+        <Text className="brand-rule">小批次烘焙。能买的豆子，以店铺目录和结算报价为准。</Text>
       </View>
+      <PhotoFrame tall title="应季" subtitle="实拍尚未接入" />
+      <Text className="hero-title">{story || "先看现在能买的，再看还在选品中的豆。"}</Text>
+      <Text className="hero-note">已核实 {gap.blends} 支拼配、{gap.singles} 支单品、{gap.blindBoxes} 个盲盒。6 支拼配和 10 支单品还没有齐名，缺的不展示。</Text>
 
-      <PhotoFrame tall tone="origin" title="寻找每一季的好风味" subtitle="SELECTED ORIGINS · FRESH ROAST" />
-      <View className="hero-copy">
-        <Text className="hero-kicker">OUR ROASTING PHILOSOPHY</Text>
-        <Text className="hero-title">{home?.story || "认真挑选产地，以小批次烘焙，呈现咖啡本来的风味。"}</Text>
-        {home?.prebakeNote ? <Text className="hero-note">{home.prebakeNote}</Text> : null}
-      </View>
+      <Text className="section-title">现在可以买</Text>
+      {loading ? <Text className="muted">正在读取店铺目录…</Text> : null}
+      {error ? <Text className="error" onClick={load}>{error}。点击重试。</Text> : null}
+      {!loading && selling.length === 0 ? (
+        <Text className="muted">当前没有可下单的规格。官方菜单里的豆子会标成未开售，不能加入购物袋。</Text>
+      ) : null}
+      {selling.map((row) => (
+        <ShelfLine key={row.id} row={row} onClick={() => Taro.navigateTo({ url: openShelf(row) })} />
+      ))}
 
-      <View className="section-head">
+      <Text className="section-title">应季菜单</Text>
+      {seasonal.map((row) => (
+        <ShelfLine key={row.id} row={row} onClick={() => Taro.navigateTo({ url: openShelf(row) })} />
+      ))}
+      <Text className="text-link" onClick={() => Taro.switchTab({ url: "/pages/catalog/index" })}>看全部豆单</Text>
+
+      <View className="menu-row" onClick={() => Taro.navigateTo({ url: "/pages/trace/index" })}>
         <View>
-          <Text className="section-eyebrow">THE SEASONAL SELECTION</Text>
-          <Text className="section-title">本季咖啡</Text>
+          <Text className="line-name">扫码看这一袋</Text>
+          <Text className="muted">只显示已发布记录。没有的环节写暂无记录。</Text>
         </View>
-        <Text className="text-link" onClick={() => Taro.switchTab({ url: "/pages/catalog/index" })}>全部商品 ↗</Text>
+        <Text className="chev">›</Text>
       </View>
-      {error ? <Text className="error" onClick={load}>{error} · 点击重试</Text> : null}
-      {products.length === 0 && !error ? <Text className="muted">正在准备本季豆单…</Text> : null}
-      <View className="product-list">
-        {products.map((product, index) => (
-          <View
-            className="product-row"
-            key={product.productId}
-            onClick={() => Taro.navigateTo({ url: `/pages/product/index?id=${product.productId}` })}
-          >
-            <View className={`product-art product-art-${index % 3}`}>
-              <Text className="product-art-mark">TB</Text>
-              <Text className="product-art-caption">SMALL BATCH ROAST</Text>
-            </View>
-            <View className="product-copy">
-              <Text className="product-number">0{index + 1} / SEASONAL</Text>
-              <Text className="product-name">{product.name}</Text>
-              {product.nameEn ? <Text className="product-en">{product.nameEn}</Text> : null}
-              {product.bakeLevel ? <Text className="product-meta">{product.bakeLevel}</Text> : null}
-              <ServerPrice text={product.priceFromText} />
-            </View>
-            <Text className="product-arrow">↗</Text>
-          </View>
-        ))}
-      </View>
-
-      <View className="trace-intro">
-        <Text className="trace-eyebrow">BEAN JOURNEY</Text>
-        <Text className="trace-title">每一批豆子，</Text>
-        <Text className="trace-title">都有自己的旅程。</Text>
-        <Text className="trace-body">从产地、处理、运输，到烘焙、杯测与包装。我们正在建立逐批记录的咖啡档案，已核实的节点才会向你展示。</Text>
-        <View className="trace-steps">
-          {["产地与采收", "国际运输", "烘焙与杯测", "新鲜包装"].map((label, index) => (
-            <View className="trace-step" key={label}>
-              <Text className="trace-step-no">0{index + 1}</Text>
-              <Text className="trace-step-label">{label}</Text>
-            </View>
-          ))}
+      <View className="menu-row" onClick={() => Taro.navigateTo({ url: "/pages/service/index?topic=b2b" })}>
+        <View>
+          <Text className="line-name">批发与定制</Text>
+          <Text className="muted">只接受咨询。不展示配方，也不能在这里提交申请。</Text>
         </View>
-        <Text className="trace-action" onClick={() => Taro.navigateTo({ url: "/pages/trace/index" })}>扫码查看咖啡档案 <Text>↗</Text></Text>
-      </View>
-      <View className="home-footer">
-        <Text className="footer-wordmark">THREE BROTHERS</Text>
-        <Text className="muted">精选生豆 · 小批次烘焙 · 如实记录</Text>
+        <Text className="chev">›</Text>
       </View>
     </View>
   );
