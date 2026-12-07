@@ -61,7 +61,7 @@ export default function HomePage() {
       </View>
       <PhotoFrame tall title="应季" subtitle="实拍尚未接入" />
       <Text className="hero-title">{story || "先看现在能买的，再看还在选品中的豆。"}</Text>
-      <Text className="hero-note">已核实 {gap.blends} 支拼配、{gap.singles} 支单品、{gap.blindBoxes} 个盲盒。6 支拼配和 10 支单品还没有齐名，缺的不展示。</Text>
+      <Text className="hero-note">官网豆单结构是 {gap.blends} 支拼配、{gap.singles} 支单品，另有 {gap.blindBoxes} 个盲盒。选品中的没有价格。能买的只以店铺目录为准。</Text>
 
       <Text className="section-title">现在可以买</Text>
       {loading ? <Text className="muted">正在读取店铺目录…</Text> : null}

@@ -15,7 +15,10 @@ const LABELS: Record<MediaSlot, string> = {
 
 /**
  * 48 张官网图到位后，只在这里按豆单 id 填相对路径或 https 地址。
- * 现在保持为空，不生成图片，也不编造批次。
+ * 2026-12-07 查过：Issue #18 评论 7479850462 仍要求 Codex 先推送映射；
+ * PR #23 没有图片清单；coffee-beans-website 的 codex/gallery-seasonal-batch
+ * （eb0bc41）catalog-data.js 只给耶加雪菲一张 media，没有包装/熟豆/杯测分槽。
+ * 因此这里保持为空，不把那一张图当成三种实拍。
  */
 const PRODUCT_MEDIA: Record<string, Partial<Record<MediaSlot, string>>> = {};
 

@@ -27,30 +27,21 @@ describe("official menu prices", () => {
     assert.equal(officialPriceText({ grams: 227, unitLabel: "袋", label: "227g", priceMinor: 4580 }), "¥45.80");
   });
 
-  it("does not price brand-site candidates or publish blend components", () => {
+  it("prices only the official menu and keeps the ten candidates unpriced", () => {
     const candidates = BRAND_ENTRIES.filter((item) => item.source === "brand-site");
-    assert.ok(candidates.length >= 8);
+    assert.equal(candidates.length, 10);
     for (const item of candidates) assert.equal(item.officialPrices, undefined);
-    const mamba = BRAND_ENTRIES.find((item) => item.id === "site_mamba_blend");
-    const serialized = JSON.stringify(mamba);
-    assert.equal(serialized.includes("曼特宁"), false);
-    assert.equal(serialized.includes("巴西"), false);
-    assert.equal(serialized.includes("配比"), false);
-  });
-
-  it("keeps the washed Yirgacheffe listing distinct from the menu item", () => {
-    const menu = findBrandByName("应季 · 埃塞耶加雪菲");
-    const site = findBrandByName("埃塞俄比亚 耶加雪菲（水洗）");
-    assert.equal(menu?.id, "ethiopia_yirgacheffe");
-    assert.equal(site?.id, "site_yirgacheffe_washed");
-    assert.equal(menu?.process, undefined);
-    assert.equal(site?.process, "水洗");
-  });
-
-  it("reports the confirmed gap instead of inventing the 16th names", () => {
     const gap = confirmedCatalogGap();
-    assert.equal(gap.blends < 6 || gap.singles < 10, true);
+    assert.equal(gap.blends, 6);
+    assert.equal(gap.singles, 10);
     assert.equal(gap.blindBoxes, 1);
+    assert.equal(JSON.stringify(BRAND_ENTRIES).includes("配比"), false);
+  });
+
+  it("uses the website catalog process on the menu Yirgacheffe", () => {
+    const menu = findBrandByName("应季 · 埃塞耶加雪菲");
+    assert.equal(menu?.id, "ethiopia_yirgacheffe");
+    assert.equal(menu?.process, "水洗");
   });
 });
 
@@ -61,7 +52,7 @@ describe("shelf purchase boundary", () => {
     ]);
     const rock = rows.find((item) => item.id === "rock_blend_1");
     const sidama = rows.find((item) => item.id === "ethiopia_sidama");
-    const kenya = rows.find((item) => item.id === "site_kenya_aa");
+    const kenya = rows.find((item) => item.id === "kenya_nyeri");
     assert.equal(rock?.offer, "sellable");
     assert.equal(rock?.serverPriceText, "¥45.80");
     assert.equal(rock?.officialPrices.length, 0);
@@ -105,8 +96,8 @@ describe("shelf purchase boundary", () => {
   it("filters by confirmed flavor without inventing a match", () => {
     const rows = presentShelf([]);
     assert.equal(flavorOptions(rows).includes("茉莉花"), true);
-    const filtered = filterShelf(rows, { kind: "single", offer: "candidate", flavor: "茉莉花", group: "", q: "盖德奥" });
-    assert.deepEqual(filtered.map((item) => item.id), ["site_yirgacheffe_washed"]);
+    const filtered = filterShelf(rows, { kind: "single", offer: "all", flavor: "茉莉花", group: "", q: "盖德奥" });
+    assert.deepEqual(filtered.map((item) => item.id), ["ethiopia_yirgacheffe"]);
     assert.equal(filterShelf(rows, { kind: "all", offer: "all", flavor: "不存在的风味", group: "", q: "" }).length, 0);
   });
 });
