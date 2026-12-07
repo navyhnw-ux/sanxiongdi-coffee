@@ -9,6 +9,7 @@ import {
   nextSettlementStep,
   prepareCounterSettlement,
   quoteCounterLine,
+  reconcileUnconfirmedCreate,
   type MenuMappingRow,
   type ReleasedLot,
 } from "./tablet-counter";
@@ -112,7 +113,9 @@ describe("现场称重结算", () => {
       readingGrams: 227,
       source: "manual",
       lotCode: "PACK-001",
+      clientKey: "req-1",
     });
+    expect(note).toContain("请求 req-1");
     expect(note).toContain("offline_pending");
     expect(note).toContain("待商家确认");
     expect(note).not.toMatch(/配比|生豆|曲线|RoR|排产/);
@@ -132,6 +135,7 @@ describe("现场称重结算", () => {
       blockNewSale({
         phase: "unconfirmed",
         orderId: null,
+        clientKey: "req-1",
         reserveKey: "r",
         shipKey: "s",
       }),
@@ -140,11 +144,12 @@ describe("现场称重结算", () => {
       blockNewSale({
         phase: "open",
         orderId: "order-1",
+        clientKey: "req-1",
         reserveKey: "r",
         shipKey: "s",
       }),
     ).toContain("不要重新开单");
-    expect(blockNewSale({ phase: "settled", orderId: "order-1", reserveKey: "r", shipKey: "s" })).toBe(
+    expect(blockNewSale({ phase: "settled", orderId: "order-1", clientKey: "req-1", reserveKey: "r", shipKey: "s" })).toBe(
       null,
     );
   });
@@ -156,6 +161,7 @@ describe("现场称重结算", () => {
     const lost = blockNewSale({
       phase: "unconfirmed",
       orderId: null,
+      clientKey: "req-1",
       reserveKey: "same-reserve",
       shipKey: "same-ship",
     });
@@ -164,6 +170,7 @@ describe("现场称重结算", () => {
       blockNewSale({
         phase: "open",
         orderId: "order-1",
+        clientKey: "req-1",
         reserveKey: "same-reserve",
         shipKey: "same-ship",
       }),
@@ -181,6 +188,23 @@ describe("现场称重结算", () => {
     expect(short.ok).toBe(false);
     if (short.ok) return;
     expect(short.reason).toContain("没有足够");
+    expect(
+      reconcileUnconfirmedCreate({
+        clientKey: "req-1",
+        queryOk: true,
+        orders: [{ id: "order-9", notes: counterOrderNotes({
+          productName: rock.product.name,
+          skuName: rock.name,
+          quantityBags: 1,
+          readingGrams: 227,
+          source: "manual",
+          lotCode: "PACK-001",
+          clientKey: "req-1",
+        }) }],
+      }).action,
+    ).toBe("resume");
+    expect(reconcileUnconfirmedCreate({ clientKey: "req-1", queryOk: false, orders: [] }).action).toBe("hold");
+    expect(reconcileUnconfirmedCreate({ clientKey: "req-1", queryOk: true, orders: [] }).action).toBe("missing");
   });
 
   it("确认冲突可以继续，出库按预留和已发数量决定下一步", () => {

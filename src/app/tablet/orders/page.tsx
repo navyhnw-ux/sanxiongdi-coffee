@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { TabletGate, useTabletSession } from "@/components/tablet/tablet-session";
 import { TabletAlert, TabletEmpty, TabletSkeleton } from "@/components/tablet/tablet-states";
 import { COUNTER_PAYMENT_LABEL, COUNTER_PAYMENT_STATUS } from "@/lib/tablet-counter";
@@ -84,7 +85,10 @@ export default function TabletOrdersPage() {
 
   return (
     <TabletGate>
-      <h1 className="text-lg font-medium">现场订单</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-medium">现场订单</h1>
+        <Link href="/tablet/preorders" className="tablet-button">预烘焙发货</Link>
+      </div>
       <p className="text-sm text-text-secondary">
         收款保持 {COUNTER_PAYMENT_STATUS} · {COUNTER_PAYMENT_LABEL}。这里不标记支付成功。
       </p>

@@ -136,6 +136,15 @@ function TabletRoastHome() {
         description="进行中的炉次和库存。曲线只在批次详情里给工作室看。"
       />
       <MetricBlock label="进行中" value={String(groups.inProgress.length)} unit="炉" />
+      {groups.inProgress[0] ? (
+        <Link href={`/tablet/roast/${groups.inProgress[0].id}`} className="tablet-button is-primary">
+          继续 {groups.inProgress[0].batchCode}
+        </Link>
+      ) : (
+        <Link href="/tablet/roast/new" className="tablet-button is-primary">
+          新建烘焙计划
+        </Link>
+      )}
       <BatchList title="进行中" rows={groups.inProgress} />
       {session.memberships.length > 1 ? (
         <section className="flex flex-col gap-2">

@@ -10,6 +10,7 @@ import { createStableIdempotencyKey } from "@/lib/idempotency-key";
 import {
   COUNTER_PAYMENT_LABEL,
   COUNTER_PAYMENT_STATUS,
+  reconcileUnconfirmedCreate,
   assessBagWeight,
   blockNewSale,
   classifyCreateResponse,
@@ -79,6 +80,7 @@ export function TabletCounterDesk({
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState<CounterAttempt | null>(null);
+  const [allowSameKeyRetry, setAllowSameKeyRetry] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setAttempt(readAttempt()), 0);
@@ -195,6 +197,42 @@ export function TabletCounterDesk({
     writeAttempt(next);
   }
 
+  async function lookupAttempt() {
+    if (!attempt?.clientKey || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/orders", { cache: "no-store" });
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        value?: Array<{ id: string; notes: string | null }>;
+      } | null;
+      const decision = reconcileUnconfirmedCreate({
+        clientKey: attempt.clientKey,
+        queryOk: response.ok && body?.ok === true,
+        orders: body?.value ?? [],
+      });
+      if (decision.action === "resume") {
+        const open: CounterAttempt = { ...attempt, phase: "open", orderId: decision.orderId };
+        remember(open);
+        setAllowSameKeyRetry(false);
+        setError("已找到原来的订单。请继续这一单，不要新开。");
+        return;
+      }
+      if (decision.action === "hold") {
+        setAllowSameKeyRetry(false);
+        setError(decision.reason);
+        return;
+      }
+      setAllowSameKeyRetry(true);
+      setError("列表里没有这个请求号。只有确认没有原单后，才可以用同一请求号再试。");
+    } catch {
+      setError("订单列表没有读到。先不要再开一单。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function settle() {
     if (busy) return;
     const stop = blockNewSale(attempt);
@@ -219,12 +257,15 @@ export function TabletCounterDesk({
     setBusy(true);
     setError(null);
     setReceipt(null);
-    const pending: CounterAttempt = {
-      phase: "creating",
-      orderId: null,
-      reserveKey: createStableIdempotencyKey("tablet-reserve"),
-      shipKey: createStableIdempotencyKey("tablet-ship"),
-    };
+    const pending: CounterAttempt = attempt?.clientKey
+      ? { ...attempt, phase: "creating" }
+      : {
+          phase: "creating",
+          orderId: null,
+          clientKey: createStableIdempotencyKey("tablet-req"),
+          reserveKey: createStableIdempotencyKey("tablet-reserve"),
+          shipKey: createStableIdempotencyKey("tablet-ship"),
+        };
     remember(pending);
     try {
       const response = await fetch("/api/orders", {
@@ -239,6 +280,7 @@ export function TabletCounterDesk({
             readingGrams: Number(reading),
             source,
             lotCode: plan.lot.lotCode,
+            clientKey: pending.clientKey,
           }),
           items: [
             {
@@ -485,6 +527,21 @@ export function TabletCounterDesk({
         </p>
         {error ? <TabletAlert tone="danger" title="结算没有完成" body={error} /> : null}
         {blocked ? <TabletAlert tone="warning" title="不能再开一单" body={blocked} /> : null}
+        {attempt?.phase === "unconfirmed" ? (
+          <TabletButton busy={busy} onClick={() => void lookupAttempt()}>查询这一单是否已建立</TabletButton>
+        ) : null}
+        {allowSameKeyRetry ? (
+          <TabletButton
+            busy={busy}
+            onClick={() => {
+              if (!attempt) return;
+              remember({ ...attempt, phase: "failed" });
+              setAllowSameKeyRetry(false);
+            }}
+          >
+            已核对没有原单，准备用同一请求号重试
+          </TabletButton>
+        ) : null}
         {receipt ? <TabletAlert tone="info" title="出库已记录" body={receipt} /> : null}
         {!prepared.ok && !blocked ? <p className="text-sm text-text-secondary">{prepared.reason}</p> : null}
         <TabletButton

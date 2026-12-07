@@ -186,10 +186,11 @@ export function counterOrderNotes(input: {
   readingGrams: number;
   source: WeightSource;
   lotCode: string;
+  clientKey: string;
 }): string {
   const sourceLabel =
     input.source === "manual" ? "手动录入" : input.source === "simulator" ? "模拟读数" : "电子秤";
-  const note = `现场销售 ${input.productName} ${input.skuName} ×${input.quantityBags}。单袋${sourceLabel} ${input.readingGrams} g。成品批次 ${input.lotCode}。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`;
+  const note = `现场销售 ${input.productName} ${input.skuName} ×${input.quantityBags}。单袋${sourceLabel} ${input.readingGrams} g。成品批次 ${input.lotCode}。请求 ${input.clientKey}。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`;
   if (FORBIDDEN_NOTE.test(note)) {
     throw new Error("现场销售备注含顾客不可见内容");
   }
@@ -220,9 +221,29 @@ export type CounterAttemptPhase = "creating" | "unconfirmed" | "open" | "settled
 export type CounterAttempt = {
   phase: CounterAttemptPhase;
   orderId: string | null;
+  clientKey: string;
   reserveKey: string;
   shipKey: string;
 };
+
+export type ReconcileDecision =
+  | { action: "resume"; orderId: string }
+  | { action: "hold"; reason: string }
+  | { action: "missing" };
+
+/** 建单响应丢失后，用备注里的请求号对照已有订单。查不到不等于可以自动再扣库存。 */
+export function reconcileUnconfirmedCreate(input: {
+  clientKey: string;
+  queryOk: boolean;
+  orders: Array<{ id: string; notes: string | null }>;
+}): ReconcileDecision {
+  if (!input.clientKey) return { action: "hold", reason: "没有请求号，不能判断是不是同一单。" };
+  if (!input.queryOk) return { action: "hold", reason: "订单列表没有读到。先不要再开一单。" };
+  const matches = input.orders.filter((order) => (order.notes ?? "").includes(input.clientKey));
+  if (matches.length > 1) return { action: "hold", reason: "找到多笔相同请求。先人工核对，不要再开一单。" };
+  if (matches.length === 1 && matches[0]) return { action: "resume", orderId: matches[0].id };
+  return { action: "missing" };
+}
 
 /** 建单结果不明，或已有未完成订单时，禁止再开一单。 */
 export function blockNewSale(attempt: CounterAttempt | null): string | null {
