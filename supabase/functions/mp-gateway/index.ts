@@ -200,6 +200,22 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const consumerRead = path === "/me" || commerce;
     if (!identityRead && !identityWrite && !commerce && !catalogRead && !merchantOrders && !merchantCatalog && !publicTrace && !traceLotId) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
+    // QA storefronts never expose catalogue or trace reads directly. The protected
+    // preview BFF supplies its own server-side credential after access control.
+    if ((catalogRead || publicTrace) && env("MP_WECHAT_STOREFRONT_ID")?.trim().startsWith("qa-")) {
+      const secret = env("MP_QA_PUBLIC_READ_KEY");
+      if (!secret || !/^[a-f0-9]{64}$/.test(secret)) {
+        return error(503, "QA_READ_UNAVAILABLE", "测试店铺访问尚未配置");
+      }
+      const provided = request.headers.get("x-mp-qa-read-key") ?? "";
+      if (!/^[a-f0-9]{64}$/.test(provided)) {
+        return error(403, "QA_READ_FORBIDDEN", "请从授权测试入口访问");
+      }
+      let mismatch = 0;
+      for (let i = 0; i < secret.length; i++) mismatch |= secret.charCodeAt(i) ^ provided.charCodeAt(i);
+      if (mismatch !== 0) return error(403, "QA_READ_FORBIDDEN", "请从授权测试入口访问");
+    }
+
     const token = /^Bearer ([^ ]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
     if ((identityRead || commerce || merchantOrders || merchantCatalog || traceLotId || path === "/auth/logout") &&
         (!token || token.length > 4096 || !(merchantAccess || merchantOrders || merchantCatalog || traceLotId ? jwtToken : consumerToken).test(token))) {
