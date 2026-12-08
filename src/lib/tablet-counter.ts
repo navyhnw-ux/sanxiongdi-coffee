@@ -224,6 +224,13 @@ export type CounterAttempt = {
   clientKey: string;
   reserveKey: string;
   shipKey: string;
+  draft?: {
+    studioId: string;
+    body: string;
+    quantityBags: number;
+    finishedLotId: string;
+    productName: string;
+  };
 };
 
 export type ReconcileDecision =

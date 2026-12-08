@@ -41,7 +41,7 @@ function readAttempt(): CounterAttempt | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CounterAttempt;
     if (!parsed || typeof parsed.phase !== "string") return null;
-    return parsed;
+    return parsed.phase === "creating" ? { ...parsed, phase: "unconfirmed" } : parsed;
   } catch {
     return null;
   }
@@ -207,6 +207,10 @@ export function TabletCounterDesk({
 
   async function lookupAttempt() {
     if (!attempt?.clientKey || busy) return;
+    if (attempt.draft && attempt.draft.studioId !== session.studioId) {
+      setError("请先切回原订单所属工作室。");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -232,8 +236,8 @@ export function TabletCounterDesk({
         setError(decision.reason);
         return;
       }
-      setAllowSameKeyRetry(true);
-      setError("列表里没有这个请求号。只有确认没有原单后，才可以用同一请求号再试。");
+      setAllowSameKeyRetry(Boolean(attempt.draft));
+      setError("订单列表未找到原单。只有已保存原始请求的订单才能安全重试。");
     } catch {
       setError("订单列表没有读到。先不要再开一单。");
     } finally {
@@ -262,23 +266,19 @@ export function TabletCounterDesk({
       setError(plan.ok ? "还没有重量。" : plan.reason);
       return;
     }
-    setBusy(true);
-    setError(null);
-    setReceipt(null);
-    const pending: CounterAttempt = attempt?.clientKey
-      ? { ...attempt, phase: "creating" }
-      : {
-          phase: "creating",
-          orderId: null,
-          clientKey: createStableIdempotencyKey("tablet-req"),
-          reserveKey: createStableIdempotencyKey("tablet-reserve"),
-          shipKey: createStableIdempotencyKey("tablet-ship"),
-        };
-    remember(pending);
-    try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
+    if (!session.studioId) return;
+    const clientKey = createStableIdempotencyKey("tablet-req");
+    const pending: CounterAttempt = {
+      phase: "creating",
+      orderId: null,
+      clientKey,
+      reserveKey: createStableIdempotencyKey("tablet-reserve"),
+      shipKey: createStableIdempotencyKey("tablet-ship"),
+      draft: {
+        studioId: session.studioId,
+        quantityBags: plan.quote.quantityBags,
+        finishedLotId: plan.lot.id,
+        productName: plan.quote.productName,
         body: JSON.stringify({
           customerId,
           notes: counterOrderNotes({
@@ -288,17 +288,38 @@ export function TabletCounterDesk({
             readingGrams: Number(reading),
             source,
             lotCode: plan.lot.lotCode,
-            clientKey: pending.clientKey,
+            clientKey,
           }),
-          items: [
-            {
-              skuId: plan.quote.internalSkuId,
-              quantityBags: plan.quote.quantityBags,
-              unitPriceMinor: plan.quote.unitPriceMinor,
-            },
-          ],
+          items: [{
+            skuId: plan.quote.internalSkuId,
+            quantityBags: plan.quote.quantityBags,
+            unitPriceMinor: plan.quote.unitPriceMinor,
+          }],
           isDemo: false,
         }),
+      },
+    };
+    await submitDraft(pending);
+  }
+
+  async function submitDraft(attempt: CounterAttempt) {
+    const draft = attempt.draft;
+    if (busy || !draft || draft.studioId !== session.studioId ||
+        !canSettleCounter(session.role) || session.phase !== "ready" || !session.online) {
+      setError("请先连接网络并切回原订单所属工作室。");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setReceipt(null);
+    setAllowSameKeyRetry(false);
+    const pending: CounterAttempt = { ...attempt, phase: "creating" };
+    remember(pending);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": pending.clientKey },
+        body: draft.body,
       });
       const body = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -311,7 +332,7 @@ export function TabletCounterDesk({
         ok: body?.ok === true,
       });
       if (outcome !== "created" || !body?.value?.order?.id) {
-        const failed = outcome === "rejected";
+        const failed = outcome === "rejected" && response.status !== 409;
         remember(failed ? { ...pending, phase: "failed" } : { ...pending, phase: "unconfirmed" });
         setError(
           failed
@@ -323,7 +344,11 @@ export function TabletCounterDesk({
       const orderId = body.value.order.id;
       const open: CounterAttempt = { ...pending, phase: "open", orderId };
       remember(open);
-      await continueOpen(open, plan.quote.quantityBags, plan.lot.id, plan.quote.productName);
+      try {
+        await continueOpen(open, draft.quantityBags, draft.finishedLotId, draft.productName);
+      } catch {
+        setError("订单已建立，履约结果待核对。请继续这一单。");
+      }
     } catch {
       remember({ ...pending, phase: "unconfirmed" });
       setError("网络断开，结算结果未确认。请到现场订单核对，不要再次提交。");
@@ -563,13 +588,9 @@ export function TabletCounterDesk({
         {allowSameKeyRetry ? (
           <TabletButton
             busy={busy}
-            onClick={() => {
-              if (!attempt) return;
-              remember({ ...attempt, phase: "failed" });
-              setAllowSameKeyRetry(false);
-            }}
+            onClick={() => { if (attempt) void submitDraft(attempt); }}
           >
-            已核对没有原单，准备用同一请求号重试
+            用原请求重试建单
           </TabletButton>
         ) : null}
         {receipt ? <TabletAlert tone="info" title="出库已记录" body={receipt} /> : null}
@@ -588,9 +609,16 @@ export function TabletCounterDesk({
             className="border border-border"
             disabled={busy}
             onClick={() => {
-              if (!row) return;
+              const draft = attempt.draft;
+              if (!draft || draft.studioId !== session.studioId || !canSettleCounter(session.role) ||
+                  session.phase !== "ready" || !session.online) {
+                setError("请在原工作室核对现场订单。旧订单请从订单页继续。");
+                return;
+              }
               setBusy(true);
-              void continueOpen(attempt, quantity, lots.find((lot) => lot.skuId === row.internalSkuId)?.id ?? "", row.productName).finally(() => setBusy(false));
+              void continueOpen(attempt, draft.quantityBags, draft.finishedLotId, draft.productName)
+                .catch(() => setError("履约结果待核对，请继续这一单。"))
+                .finally(() => setBusy(false));
             }}
           >
             继续这一单
