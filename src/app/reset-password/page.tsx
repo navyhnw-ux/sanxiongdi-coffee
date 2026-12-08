@@ -2,14 +2,12 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -20,8 +18,8 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     setError(null);
 
-    if (password.length < 8) {
-      setError("新密码至少需要 8 位");
+    if (password.length < 12) {
+      setError("新密码至少需要 12 位");
       return;
     }
     if (password !== confirmPassword) {
@@ -45,6 +43,7 @@ export default function ResetPasswordPage() {
         );
         return;
       }
+      await supabase.auth.signOut({ scope: "local" });
       setSuccess(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "密码更新失败，请重试");
@@ -75,7 +74,7 @@ export default function ResetPasswordPage() {
         ) : (
           <form className="mt-5 flex flex-col gap-3.5" onSubmit={onSubmit}>
             <p className="text-sm leading-relaxed text-text-secondary">
-              请设置至少 8 位的新密码。若链接已过期，请返回登录页重新发送重置邮件。
+              请设置至少 12 位的新密码。若链接已过期，请返回登录页重新发送重置邮件。
             </p>
             <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
               新密码

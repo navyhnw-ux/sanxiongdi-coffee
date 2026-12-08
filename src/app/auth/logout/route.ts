@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin")!;
   if (isSupabaseConfigured()) {
     const supabase = await createServerSupabaseClient();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
   }
   await clearActiveStudioCookie();
   return NextResponse.redirect(`${origin}/login`, { status: 303 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -105,10 +106,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   /** 非激活组的手动 Peek；激活组始终展开 */
   const [peekedOpen, setPeekedOpen] = useState<Record<string, boolean>>({});
   const [moreOpen, setMoreOpen] = useState(false);
-  const [role, setRole] = useState<StudioRole>("owner");
+  const [role, setRole] = useState<StudioRole>(() => isSupabaseConfigured() ? "viewer" : "owner");
   const [studioCtx, setStudioCtx] = useState<StudioHeaderCtx>({
     // UI V2：本地模式是本机真实台账，不是演示填充（与首页「离线台账」一致）
-    label: "离线台账",
+    label: isSupabaseConfigured() ? "正在读取工作室…" : "离线台账",
     isDemo: false,
   });
   const activeGroup = useMemo(() => findActiveGroup(pathname), [pathname]);
@@ -152,7 +153,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }
         }
       } catch {
-        // 离线预览保持「离线台账」
+        if (!cancelled && isSupabaseConfigured()) setStudioCtx({
+          label: "无法读取工作室", isDemo: false, href: "/settings/studio/select",
+        });
       }
     })();
     return () => {

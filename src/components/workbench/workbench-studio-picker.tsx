@@ -23,9 +23,17 @@ export function WorkbenchStudioPicker({ autoSelect = true }: { autoSelect?: bool
         const body: Result<{ memberships: Membership[] }> = await response.json();
         if (controller.signal.aborted) return;
         if (response.ok && body.ok) {
-          setMemberships(body.value.memberships);
-          const context = autoSelect ? await identityRequest<{ defaultStudioId: string | null; studioState: string }>() : null;
+          let context: { defaultStudioId: string | null; studioState: string } | null = null;
+          if (autoSelect) {
+            try {
+              context = await identityRequest<{ defaultStudioId: string | null; studioState: string }>();
+            } catch (cause) {
+              if (controller.signal.aborted) return;
+              setError(cause instanceof Error ? cause.message : "无法读取工作室状态，请重试。");
+            }
+          }
           if (controller.signal.aborted) return;
+          setMemberships(body.value.memberships);
           if (context?.studioState === "no_membership" || (context?.studioState === "membership_revoked" && body.value.memberships.length === 0)) {
             window.location.assign(new URL("/settings/account", window.location.origin));
             return;
@@ -35,7 +43,7 @@ export function WorkbenchStudioPicker({ autoSelect = true }: { autoSelect?: bool
             return;
           }
           const onlyStudio = body.value.memberships.length === 1 ? body.value.memberships[0] : null;
-          if (autoSelect && onlyStudio) await selectStudio(onlyStudio.studioId);
+          if (context && onlyStudio) await selectStudio(onlyStudio.studioId);
           if (autoSelect && body.value.memberships.length > 1) {
             const preferred = body.value.memberships.find((studio) => studio.studioId === context?.defaultStudioId);
             if (!controller.signal.aborted && preferred) await selectStudio(preferred.studioId);
