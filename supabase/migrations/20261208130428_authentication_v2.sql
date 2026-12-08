@@ -441,3 +441,83 @@ create trigger authentication_v2_audit_member after update on public.studio_memb
 for each row execute function private.audit_identity_row();
 create trigger authentication_v2_audit_invite after insert or update on public.studio_invites
 for each row execute function private.audit_identity_row();
+
+-- Preserve existing data while enforcing tenant scope on new or changed business references.
+-- Existing foreign keys still enforce existence and their original ON DELETE/UPDATE behavior.
+create function private.require_tenant_reference()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_new jsonb := to_jsonb(new);
+  v_old jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) end;
+  v_parent text := v_new ->> tg_argv[2];
+  v_matches boolean;
+begin
+  if v_parent is null or (tg_op = 'UPDATE' and
+    v_parent is not distinct from v_old ->> tg_argv[2] and
+    v_new ->> 'studio_id' is not distinct from v_old ->> 'studio_id') then
+    return new;
+  end if;
+  execute format('select true from %I.%I where %I = $1::%s and studio_id = $2::uuid for key share',
+    tg_argv[0], tg_argv[1], tg_argv[3], tg_argv[4])
+    into v_matches using v_parent, v_new ->> 'studio_id';
+  if v_matches is distinct from true then
+    raise exception 'STUDIO_SCOPE_MISMATCH' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create function private.prevent_tenant_move()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if old.studio_id is distinct from new.studio_id then
+    raise exception 'STUDIO_SCOPE_IMMUTABLE' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.require_tenant_reference(), private.prevent_tenant_move() from public;
+do $$
+declare
+  relation record;
+  edge record;
+begin
+  for relation in
+    select c.oid, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attname = 'studio_id' and not a.attisdropped
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname in (
+        'inventory_documents', 'inventory_movements', 'inventory_balances', 'locations',
+        'goods_receipts', 'goods_receipt_lines', 'green_bean_lots', 'green_bean_profiles',
+        'roast_batches', 'roast_batch_lot_links', 'roast_batch_inputs', 'roast_curve_runs',
+        'roast_curve_points', 'roasted_lots', 'roaster_machines', 'cupping_sessions',
+        'cupping_scores', 'cupping_autofill', 'cupping_templates', 'recipes', 'recipe_versions',
+        'recipe_ingredients', 'packaging_boms', 'packaging_bom_lines', 'production_runs',
+        'production_run_inputs', 'production_run_outputs', 'orders', 'order_lines',
+        'sales_orders', 'sales_order_lines', 'shipments', 'shipment_lines',
+        'sales_returns', 'sales_return_lines', 'finished_lots', 'finished_lot_movements',
+        'finished_lot_reservations', 'customers', 'products'
+      )
+  loop
+    execute format('create trigger authentication_v2_immutable_tenant before update of studio_id on public.%I
+      for each row execute function private.prevent_tenant_move()', relation.relname);
+    for edge in
+      select k.oid, parent.relname as parent_table, src.attname as source_column, dst.attname as target_column, format_type(dst.atttypid, dst.atttypmod) as target_type
+      from pg_constraint k
+      join pg_class parent on parent.oid = k.confrelid
+      join pg_namespace pn on pn.oid = parent.relnamespace and pn.nspname = 'public'
+      join pg_attribute src on src.attrelid = k.conrelid and src.attnum = k.conkey[1]
+      join pg_attribute dst on dst.attrelid = k.confrelid and dst.attnum = k.confkey[1]
+      where k.conrelid = relation.oid and k.contype = 'f' and cardinality(k.conkey) = 1
+        and exists (select 1 from pg_attribute a where a.attrelid = parent.oid
+          and a.attname = 'studio_id' and not a.attisdropped)
+    loop
+      execute format('create trigger %I before insert or update of %I, studio_id on public.%I
+        for each row execute function private.require_tenant_reference(%L,%L,%L,%L,%L)',
+        'authentication_v2_scope_' || edge.oid, edge.source_column, relation.relname,
+        'public', edge.parent_table, edge.source_column, edge.target_column, edge.target_type);
+    end loop;
+  end loop;
+end;
+$$;

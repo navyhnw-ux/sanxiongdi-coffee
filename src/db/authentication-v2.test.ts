@@ -40,6 +40,12 @@ grant select, insert, update, delete on public.studios, public.studio_members, p
 ${old.slice(old.indexOf("-- studios\n"), old.indexOf("-- profiles (self)"))}
 create table public.locations(id text primary key, owner_id uuid, studio_id uuid, code text,
   name text, is_default boolean, unique(owner_id, code));
+create table public.inventory_documents(id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references studios(id), location_id text references locations(id));
+alter table public.inventory_documents enable row level security;
+grant select, insert, update on public.inventory_documents to authenticated;
+create policy inventory_test_scoped on public.inventory_documents for all to authenticated
+  using (private.is_studio_member(studio_id)) with check (private.has_studio_role(studio_id,array['owner','manager','roaster']));
 ${readFileSync("supabase/migrations/20261116_r82_accept_studio_invite.sql", "utf8")}
 `;
 
@@ -73,6 +79,14 @@ describe("Authentication V2 migration (local Postgres-compatible engine)", () =>
     expect((await as("outsider", "select id from studios")).rows).toHaveLength(0);
     await expect(as("outsider", "insert into studio_members(studio_id,user_id,role) values ($1,$2,'owner')", [studio, actors.outsider])).rejects.toThrow(/permission denied/);
     await expect(as("owner", "update studio_members set status='removed' where studio_id=$1", [studio])).rejects.toThrow(/LAST_OWNER/);
+  });
+
+  it("rejects cross-studio references when both studios are accessible", async () => {
+    const { rows: [location] } = await db.query<{ id: string }>("select id from locations where studio_id=$1", [secondStudio]);
+    await expect(as("owner", "insert into inventory_documents(studio_id,location_id) values ($1,$2)", [studio, location.id])).rejects.toThrow(/STUDIO_SCOPE_MISMATCH/);
+    await as("owner", "insert into inventory_documents(studio_id,location_id) values ($1,$2)", [secondStudio, location.id]);
+    await expect(as("owner", "update inventory_documents set studio_id=$1", [studio])).rejects.toThrow(/STUDIO_SCOPE_IMMUTABLE/);
+    expect((await as("outsider", "select id from inventory_documents")).rows).toHaveLength(0);
   });
 
   it("binds invitations to verified email, hides digests and preserves roles on retry", async () => {
