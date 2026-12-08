@@ -1,5 +1,6 @@
+import { WorkbenchStudioPicker } from "@/components/workbench/workbench-studio-picker";
 import { WorkbenchView } from "@/components/workbench/workbench-view";
-import { withStudioDb, isUnauthorized } from "@/db/runtime";
+import { withStudioDb, isForbidden, isUnauthorized } from "@/db/runtime";
 import { buildWorkbenchModel } from "@/domain/efficiency";
 import { loadWorkbench } from "@/lib/load-efficiency";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -31,6 +32,9 @@ export default async function WorkbenchPage() {
           })}
         />
       );
+    }
+    if (isForbidden(error)) {
+      return <WorkbenchStudioPicker />;
     }
     throw error;
   }
