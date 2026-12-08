@@ -15,6 +15,11 @@ const LABELS: Record<string, string> = {
   archived: "已归档工作室", activeMembers: "有效成员",
 };
 
+const ACTION_LABELS: Record<string, string> = {
+  enable: "启用账号", disable: "停用账号", revoke_sessions: "撤销所有会话",
+  studio_archive: "归档工作室", studio_restore: "恢复工作室", member_remove: "移除成员", invite_revoke: "撤销邀请",
+};
+
 export default function PlatformPage() {
   const [allowed, setAllowed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -66,8 +71,8 @@ export default function PlatformPage() {
     try {
       await identityRequest({ action: `platform.${confirmation.operation}`, id: confirmation.id });
       setConfirmation(null);
-      navigate("users", null, offset);
-      setMessage("账号操作已完成并记入审计。");
+      navigate(operation, studio, offset);
+      setMessage("操作已完成并记入审计。");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "更新失败。");
       setLoading(false);
@@ -88,7 +93,7 @@ export default function PlatformPage() {
           ))}
         </nav>
         {confirmation && <section className="grid gap-3 border bg-bg-elevated p-4" aria-label="确认账号操作">
-          <p>确认对 {confirmation.label} 执行{confirmation.operation === "disable" ? "停用" : confirmation.operation === "enable" ? "启用" : "撤销所有会话"}？</p>
+          <p>确认对 {confirmation.label} 执行{ACTION_LABELS[confirmation.operation]}？</p>
           <div className="flex gap-2"><Button disabled={loading} onClick={() => void changeAccount()}>确认</Button>
             <Button variant="outline" onClick={() => setConfirmation(null)}>取消</Button></div>
         </section>}
@@ -102,7 +107,16 @@ export default function PlatformPage() {
           {operation === "studios" && typeof row.id === "string" && <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => navigate("members", String(row.id))}>查看成员</Button>
             <Button variant="outline" onClick={() => navigate("invites", String(row.id))}>查看邀请</Button>
+            <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: row.archived_at ? "studio_restore" : "studio_archive", label: String(row.name ?? row.id) })}>
+              {row.archived_at ? "恢复工作室" : "归档工作室"}
+            </Button>
           </div>}
+          {operation === "members" && row.role !== "owner" && row.status === "active" && (
+            <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: "member_remove", label: String(row.user_id) })}>移除成员</Button>
+          )}
+          {operation === "invites" && !row.accepted_at && !row.revoked_at && !row.declined_at && (
+            <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: "invite_revoke", label: String(row.email) })}>撤销邀请</Button>
+          )}
           {operation === "users" && typeof row.id === "string" && <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: row.banned_until ? "enable" : "disable", label: String(row.email ?? row.id) })}>
               {row.banned_until ? "启用账号" : "停用账号"}

@@ -58,13 +58,13 @@ export function StudioLifecycle() {
         </label>
         {transferring ? <>
           <p>转移后你的角色将变为 Manager。</p>
-          <Button disabled={busy}>确认转移</Button>
+          <Button type="submit" disabled={busy}>确认转移</Button>
         </> : <Button type="button" variant="outline" disabled={!target || busy} onClick={() => setTransferring(true)}>转移 Owner</Button>}
       </form>
       <form onSubmit={(event) => void manage(event, "archive")} className="grid gap-2">
         {archiving ? <>
           <p>归档后成员将无法访问工作室业务数据。可从个人中心恢复工作室。</p>
-          <Button disabled={busy}>确认归档</Button>
+          <Button type="submit" disabled={busy}>确认归档</Button>
         </> : <Button type="button" variant="outline" disabled={busy} onClick={() => setArchiving(true)}>归档工作室</Button>}
       </form>
     </section>}

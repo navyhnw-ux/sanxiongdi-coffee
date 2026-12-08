@@ -1,3 +1,4 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
 import { deliverStudioInvite } from "@/lib/studio-invite-mail";
 import { parseActiveStudioId } from "@/lib/active-studio";
@@ -53,6 +54,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const body = (await request.json()) as {
     email?: string;
     role?: StudioRole;
@@ -76,7 +80,7 @@ export async function POST(request: Request) {
 
   const { token, tokenHash } = generateInviteToken();
   const expiresAt = inviteExpiresAt(7);
-  const origin = new URL(request.url).origin;
+  const origin = request.headers.get("origin")!;
   const link = `${origin}/login?invite=${encodeURIComponent(token)}`;
 
   if (!isSupabaseConfigured()) {
@@ -176,6 +180,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) {
@@ -267,7 +274,7 @@ export async function PATCH(request: Request) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ ok: false, error: { message: "认证服务暂不可用。" } }, { status: 503 });
   }
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOriginMutation(request)) {
     return NextResponse.json({ ok: false, error: { message: "请求来源无效。" } }, { status: 403 });
   }
   const body = await request.json().catch(() => null);
@@ -282,7 +289,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, error: { message: "邀请已结束或当前账号无权重发。" } },
       { status: error?.code === "42501" ? 403 : 409 });
   }
-  const link = new URL("/invite/accept", request.url);
+  const link = new URL("/invite/accept", request.headers.get("origin")!);
   link.searchParams.set("token", token);
   const delivery = await deliverStudioInvite(data.email, link.href);
   return NextResponse.json({ ok: true, value: { delivery, link: link.href } });

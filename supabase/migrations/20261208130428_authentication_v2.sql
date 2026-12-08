@@ -296,6 +296,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_actor uuid := auth.uid();
   v_result jsonb;
+  v_studio uuid;
 begin
   if not public.platform_access_v2() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
   if p_offset is null or p_offset < 0 or p_offset > 100000 then
@@ -315,7 +316,7 @@ begin
         from public.studios order by created_at desc, id limit 50 offset p_offset) x;
     when 'members' then
       if p_target is null then raise exception 'INVALID_INPUT' using errcode = '22023'; end if;
-      select jsonb_agg(x) into v_result from (select user_id, role, status, created_at
+      select jsonb_agg(x) into v_result from (select id, user_id, role, status, created_at
         from public.studio_members where studio_id = p_target order by created_at desc, id limit 50 offset p_offset) x;
     when 'invites' then
       if p_target is null then raise exception 'INVALID_INPUT' using errcode = '22023'; end if;
@@ -324,6 +325,21 @@ begin
     when 'audit' then
       select jsonb_agg(x) into v_result from (select actor_id, action, entity_id, studio_id, created_at
         from private.identity_audit order by id desc limit 50 offset p_offset) x;
+    when 'studio_archive', 'studio_restore' then
+      update public.studios set archived_at = case when p_action = 'studio_archive' then coalesce(archived_at, now()) end
+        where id = p_target returning id into v_studio;
+      if not found then raise exception 'NOT_FOUND' using errcode = 'P0002'; end if;
+      v_result := jsonb_build_object('ok', true);
+    when 'member_remove' then
+      update public.studio_members set status = 'removed' where id = p_target and role <> 'owner'
+        and status = 'active' returning studio_id into v_studio;
+      if not found then raise exception 'NOT_FOUND' using errcode = 'P0002'; end if;
+      v_result := jsonb_build_object('ok', true);
+    when 'invite_revoke' then
+      update public.studio_invites set revoked_at = now() where id = p_target and accepted_at is null
+        and declined_at is null and revoked_at is null returning studio_id into v_studio;
+      if not found then raise exception 'NOT_FOUND' using errcode = 'P0002'; end if;
+      v_result := jsonb_build_object('ok', true);
     when 'disable', 'enable', 'revoke_sessions' then
       if p_target is null or p_target = v_actor then raise exception 'INVALID_INPUT' using errcode = '22023'; end if;
       -- Platform administrators can't disable or revoke one another through the web console.
@@ -356,8 +372,8 @@ begin
   end case;
   insert into private.identity_audit(actor_id, action, entity_id, studio_id)
     values (v_actor, 'platform.' || p_action,
-      case when p_action in ('disable','enable','revoke_sessions') then p_target end,
-      case when p_action in ('members','invites') then p_target end);
+      case when p_action in ('disable','enable','revoke_sessions','member_remove','invite_revoke') then p_target end,
+      coalesce(v_studio, case when p_action in ('members','invites') then p_target end));
   return coalesce(v_result, '[]'::jsonb);
 end;
 $$;

@@ -1,3 +1,4 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { parseActiveStudioId } from "@/lib/active-studio";
 import { NextResponse } from "next/server";
 import { writeActiveStudioCookie } from "@/lib/active-studio-context";
@@ -37,6 +38,9 @@ function mapRpcError(message: string): { code: string; status: number; message: 
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const body = (await request.json().catch(() => null)) as { token?: string; action?: string } | null;
   const token = typeof body?.token === "string" ? body.token.trim() : "";
   if (!token) {

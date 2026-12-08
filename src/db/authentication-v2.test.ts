@@ -102,6 +102,28 @@ describe("Authentication V2 migration (local Postgres-compatible engine)", () =>
     await expect(as("member", "select set_default_studio_v2($1)", [secondStudio])).rejects.toThrow(/FORBIDDEN/);
   });
 
+  it("rejects expired, revoked and rotated tokens, and keeps decline idempotent", async () => {
+    const old = "b".repeat(64);
+    const rotated = "c".repeat(64);
+    const expired = "d".repeat(64);
+    const revoked = "e".repeat(64);
+    const { rows: [invite] } = await db.query<{ id: string }>(
+      "insert into studio_invites(studio_id,email,role,token_hash,expires_at,invited_by) values ($1,'member@example.test','viewer',$2,now() + interval '1 day',$3) returning id",
+      [secondStudio, old, actors.owner],
+    );
+    await as("owner", "select rotate_studio_invite_v2($1,$2)", [invite.id, rotated]);
+    await expect(as("member", "select accept_studio_invite($1)", [old])).rejects.toThrow(/NOT_FOUND/);
+    await as("member", "select decline_studio_invite($1)", [rotated]);
+    await as("member", "select decline_studio_invite($1)", [rotated]);
+    await expect(as("member", "select accept_studio_invite($1)", [rotated])).rejects.toThrow(/REVOKED/);
+    await db.query(
+      "insert into studio_invites(studio_id,email,role,token_hash,expires_at,invited_by,revoked_at) values ($1,'member@example.test','viewer',$2,now() - interval '1 second',$4,null),($1,'member@example.test','viewer',$3,now() + interval '1 day',$4,now())",
+      [secondStudio, expired, revoked, actors.owner],
+    );
+    await expect(as("member", "select accept_studio_invite($1)", [expired])).rejects.toThrow(/EXPIRED/);
+    await expect(as("member", "select accept_studio_invite($1)", [revoked])).rejects.toThrow(/REVOKED/);
+  });
+
   it("restricts owner transfer, applies archive revocation, and preserves ledger owner", async () => {
     const membership = await db.query<{ id: string }>("select id from studio_members where studio_id=$1 and user_id=$2", [studio, actors.member]);
     const id = membership.rows[0].id;
@@ -119,6 +141,7 @@ describe("Authentication V2 migration (local Postgres-compatible engine)", () =>
     await expect(as("admin", "insert into private.platform_administrators(user_id) values ($1)", [actors.admin])).rejects.toThrow(/permission denied/);
     await db.query("insert into private.platform_administrators(user_id) values ($1)", [actors.admin]);
     await as("admin", "select platform_manage_v2('overview')");
+    await expect(as("admin", "select platform_manage_v2('disable',$1)", [actors.member])).rejects.toThrow(/LAST_OWNER/);
     expect((await as("admin", "select id from studios")).rows).toHaveLength(0);
     await as("admin", "select platform_manage_v2('revoke_sessions',$1)", [actors.owner]);
     expect((await as("owner", "select id from studios")).rows).toHaveLength(0);

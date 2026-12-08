@@ -103,7 +103,7 @@ export default function AccountPage() {
               <label className="grid gap-1">新工作室名称
                 <input name="name" required maxLength={80} className="min-h-11 rounded border bg-background px-2" />
               </label>
-              <Button className="self-end" disabled={busy}>创建工作室</Button>
+              <Button type="submit" className="self-end" disabled={busy}>创建工作室</Button>
             </form>
             {account.archivedStudios.length > 0 && <h3 className="font-medium">已归档工作室</h3>}
             {account.archivedStudios.map((studio) => (
@@ -121,7 +121,7 @@ export default function AccountPage() {
             <label className="grid gap-1">当前密码<input required name="current" type="password" autoComplete="current-password" className="min-h-11 rounded border bg-background px-2" /></label>
             <label className="grid gap-1">新密码<input required minLength={12} name="password" type="password" autoComplete="new-password" className="min-h-11 rounded border bg-background px-2" /></label>
             <label className="grid gap-1">确认新密码<input required minLength={12} name="confirm" type="password" autoComplete="new-password" className="min-h-11 rounded border bg-background px-2" /></label>
-            <Button disabled={busy}>保存密码</Button>
+            <Button type="submit" disabled={busy}>保存密码</Button>
           </form>
           <section className="grid gap-3 border bg-bg-elevated p-4">
             <h2 className="font-semibold">会话及设备</h2>
@@ -136,7 +136,7 @@ export default function AccountPage() {
                 })}>撤销会话</Button>}
               </div>
             ))}
-            <form action="/auth/logout" method="post"><Button variant="outline">退出登录</Button></form>
+            <form action="/auth/logout" method="post"><Button type="submit" variant="outline">退出登录</Button></form>
           </section>
         </>
       )}

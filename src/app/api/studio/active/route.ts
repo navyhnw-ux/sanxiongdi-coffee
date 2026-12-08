@@ -1,3 +1,4 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
 import { parseActiveStudioId } from "@/lib/active-studio";
 import {
@@ -45,6 +46,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       {

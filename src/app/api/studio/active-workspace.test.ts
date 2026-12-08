@@ -111,7 +111,7 @@ import { assertTrustedCancel } from "@/lib/trusted-write";
 function jsonRequest(url: string, method: string, body?: unknown) {
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", origin: new URL(url).origin },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }

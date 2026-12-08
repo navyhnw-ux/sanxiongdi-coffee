@@ -1,3 +1,4 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { workspaceState } from "@/lib/workspace-state";
 import { NextResponse } from "next/server";
 import { parseActiveStudioId } from "@/lib/active-studio";
@@ -50,10 +51,10 @@ export async function GET() {
 }
 
 const PLATFORM_READS = ["overview", "users", "studios", "members", "invites", "audit"];
-const PLATFORM_WRITES = ["disable", "enable", "revoke_sessions"];
+const PLATFORM_WRITES = ["disable", "enable", "revoke_sessions", "studio_archive", "studio_restore", "member_remove", "invite_revoke"];
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOriginMutation(request)) {
     return failure("FORBIDDEN", "请求来源无效。", 403);
   }
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
