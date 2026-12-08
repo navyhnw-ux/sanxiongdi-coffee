@@ -142,12 +142,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           if (v.mode === "local") {
             setStudioCtx({ label: "离线台账", isDemo: false });
           } else if (v.studioName) {
-            setStudioCtx({ label: v.studioName, isDemo: false });
+            setStudioCtx({ label: v.studioName, isDemo: false, href: "/settings/studio/select" });
           } else {
             setStudioCtx({
               label: "未选择工作室",
               isDemo: false,
-              href: "/settings/studio",
+              href: "/settings/studio/select",
             });
           }
         }

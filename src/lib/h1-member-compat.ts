@@ -169,6 +169,9 @@ export function readRetainedAcceptRole(rpcData: unknown): StudioRole | null {
 
 export function mapMemberWriteError(message: string): MemberGuardDenial {
   const raw = message.toUpperCase();
+  if (raw.includes("LAST_OWNER")) {
+    return { ok: false, httpStatus: 403, code: "OWNER_REQUIRED", message: "至少须保留一位有效 Owner。" };
+  }
   if (raw.includes("OWNER_REQUIRED")) {
     return {
       ok: false,

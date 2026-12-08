@@ -6,9 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { safeAuthDestination } from "@/lib/auth-destination";
 import { cn } from "@/lib/utils";
 
-type Mode = "password" | "magic" | "forgot";
+type Mode = "password" | "magic" | "forgot" | "register";
 
 /** 设计/截图用：强制展示带原因文案的登录错误态（不依赖真实云端）。 */
 const DEMO_ERROR_MESSAGES: Record<string, string> = {
@@ -21,10 +22,10 @@ const DEMO_ERROR_MESSAGES: Record<string, string> = {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/";
+  const next = safeAuthDestination(searchParams.get("next"));
   const invite = searchParams.get("invite");
   const urlError = searchParams.get("error");
-  const demoErrorKey = searchParams.get("demoError");
+  const demoErrorKey = process.env.NODE_ENV === "development" ? searchParams.get("demoError") : null;
 
   const configured = useMemo(() => isSupabaseConfigured(), []);
   const demoError =
@@ -35,7 +36,7 @@ function LoginForm() {
   const showForm = configured || Boolean(demoError);
 
   const [mode, setMode] = useState<Mode>(
-    demoErrorKey === "expired_magic" ? "magic" : "password",
+    demoErrorKey === "expired_magic" ? "magic" : searchParams.get("mode") === "register" ? "register" : "password",
   );
   const [email, setEmail] = useState(
     demoError ? "roaster@studio.example" : "",
@@ -77,6 +78,25 @@ function LoginForm() {
     try {
       const supabase = createBrowserSupabaseClient();
 
+      const dest = invite ? `/invite/accept?token=${encodeURIComponent(invite)}` : next;
+      if (mode === "register") {
+        if (password.length < 12) {
+          setError("请使用至少 12 个字符的密码。");
+          return;
+        }
+        const { error: signupError } = await supabase.auth.signUp({
+          email: trimmed,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth/verify?next=${encodeURIComponent(dest)}` },
+        });
+        if (signupError && !["user_already_exists", "email_exists"].includes(signupError.code ?? "")) {
+          setError(mapAuthError(signupError.message));
+          return;
+        }
+        setMessage("请查看邮箱。如果此邮箱可以注册，我们会发送验证链接。已有账号可以直接登录。");
+        return;
+      }
+
       if (mode === "forgot") {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(
           trimmed,
@@ -84,11 +104,11 @@ function LoginForm() {
             redirectTo: `${window.location.origin}/auth/confirm`,
           },
         );
-        if (resetError) {
+        if (resetError && resetError.code !== "user_not_found") {
           setError(mapAuthError(resetError.message));
           return;
         }
-        setMessage("已发送重置密码邮件，请查收后按链接继续。");
+        setMessage("如果此邮箱可以重置密码，你会收到一封邮件。");
         return;
       }
 
@@ -96,16 +116,17 @@ function LoginForm() {
         const { error: magicError } = await supabase.auth.signInWithOtp({
           email: trimmed,
           options: {
+            shouldCreateUser: false,
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
               invite ? `/invite/accept?token=${encodeURIComponent(invite)}` : next,
             )}`,
           },
         });
-        if (magicError) {
+        if (magicError && !["user_not_found", "otp_disabled", "signup_disabled"].includes(magicError.code ?? "")) {
           setError(mapAuthError(magicError.message));
           return;
         }
-        setMessage("已发送登录链接，请查收邮箱后点击完成登录。");
+        setMessage("如果此邮箱可以登录，你会收到一封邮件。");
         return;
       }
 
@@ -122,9 +143,6 @@ function LoginForm() {
         setError(mapAuthError(signError.message));
         return;
       }
-      const dest = invite
-        ? `/invite/accept?token=${encodeURIComponent(invite)}`
-        : next;
       router.replace(dest);
       router.refresh();
     } catch (err) {
@@ -143,7 +161,7 @@ function LoginForm() {
           </Link>
         </p>
         <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-foreground">
-          {mode === "forgot" ? "重置密码" : "工作室登录"}
+          {mode === "forgot" ? "重置密码" : mode === "register" ? "注册账号" : "工作室登录"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {configured
@@ -173,7 +191,7 @@ function LoginForm() {
           </div>
         ) : (
           <form className="mt-5 flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
-            {mode !== "forgot" ? (
+            {mode !== "forgot" && mode !== "register" ? (
               <div
                 className="grid grid-cols-2 gap-1 rounded-md bg-bg-subtle p-1"
                 role="tablist"
@@ -222,12 +240,12 @@ function LoginForm() {
               />
             </label>
 
-            {mode === "password" ? (
+            {mode === "password" || mode === "register" ? (
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
                 密码
                 <input
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete={mode === "register" ? "new-password" : "current-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -268,11 +286,11 @@ function LoginForm() {
                   ? "发送重置邮件"
                   : mode === "magic"
                     ? "发送登录链接"
-                    : "登录"}
+                    : mode === "register" ? "发送验证邮件" : "登录"}
             </button>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              {mode === "forgot" ? (
+              {mode === "forgot" || mode === "register" ? (
                 <button
                   type="button"
                   className="text-text-secondary hover:text-foreground"
@@ -293,9 +311,12 @@ function LoginForm() {
                   忘记密码？
                 </button>
               )}
-              <Link href="/welcome" className="text-text-secondary hover:text-foreground">
-                欢迎页
-              </Link>
+              {mode !== "register" && (
+                <button type="button" className="text-text-secondary hover:text-foreground"
+                  onClick={() => { setMode("register"); setPassword(""); setError(null); setMessage(null); }}>
+                  注册账号
+                </button>
+              )}
             </div>
           </form>
         )}
@@ -310,7 +331,7 @@ export function mapAuthError(raw: string): string {
     return "邮箱或密码不正确";
   }
   if (lower.includes("email not confirmed")) {
-    return "邮箱尚未确认，请先点击确认邮件";
+    return "邮箱或密码不正确。若刚注册，请先验证邮箱。";
   }
   if (
     lower.includes("otp_expired") ||
@@ -326,12 +347,12 @@ export function mapAuthError(raw: string): string {
     return "尝试过于频繁，请稍后再试";
   }
   if (lower.includes("user not found")) {
-    return "账号不存在，请联系工作室老板开通";
+    return "邮箱或密码不正确";
   }
   if (lower.includes("network") || lower.includes("fetch") || lower.includes("failed to fetch")) {
     return "网络不可用，请检查连接后重试";
   }
-  return raw || "登录失败";
+  return "暂时无法完成操作，请稍后重试。";
 }
 
 export default function LoginPage() {

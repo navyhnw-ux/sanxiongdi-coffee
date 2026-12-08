@@ -1,3 +1,4 @@
+import { safeAuthDestination } from "@/lib/auth-destination";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -5,12 +6,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const requestedNext = searchParams.get("next") ?? "/";
-  // Only allow same-origin relative destinations; never redirect to an external URL.
-  const next =
-    requestedNext.startsWith("/") && !requestedNext.startsWith("//")
-      ? requestedNext
-      : "/";
+  const next = safeAuthDestination(searchParams.get("next"));
 
   if (!isSupabaseConfigured()) {
     return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("当前未连接云端")}`);
@@ -23,7 +19,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL(next, origin));
     }
     return NextResponse.redirect(
-      `${origin}/login?error=${encodeURIComponent(error.message)}`,
+      `${origin}/login?error=${encodeURIComponent("登录链接已过期、已使用或无法验证，请重新发送")}`,
     );
   }
 

@@ -37,6 +37,8 @@ export class UnauthorizedError extends Error {
   }
 }
 
+export class StudioContextQueryError extends Error {}
+
 export class ForbiddenError extends Error {
   constructor(message = "无权限") {
     super(message);
@@ -82,7 +84,7 @@ async function resolveStudioAccess(
   const active = await resolveActiveMembership(supabase, userId);
   if (!active.ok) {
     if (active.code === "QUERY_FAILED") {
-      throw new Error(`读取工作室成员失败: ${active.message}`);
+      throw new StudioContextQueryError(`读取工作室成员失败: ${active.message}`);
     }
     throw new ForbiddenError(active.message);
   }
@@ -92,10 +94,10 @@ async function resolveStudioAccess(
     .select("user_id,role,status")
     .eq("studio_id", active.studioId);
   if (error) {
-    throw new Error(`读取工作室成员失败: ${error.message}`);
+    throw new StudioContextQueryError(`读取工作室成员失败: ${error.message}`);
   }
 
-  const dataOwnerId = pickDataOwnerId(
+  const dataOwnerId = active.dataOwnerId ?? pickDataOwnerId(
     (members ?? []) as StudioMemberRow[],
     active.createdBy,
   );

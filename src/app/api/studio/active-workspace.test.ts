@@ -296,10 +296,10 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
       },
       error: null,
     });
-    enqueue("studio_members", { data: null, error: null });
+    enqueue("touch_studio_membership_v2", { data: null, error: null });
     const response = await syncPost();
     expect(response.status).toBe(200);
-    expect(state.ops.some((op) => op.op === "update")).toBe(true);
+    expect(state.ops).toContainEqual({ table: "touch_studio_membership_v2", op: "rpc", payload: { p_studio_id: STUDIO_B } });
     expect(
       state.filters.filter(
         (filter) => filter.column === "studio_id" && filter.value === STUDIO_B,

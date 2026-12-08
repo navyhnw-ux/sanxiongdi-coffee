@@ -1,0 +1,114 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const actors = {
+  owner: "10000000-0000-4000-8000-000000000001",
+  member: "10000000-0000-4000-8000-000000000002",
+  outsider: "10000000-0000-4000-8000-000000000003",
+  admin: "10000000-0000-4000-8000-000000000004",
+};
+const studio = "20000000-0000-4000-8000-000000000001";
+const secondStudio = "20000000-0000-4000-8000-000000000002";
+const hash = "a".repeat(64);
+const old = readFileSync("supabase/migrations/20261115_studios_members.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20261208130428_authentication_v2.sql", "utf8");
+
+const base = `
+create role anon;
+create role authenticated;
+create schema auth;
+create schema private;
+create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz,
+  banned_until timestamptz, created_at timestamptz default now());
+create table auth.sessions(id uuid primary key, user_id uuid references auth.users(id),
+  created_at timestamptz default now(), user_agent text);
+create function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$$;
+create function auth.jwt() returns jsonb language sql stable as $$
+  select jsonb_build_object('session_id', nullif(current_setting('request.jwt.claim.session', true), ''));
+$$;
+grant usage on schema auth to authenticated;
+create table public.profiles(id uuid primary key references auth.users(id), display_name text, studio_name text,
+  created_at timestamptz default now(), updated_at timestamptz default now());
+${old.slice(old.indexOf("create table if not exists public.studios"), old.indexOf("-- ========== Add studio_id columns"))}
+alter table public.studios enable row level security;
+alter table public.studio_members enable row level security;
+alter table public.studio_invites enable row level security;
+grant select, insert, update, delete on public.studios, public.studio_members, public.studio_invites to authenticated;
+${old.slice(old.indexOf("-- studios\n"), old.indexOf("-- profiles (self)"))}
+create table public.locations(id text primary key, owner_id uuid, studio_id uuid, code text,
+  name text, is_default boolean, unique(owner_id, code));
+${readFileSync("supabase/migrations/20261116_r82_accept_studio_invite.sql", "utf8")}
+`;
+
+describe("Authentication V2 migration (local Postgres-compatible engine)", () => {
+  const db = new PGlite();
+  beforeAll(async () => {
+    await db.exec(base);
+    await db.exec(sql);
+    await db.exec("create trigger on_auth_user_created after insert on auth.users for each row execute function private.handle_new_user()");
+    for (const [name, id] of Object.entries(actors)) {
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())", [id, `${name}@example.test`]);
+      await db.query("insert into auth.sessions(id,user_id) values ($1,$1)", [id]);
+    }
+  }, 20000);
+  afterAll(async () => { await db.close(); });
+
+  async function as(actor: keyof typeof actors, statement: string, params: string[] = []) {
+    return db.transaction(async (tx) => {
+      await tx.exec("set local role authenticated");
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.session',$1,true)", [actors[actor]]);
+      return tx.query(statement, params);
+    });
+  }
+
+  it("atomically provisions studios, keeps signup empty and blocks direct self-enrollment", async () => {
+    expect((await as("owner", "select id from studios")).rows).toHaveLength(0);
+    for (const id of [studio, studio, secondStudio]) {
+      await as("owner", "select create_studio_v2('Test Studio',$1)", [id]);
+    }
+    expect((await db.query("select studio_id from locations")).rows).toHaveLength(2);
+    expect((await as("outsider", "select id from studios")).rows).toHaveLength(0);
+    await expect(as("outsider", "insert into studio_members(studio_id,user_id,role) values ($1,$2,'owner')", [studio, actors.outsider])).rejects.toThrow(/permission denied/);
+    await expect(as("owner", "update studio_members set status='removed' where studio_id=$1", [studio])).rejects.toThrow(/LAST_OWNER/);
+  });
+
+  it("binds invitations to verified email, hides digests and preserves roles on retry", async () => {
+    await as("owner", `insert into studio_invites(studio_id,email,role,token_hash,expires_at,invited_by)
+      values ($1,'member@example.test','roaster',$2,now() + interval '1 day',$3)`, [studio, hash, actors.owner]);
+    await expect(as("member", "select token_hash from studio_invites")).rejects.toThrow(/permission denied/);
+    await expect(as("outsider", "select accept_studio_invite($1)", [hash])).rejects.toThrow(/EMAIL_MISMATCH/);
+    const first = await as("member", "select accept_studio_invite($1) as result", [hash]);
+    const replay = await as("member", "select accept_studio_invite($1) as result", [hash]);
+    expect(first.rows).toEqual(replay.rows);
+    expect(first.rows).toEqual([{ result: { ok: true, studioId: studio, role: "roaster" } }]);
+    expect((await as("member", "select id from studios")).rows).toEqual([{ id: studio }]);
+    await expect(as("member", "select set_default_studio_v2($1)", [secondStudio])).rejects.toThrow(/FORBIDDEN/);
+  });
+
+  it("restricts owner transfer, applies archive revocation, and preserves ledger owner", async () => {
+    const membership = await db.query<{ id: string }>("select id from studio_members where studio_id=$1 and user_id=$2", [studio, actors.member]);
+    const id = membership.rows[0].id;
+    await expect(as("member", "select manage_studio_v2($1,'archive')", [studio])).rejects.toThrow(/FORBIDDEN/);
+    await as("owner", "select manage_studio_v2($1,'transfer',$2)", [studio, id]);
+    expect((await db.query("select data_owner_id from studios where id=$1", [studio])).rows).toEqual([{ data_owner_id: actors.owner }]);
+    await as("member", "select manage_studio_v2($1,'archive')", [studio]);
+    expect((await as("owner", "select id from studios where id=$1", [studio])).rows).toHaveLength(0);
+    await as("member", "select manage_studio_v2($1,'restore')", [studio]);
+    expect((await as("owner", "select id from studios where id=$1", [studio])).rows).toHaveLength(1);
+  });
+
+  it("separates platform grants, audits reads and revokes live studio access", async () => {
+    await expect(as("owner", "select platform_manage_v2('users')")).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("admin", "insert into private.platform_administrators(user_id) values ($1)", [actors.admin])).rejects.toThrow(/permission denied/);
+    await db.query("insert into private.platform_administrators(user_id) values ($1)", [actors.admin]);
+    await as("admin", "select platform_manage_v2('overview')");
+    expect((await as("admin", "select id from studios")).rows).toHaveLength(0);
+    await as("admin", "select platform_manage_v2('revoke_sessions',$1)", [actors.owner]);
+    expect((await as("owner", "select id from studios")).rows).toHaveLength(0);
+    expect((await db.query("select action from private.identity_audit where action like 'platform.%' order by id")).rows)
+      .toEqual([{ action: "platform.overview" }, { action: "platform.revoke_sessions" }]);
+  });
+});

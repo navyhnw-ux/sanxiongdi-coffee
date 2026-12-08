@@ -7,6 +7,7 @@ vi.mock("@/db/runtime", () => {
   class ForbiddenError extends Error {}
   return {
     ForbiddenError,
+    StudioContextQueryError: class StudioContextQueryError extends Error {},
     isForbidden: (error: unknown) => error instanceof ForbiddenError,
     isUnauthorized: () => false,
     withStudioDb: vi.fn(),

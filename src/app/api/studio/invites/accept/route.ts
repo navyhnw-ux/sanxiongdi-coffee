@@ -1,4 +1,6 @@
+import { parseActiveStudioId } from "@/lib/active-studio";
 import { NextResponse } from "next/server";
+import { writeActiveStudioCookie } from "@/lib/active-studio-context";
 import { readRetainedAcceptRole } from "@/lib/h1-member-compat";
 import { hashInviteToken } from "@/lib/invite-token";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -35,8 +37,8 @@ function mapRpcError(message: string): { code: string; status: number; message: 
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as { token?: string };
-  const token = body.token?.trim();
+  const body = (await request.json().catch(() => null)) as { token?: string; action?: string } | null;
+  const token = typeof body?.token === "string" ? body.token.trim() : "";
   if (!token) {
     return NextResponse.json(
       { ok: false, error: { code: "INVALID_INPUT", message: "缺少邀请令牌" } },
@@ -66,7 +68,8 @@ export async function POST(request: Request) {
   }
 
   const tokenHash = hashInviteToken(token);
-  const { data, error } = await supabase.rpc("accept_studio_invite", {
+  const decline = body?.action === "decline";
+  const { data, error } = await supabase.rpc(decline ? "decline_studio_invite" : "accept_studio_invite", {
     p_token_hash: tokenHash,
   });
 
@@ -83,9 +86,11 @@ export async function POST(request: Request) {
       ? String((data as { studioId: string }).studioId)
       : null;
   const role = readRetainedAcceptRole(data);
+  const activeStudioId = parseActiveStudioId(studioId);
+  if (!decline && activeStudioId) await writeActiveStudioCookie(activeStudioId);
 
   return NextResponse.json({
     ok: true,
-    value: { message: "已加入工作室", studioId, role },
+    value: { message: decline ? "已拒绝邀请" : "已加入工作室", studioId, role },
   });
 }
