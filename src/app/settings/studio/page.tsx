@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { WorkbenchStudioPicker } from "@/components/workbench/workbench-studio-picker";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { buttonVariants } from "@/components/ui/button";
 import { Toolbar } from "@/components/ui/toolbar";
 import { cn } from "@/lib/utils";
@@ -7,6 +9,7 @@ export default function StudioSettingsPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar title="工作室" description="成员与权限" />
+      {isSupabaseConfigured() && <WorkbenchStudioPicker autoSelect={false} />}
       <ul className="divide-y divide-border border border-border">
         <li>
           <Link
