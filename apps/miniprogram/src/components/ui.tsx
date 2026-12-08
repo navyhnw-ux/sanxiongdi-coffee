@@ -43,9 +43,9 @@ export function VisualSet({ productKey = "" }: { productKey?: string }) {
     <View className="visual-set">
       {frames.map((frame) => (
         <View className="visual" key={frame.slot}>
-          {frame.src ? <Image className="visual-photo" mode="aspectFill" src={frame.src} /> : null}
+          {frame.src ? <Image className="visual-detail-photo" mode="aspectFit" src={frame.src} /> : null}
           <Text className="visual-caption">{frame.label}</Text>
-          <Text className="visual-note">{frame.src ? "商品图" : "示意 · 非实拍"}</Text>
+          <Text className="visual-note">示意 · 非实拍</Text>
         </View>
       ))}
     </View>
@@ -104,11 +104,12 @@ export function shelfPrice(row: ShelfRow): { amount: string; note?: string } {
 export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void }) {
   const kind = row.kind === "blend" ? "拼配" : row.kind === "single" ? "单品" : row.kind === "blind_box" ? "盲盒" : "店铺";
   const price = shelfPrice(row);
+  const cover = productFrames(row.id)[0]?.src;
   return (
     <View className="shelf-line" onClick={onClick}>
       <View className="visual visual-mini">
-        <Text className="visual-caption">{kind}</Text>
-        <Text className="visual-note">示意</Text>
+        {cover ? <Image className="visual-photo" mode="aspectFit" src={cover} lazyLoad /> : <Text className="visual-caption">{kind}</Text>}
+        <Text className="visual-note visual-cover-note">示意</Text>
       </View>
       <View className="shelf-copy">
         <Text className="eyebrow">{offerLabel(row.offer)}</Text>
