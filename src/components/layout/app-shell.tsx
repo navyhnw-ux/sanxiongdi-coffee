@@ -337,7 +337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <OfflineIndicator />
               <AuthStatus />
               <Link
-                href="/login"
+                href={isSupabaseConfigured() ? "/settings/account" : "/login"}
                 className="inline-flex min-h-11 items-center rounded-md border border-border bg-bg-elevated px-3 text-sm text-text-secondary transition hover:bg-bg-subtle"
               >
                 账号

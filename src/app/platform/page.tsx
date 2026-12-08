@@ -80,7 +80,7 @@ export default function PlatformPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4 md:p-8">
+    <div className="mx-auto grid max-w-5xl gap-4 p-4 md:p-8">
       <h1 className="text-2xl font-semibold">平台管理</h1>
       <Link className="underline" href="/settings/account">返回个人中心</Link>
       {error && <p role="alert">{error} <button className="underline" onClick={() => navigate(operation, studio, offset)}>重试</button></p>}
@@ -129,6 +129,6 @@ export default function PlatformPage() {
           {rows.length === 50 && <Button variant="outline" onClick={() => navigate(operation, studio, offset + 50)}>下一页</Button>}
         </div>
       </>}
-    </main>
+    </div>
   );
 }

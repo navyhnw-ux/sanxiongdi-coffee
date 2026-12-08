@@ -78,7 +78,7 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:p-8">
+    <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:p-8">
       <div><h1 className="text-2xl font-semibold">个人中心</h1>{account && <p>{account.email}</p>}</div>
       {error && <div role="alert">{error} <Button variant="outline" onClick={() => void run(load)}>重试</Button></div>}
       {message && <p role="status">{message}</p>}
@@ -140,6 +140,6 @@ export default function AccountPage() {
           </section>
         </>
       )}
-    </main>
+    </div>
   );
 }
