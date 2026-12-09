@@ -38,6 +38,25 @@ alter table public.studio_members enable row level security;
 alter table public.studio_invites enable row level security;
 grant select, insert, update, delete on public.studios, public.studio_members, public.studio_invites to authenticated;
 ${old.slice(old.indexOf("-- studios\n"), old.indexOf("-- profiles (self)"))}
+create function private.h1_guard_membership() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' and new.role = 'owner' and auth.uid() is not null then
+    raise exception 'OWNER_REQUIRED';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+create trigger h1_membership_guard before insert or update or delete on public.studio_members
+for each row execute function private.h1_guard_membership();
+create function private.h1_guard_invite() returns trigger language plpgsql as $$
+begin
+  if new.token_hash is distinct from old.token_hash then raise exception 'INVITE_BINDING_IMMUTABLE'; end if;
+  return new;
+end;
+$$;
+create trigger h1_invite_guard before update on public.studio_invites
+for each row execute function private.h1_guard_invite();
 create table public.locations(id text primary key, owner_id uuid, studio_id uuid, code text,
   name text, is_default boolean, unique(owner_id, code));
 create table public.inventory_documents(id uuid primary key default gen_random_uuid(),

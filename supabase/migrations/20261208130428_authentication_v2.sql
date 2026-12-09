@@ -72,7 +72,7 @@ declare
   v_actor uuid := auth.uid();
   v_new_owner boolean := tg_op = 'UPDATE' and new.role = 'owner' and new.status = 'active';
 begin
-  if tg_op = 'UPDATE' and (old.studio_id, old.user_id) is distinct from (new.studio_id, new.user_id) then
+  if tg_op = 'UPDATE' and (old.id, old.studio_id, old.user_id) is distinct from (new.id, new.studio_id, new.user_id) then
     raise exception 'IMMUTABLE_MEMBERSHIP' using errcode = '42501';
   end if;
   if tg_op = 'UPDATE' and old.user_id = v_actor and (old.role, old.status) = (new.role, new.status) then
@@ -99,6 +99,8 @@ $$;
 revoke all on function private.guard_owner_membership() from public;
 create trigger authentication_v2_guard_owner before update or delete on public.studio_members
 for each row execute function private.guard_owner_membership();
+-- Hosted H1 used a trigger to authorize inserts before these became RPC-only.
+drop trigger if exists h1_membership_guard on public.studio_members;
 
 create function public.create_studio_v2(p_name text, p_request_id uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
@@ -173,6 +175,8 @@ with check (private.has_studio_role(studio_id,
   and declined_at is null and expires_at > now() and expires_at <= now() + interval '7 days 1 minute'
   and email = lower(btrim(email)) and position('@' in email) > 1
   and token_hash ~ '^[0-9a-f]{64}$');
+-- Column grants enforce immutability for clients and let the scoped RPC rotate the digest.
+drop trigger if exists h1_invite_guard on public.studio_invites;
 
 create function private.respond_to_studio_invite(p_token_hash text, p_accept boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
