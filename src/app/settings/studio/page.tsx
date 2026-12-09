@@ -1,3 +1,4 @@
+import { StudioLifecycle } from "@/components/settings/studio-lifecycle";
 import Link from "next/link";
 import { WorkbenchStudioPicker } from "@/components/workbench/workbench-studio-picker";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -10,6 +11,10 @@ export default function StudioSettingsPage() {
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar title="工作室" description="成员与权限" />
       {isSupabaseConfigured() && <WorkbenchStudioPicker autoSelect={false} />}
+      <nav className="flex flex-wrap gap-4 text-sm">
+        <Link className="underline" href="/settings/studio/select">切换工作室</Link>
+        <Link className="underline" href="/settings/account">个人中心</Link>
+      </nav>
       <ul className="divide-y divide-border border border-border">
         <li>
           <Link
@@ -30,6 +35,7 @@ export default function StudioSettingsPage() {
           </Link>
         </li>
       </ul>
+      <StudioLifecycle />
       <Link
         href="/welcome"
         className={cn(

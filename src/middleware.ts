@@ -15,6 +15,8 @@ const PUBLIC_PATHS = [
   "/invite",
   "/auth/callback",
   "/auth/confirm",
+  "/auth/verify",
+  "/api/identity",
   "/auth/logout",
 ];
 
@@ -69,9 +71,15 @@ export async function middleware(request: NextRequest) {
     });
   }
 
-  let response = NextResponse.next({
-    request: { headers: requestHeaders },
-  });
+  function nextResponse() {
+    const next = NextResponse.next({ request: { headers: requestHeaders } });
+    if (pathname === "/login" || pathname.startsWith("/invite/") || pathname.startsWith("/auth/")) {
+      next.headers.set("Referrer-Policy", "no-referrer");
+    }
+    return next;
+  }
+
+  let response = nextResponse();
 
   const supabase = createServerClient(
     getSupabaseUrl()!,
@@ -85,9 +93,7 @@ export async function middleware(request: NextRequest) {
           for (const { name, value } of cookiesToSet) {
             request.cookies.set(name, value);
           }
-          response = NextResponse.next({
-            request: { headers: requestHeaders },
-          });
+          response = nextResponse();
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
           }
@@ -117,6 +123,12 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && pathname === "/login") {
+    const invite = request.nextUrl.searchParams.get("invite");
+    if (invite) {
+      const acceptance = new URL("/invite/accept", request.url);
+      acceptance.searchParams.set("token", invite);
+      return NextResponse.redirect(acceptance);
+    }
     const destination = loggedInLoginDestination(request.nextUrl.searchParams.get("next"));
     const url = request.nextUrl.clone();
     url.pathname = destination.pathname;

@@ -15,6 +15,7 @@ export type ActiveMembership = {
   role: StudioRole;
   studioName: string | null;
   createdBy: string | null;
+  dataOwnerId?: string | null;
 };
 
 export type ActiveStudioFailure = {
@@ -28,8 +29,8 @@ type MembershipRow = {
   studio_id?: string;
   role?: string;
   studios?:
-    | { name?: string | null; created_by?: string | null }
-    | Array<{ name?: string | null; created_by?: string | null }>
+    | { name?: string | null; created_by?: string | null; data_owner_id?: string | null }
+    | Array<{ name?: string | null; created_by?: string | null; data_owner_id?: string | null }>
     | null;
 };
 
@@ -47,6 +48,7 @@ function studioFields(row: MembershipRow) {
   return {
     studioName: studio?.name ?? null,
     createdBy: studio?.created_by ?? null,
+    ...(studio?.data_owner_id ? { dataOwnerId: studio.data_owner_id } : {}),
   };
 }
 
@@ -79,7 +81,7 @@ export async function readStudioMembership(
 ): Promise<ActiveMembership | ActiveStudioFailure> {
   const { data, error } = await supabase
     .from("studio_members")
-    .select("studio_id, role, studios(name, created_by)")
+    .select("studio_id, role, studios(name, created_by, data_owner_id)")
     .eq("user_id", userId)
     .eq("studio_id", studioId)
     .eq("status", "active")
@@ -121,4 +123,16 @@ export async function writeActiveStudioCookie(studioId: string) {
     parsed,
     activeStudioCookieOptions(activeStudioCookieSecure()),
   );
+}
+
+export async function readActiveStudioCookie() {
+  const cookieStore = await cookies();
+  return cookieStore.get(ACTIVE_STUDIO_COOKIE)?.value ?? null;
+}
+
+export async function clearActiveStudioCookie() {
+  const cookieStore = await cookies();
+  cookieStore.set(ACTIVE_STUDIO_COOKIE, "", {
+    ...activeStudioCookieOptions(activeStudioCookieSecure()), maxAge: 0,
+  });
 }

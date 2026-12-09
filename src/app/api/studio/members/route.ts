@@ -1,3 +1,4 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
 import { isMiniProgramAuthorization } from "@/domain/mp/access";
 import { demoMembers, demoStudioMeta } from "@/data/studio-demo";
@@ -93,6 +94,9 @@ export async function GET(request?: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const rejected = rejectConsumerSession(request);
   if (rejected) return rejected;
   const body = (await request.json()) as {

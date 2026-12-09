@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
@@ -17,7 +17,7 @@ function AcceptInner() {
     token ? "点击下方按钮加入工作室" : "邀请链接无效或已过期",
   );
 
-  async function accept() {
+  async function respond(action: "accept" | "decline") {
     if (!token) return;
     setStatus("loading");
     setMessage("正在加入工作室…");
@@ -25,7 +25,7 @@ function AcceptInner() {
       const res = await fetch("/api/studio/invites/accept", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token, action }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
@@ -35,21 +35,12 @@ function AcceptInner() {
       }
       setStatus("ok");
       setMessage(json.value?.message ?? "已加入工作室");
-      window.setTimeout(() => router.replace("/settings/studio/members"), 1200);
+      router.replace(action === "accept" ? "/" : "/settings/account");
     } catch {
       setStatus("error");
       setMessage("网络不可用，请稍后重试");
     }
   }
-
-  useEffect(() => {
-    if (!token) return;
-    const t = window.setTimeout(() => {
-      void accept();
-    }, 0);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount when token present
-  }, [token]);
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 md:px-6">
@@ -78,11 +69,13 @@ function AcceptInner() {
                   buttonVariants({ size: "lg" }),
                   "min-h-11 rounded-md",
                 )}
-                onClick={() => void accept()}
+                onClick={() => void respond("accept")}
               >
                 接受邀请
               </button>
             ) : null}
+            {token && <button className="min-h-11 px-3 text-text-secondary" type="button"
+              onClick={() => void respond("decline")}>拒绝邀请</button>}
             <Link
               href={`/login?invite=${encodeURIComponent(token ?? "")}`}
               className={cn(

@@ -83,7 +83,7 @@ import { PATCH as patchMember } from "./members/route";
 function jsonRequest(url: string, method: string, body?: unknown) {
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", origin: new URL(url).origin },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -289,7 +289,7 @@ describe("邀请接受与撤销（mock Supabase，非真实后端）", () => {
     enqueue("studio_members", { data: null, error: null });
     const response = await revokeInvite(
       new Request("http://fixture.local/api/studio/invites?id=inv-1", {
-        method: "DELETE",
+        method: "DELETE", headers: { origin: "http://fixture.local" },
       }),
     );
     const json = await response.json();
@@ -307,7 +307,7 @@ describe("邀请接受与撤销（mock Supabase，非真实后端）", () => {
     enqueue("studio_invites", { data: null, error: null });
     const response = await revokeInvite(
       new Request("http://fixture.local/api/studio/invites?id=inv-1", {
-        method: "DELETE",
+        method: "DELETE", headers: { origin: "http://fixture.local" },
       }),
     );
     const json = await response.json();

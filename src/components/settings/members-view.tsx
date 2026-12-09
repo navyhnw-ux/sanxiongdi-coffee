@@ -9,7 +9,6 @@ import { Toolbar } from "@/components/ui/toolbar";
 import {
   demoInvites,
   demoMembers,
-  demoStudioMeta,
   type DemoInvite,
   type DemoMember,
 } from "@/data/studio-demo";
@@ -27,9 +26,9 @@ import { cn } from "@/lib/utils";
 export function MembersView() {
   const [members, setMembers] = useState<DemoMember[]>(demoMembers);
   const [invites, setInvites] = useState<DemoInvite[]>(demoInvites);
-  const [studioName, setStudioName] = useState(demoStudioMeta.name);
-  const [role, setRole] = useState<StudioRole>(demoStudioMeta.role);
-  const [mode, setMode] = useState<"local" | "cloud">("local");
+  const [studioName, setStudioName] = useState("工作室");
+  const [role, setRole] = useState<StudioRole>("viewer");
+  const [mode, setMode] = useState<"local" | "cloud" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -56,6 +55,7 @@ export function MembersView() {
       setStudioName(mJson.value.studio?.name ?? "工作室");
       setRole(mJson.value.studio?.role ?? "owner");
       setMode(mJson.value.mode);
+      if (!iJson.ok) setError(iJson.error?.message ?? "无法加载邀请。");
       if (iJson.ok) {
         const list = (iJson.value.invites ?? []).map(
           (inv: {
@@ -116,12 +116,16 @@ export function MembersView() {
   async function changeRole(memberId: string, next: StudioRole) {
     setBusy(true);
     try {
-      await fetch("/api/studio/members", {
+      const response = await fetch("/api/studio/members", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memberId, role: next }),
       });
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.error?.message ?? "无法修改角色。");
       await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "成员操作未完成。");
     } finally {
       setBusy(false);
       setSheetMember(null);
@@ -131,24 +135,43 @@ export function MembersView() {
   async function removeMember(memberId: string) {
     setBusy(true);
     try {
-      await fetch("/api/studio/members", {
+      const response = await fetch("/api/studio/members", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memberId, status: "removed" }),
       });
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.error?.message ?? "无法移除成员。");
       setConfirmRemove(null);
       setSheetMember(null);
       await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "成员操作未完成。");
     } finally {
       setBusy(false);
     }
   }
 
-  async function revokeInvite(id: string) {
-    await fetch(`/api/studio/invites?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    await load();
+  async function updateInvite(id: string, resend: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(resend ? "/api/studio/invites" : `/api/studio/invites?id=${encodeURIComponent(id)}`,
+        resend ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }
+          : { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error?.message ?? "邀请操作失败。");
+      if (resend) {
+        setLastLink(result.value.link);
+
+      }
+      await load();
+      if (resend && result.value.delivery !== "sent") setError("邮件未发送，可复制新的邀请链接。");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "邀请操作失败。");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const manage = canManageMembers(role);
@@ -315,11 +338,16 @@ export function MembersView() {
                       复制链接
                     </button>
                   ) : null}
+                  {manage && mode !== "local" ? (
+                    <button type="button" disabled={busy} className="min-h-10 px-2 text-sm"
+                      onClick={() => void updateInvite(inv.id, true)}>重新发送</button>
+                  ) : null}
                   {manage ? (
                     <button
                       type="button"
                       className="min-h-10 px-2 text-sm text-status-hold"
-                      onClick={() => void revokeInvite(inv.id)}
+                      disabled={busy}
+                      onClick={() => void updateInvite(inv.id, false)}
                     >
                       撤销
                     </button>

@@ -1,4 +1,7 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
+import { deliverStudioInvite } from "@/lib/studio-invite-mail";
+import { parseActiveStudioId } from "@/lib/active-studio";
 import { generateInviteToken, inviteExpiresAt } from "@/lib/invite-token";
 import {
   decideInviteCreate,
@@ -37,6 +40,7 @@ export async function GET() {
     .select("id,email,role,expires_at,accepted_at,revoked_at,created_at,studio_id")
     .is("revoked_at", null)
     .is("accepted_at", null)
+    .is("declined_at", null)
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -50,6 +54,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const body = (await request.json()) as {
     email?: string;
     role?: StudioRole;
@@ -58,7 +65,7 @@ export async function POST(request: Request) {
   const email = body.email?.trim().toLowerCase();
   const role = body.role ?? "roaster";
 
-  if (!email || !email.includes("@")) {
+  if (!email || email.length > 254 || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email)) {
     return NextResponse.json(
       { ok: false, error: { code: "INVALID_INPUT", message: "请输入有效邮箱" } },
       { status: 400 },
@@ -73,7 +80,7 @@ export async function POST(request: Request) {
 
   const { token, tokenHash } = generateInviteToken();
   const expiresAt = inviteExpiresAt(7);
-  const origin = new URL(request.url).origin;
+  const origin = request.headers.get("origin")!;
   const link = `${origin}/login?invite=${encodeURIComponent(token)}`;
 
   if (!isSupabaseConfigured()) {
@@ -158,19 +165,24 @@ export async function POST(request: Request) {
     );
   }
 
+  const delivery = await deliverStudioInvite(email, link);
   return NextResponse.json({
     ok: true,
     value: {
       ...data,
       link,
       mode: "cloud",
-      note: "邮件发送未接入：请复制链接自行分享。",
+      delivery,
+      note: delivery === "sent" ? "邀请邮件已提交发送。" : "邮件未发送，可以复制链接或重新发送。",
       studioId: studioId ?? demoStudioMeta.id,
     },
   });
 }
 
 export async function DELETE(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) {
@@ -256,4 +268,29 @@ export async function DELETE(request: Request) {
     });
   }
   return NextResponse.json({ ok: true, value: { id, revoked: true } });
+}
+
+export async function PATCH(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ ok: false, error: { message: "认证服务暂不可用。" } }, { status: 503 });
+  }
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { message: "请求来源无效。" } }, { status: 403 });
+  }
+  const body = await request.json().catch(() => null);
+  const id = typeof body?.id === "string" ? parseActiveStudioId(body.id) : null;
+  if (!id) return NextResponse.json({ ok: false, error: { message: "邀请标识无效。" } }, { status: 400 });
+  const supabase = await createServerSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ ok: false, error: { message: "请先登录。" } }, { status: 401 });
+  const { token, tokenHash } = generateInviteToken();
+  const { data, error } = await supabase.rpc("rotate_studio_invite_v2", { p_id: id, p_hash: tokenHash });
+  if (error || typeof data?.email !== "string") {
+    return NextResponse.json({ ok: false, error: { message: "邀请已结束或当前账号无权重发。" } },
+      { status: error?.code === "42501" ? 403 : 409 });
+  }
+  const link = new URL("/invite/accept", request.headers.get("origin")!);
+  link.searchParams.set("token", token);
+  const delivery = await deliverStudioInvite(data.email, link.href);
+  return NextResponse.json({ ok: true, value: { delivery, link: link.href } });
 }
