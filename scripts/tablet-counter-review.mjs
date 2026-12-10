@@ -110,7 +110,9 @@ try {
   const settle = page.getByRole("button", { name: "结算并出库" });
   const resume = page.getByRole("button", { name: "继续这一单" });
   const fillWeight = async () => {
-    await page.getByLabel("单袋重量（克）").fill("227");
+    const weight = page.getByLabel("单袋重量（克）");
+    await weight.fill("");
+    await weight.fill("227");
   };
 
   await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 120000 });
@@ -130,6 +132,9 @@ try {
   await page.getByRole("button", { name: "填入标称净含量（模拟）" }).click();
   assert.equal(await settle.isDisabled(), true);
   await fillWeight();
+  await page.getByText("重量来源：手动录入", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "店员", exact: true }).click();
+  assert.equal(await settle.isEnabled(), true);
   await page.screenshot({ path: `${destination}/01-counter-landscape.png`, fullPage: true });
 
   await settle.click();

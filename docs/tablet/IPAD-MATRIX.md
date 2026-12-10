@@ -21,3 +21,17 @@
 | 组件 | — | `src/components/tablet/ui` 按钮、字段、确认层 | 部分 | 不改 Web Design System，不与小程序共用文件 |
 
 登录态：以上「部分」里的写入按钮在未登录或未连接云端时保持不可用。这是本地实测，不是 Staging。
+
+## 云端 RC 浏览器验收
+
+使用独立 SQLite 库保留真实柜台页面、商品选择和三栏布局。浏览器用合成工作室、客户、库存和可重复的响应丢失驱动柜台界面。模拟称重只验证显示，实测重量输入才允许触发结算请求。测试不连接支付，也不写入 Supabase。
+
+```sh
+review_dir=$(mktemp -d)
+SQLITE_PATH="$review_dir/tablet.sqlite" npx tsx scripts/seed-tablet-counter-review.ts > "$review_dir/fixture.json"
+SQLITE_PATH="$review_dir/tablet.sqlite" npm run dev
+```
+
+在另一终端将 `TABLET_FIXTURE` 指向上面的 JSON，再运行 `node scripts/tablet-counter-review.mjs`。可用 `TABLET_REVIEW_BASE` 配置本机端口，`TABLET_REVIEW_CHROMIUM` 配置 Chromium 路径，`TABLET_REVIEW_OUTPUT` 指定截图目录。
+
+验收覆盖 viewer 和无柜台权限的拒绝、模拟重量禁用结算、断线后按原请求键和原请求体建单、切换工作室时隐藏重放、预留响应丢失后找回同一预留和出库响应丢失后核对已完成订单。秤测试使用串口数据流，标签测试使用打印适配器。iPadOS、真实电子秤、实际打印机、云端履约并发和真实支付仍需对应设备或隔离联调环境。
