@@ -228,7 +228,7 @@ export function RoastBatchDetailView({
       ) : null}
       {access.ready && !access.canWrite ? (
         <FormAlert tone="info" title="只读">
-          当前角色不能领料、记事件、改重量或结束批次。本地接口仍不校验角色，云端权限这次没有验证。
+          领料、记录事件、修改重量和结束批次需要有效的工作室角色及套餐权限。
         </FormAlert>
       ) : null}
 

@@ -1,27 +1,29 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { safeAuthDestination } from "@/lib/auth-destination";
+import { safeLoginDestination } from "@/lib/login-flow";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 async function verifyEmail(form: FormData) {
   "use server";
   const hash = form.get("token");
+  const requested = form.get("next");
+  const next = safeLoginDestination(typeof requested === "string" ? requested : null);
+  const retry = `/auth/verify?invalid=1&next=${encodeURIComponent(next)}`;
   if (!isSupabaseConfigured() || typeof hash !== "string" || !/^[a-zA-Z0-9_-]{16,256}$/.test(hash)) {
-    redirect("/auth/verify?invalid=1");
+    redirect(retry);
   }
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.verifyOtp({ token_hash: hash, type: "email" });
-  if (error) redirect("/auth/verify?invalid=1");
-  const next = form.get("next");
-  redirect(safeAuthDestination(typeof next === "string" ? next : null));
+  if (error) redirect(retry);
+  redirect(next);
 }
 
 export default async function VerifyEmailPage({ searchParams }: {
   searchParams: Promise<{ token_hash?: string; next?: string; invalid?: string; code?: string }>;
 }) {
   const params = await searchParams;
-  const next = safeAuthDestination(params.next);
+  const next = safeLoginDestination(params.next);
   if (typeof params.code === "string") {
     redirect(`/auth/callback?code=${encodeURIComponent(params.code)}&next=${encodeURIComponent(next)}`);
   }
@@ -40,7 +42,7 @@ export default async function VerifyEmailPage({ searchParams }: {
         ) : (
           <p role="alert">验证链接已过期、已使用或无效。请返回登录或重新注册。</p>
         )}
-        <Link className="underline" href="/login">返回登录</Link>
+        <Link className="underline" href={`/login?next=${encodeURIComponent(next)}`}>返回登录</Link>
       </section>
     </main>
   );

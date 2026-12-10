@@ -20,6 +20,7 @@ import { scrollActiveSidebarLeafIntoView } from "@/lib/sidebar-scroll";
 import { formatDateZh } from "@/lib/format";
 import { AuthStatus } from "./auth-status";
 import { OfflineIndicator } from "./offline-indicator";
+import { StudioMembershipNotice, StudioMembershipProvider } from "./studio-membership-context";
 import {
   canReadRecipeDetails,
   type StudioRole,
@@ -347,7 +348,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="min-w-0 flex-1 px-4 pt-4 pb-[var(--mobile-bottom-nav-clearance)] lg:px-6 lg:pt-6 lg:pb-6">
-          {children}
+          <StudioMembershipProvider>
+            <StudioMembershipNotice />
+            {children}
+          </StudioMembershipProvider>
         </main>
 
         <nav
