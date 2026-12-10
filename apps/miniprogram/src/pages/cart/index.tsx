@@ -1,8 +1,8 @@
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { DemoBadge, Empty, ServerPrice } from "../../components/ui";
-import { api, type PreviewValue } from "../../services/api";
+import { Empty, PageHeading, ServerPrice } from "../../components/ui";
+import { ApiError, api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
 import { loadSession } from "../../services/session";
 
@@ -28,6 +28,9 @@ export default function CartPage() {
         }),
       );
     } catch (cause) {
+      if (cause instanceof ApiError && (cause.code === "UNAUTHENTICATED" || cause.code === "SESSION_EXPIRED")) {
+        setLoggedIn(false);
+      }
       setError(cause instanceof Error ? cause.message : "试算失败");
     }
   }
@@ -43,18 +46,18 @@ export default function CartPage() {
 
   return (
     <View className="page">
-      <DemoBadge label="售价清单" />
-      <Text className="page-title">购物袋</Text>
-      <Text className="muted">库存与金额会在登录后由服务器核验；购物袋暂存在这台设备。</Text>
+      <PageHeading kicker="购物袋" title="核对这一袋" body="库存和应付金额以服务端报价为准。这台设备只暂存商品。" />
       {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
+        const issue = preview?.issues.find((item) => item.skuId === line.skuId);
         return (
           <View className="line" key={line.skuId}>
             <View className="line-copy">
               <Text className="line-name">{line.productName}</Text>
               <Text className="muted">{line.skuName}</Text>
-              <ServerPrice text={priced?.lineTotalText || line.unitPriceText} />
+              {priced ? <ServerPrice text={priced.lineTotalText} /> : <Text className="muted">{loggedIn ? "金额待服务端报价" : "登录后报价"}</Text>}
+              {issue ? <Text className="warning">{issue.message}</Text> : null}
             </View>
             <View className="stepper">
               <Button className="stepper-btn" onClick={() => change(line.skuId, line.quantity - 1)}>
@@ -70,6 +73,9 @@ export default function CartPage() {
       })}
       {error ? <Text className="error">{error}</Text> : null}
       {!loggedIn && lines.length > 0 ? <Text className="hint">登录后确认金额</Text> : null}
+      {preview?.issues.map((issue) => (
+        <Text className="warning" key={issue.skuId}>{issue.message}</Text>
+      ))}
       {lines.length > 0 ? (
         <View className="dock">
           <View>
@@ -78,15 +84,17 @@ export default function CartPage() {
           </View>
           <Button
             className="btn"
+            disabled={loggedIn && !preview?.sellable}
             onClick={() => {
               if (!loadSession()) {
                 Taro.switchTab({ url: "/pages/mine/index" });
                 return;
               }
+              if (!preview?.sellable) return;
               Taro.navigateTo({ url: "/pages/checkout/index" });
             }}
           >
-            确认订单
+            {!loggedIn ? "登录后结算" : preview?.sellable ? "确认订单" : "暂时不能结算"}
           </Button>
         </View>
       ) : null}

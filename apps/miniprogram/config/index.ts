@@ -69,7 +69,7 @@ export default defineConfig<"webpack5">(async (merge) => {
       TARO_APP_API_BASE: JSON.stringify(useLocalProxy ? "" : apiBaseUrl),
     },
     copy: {
-      patterns: [],
+      patterns: [{ from: "src/assets/mp", to: "dist/assets/mp" }],
       options: {},
     },
     framework: "react",

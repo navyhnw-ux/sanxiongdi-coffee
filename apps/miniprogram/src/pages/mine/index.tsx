@@ -2,6 +2,7 @@ import { Button, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
 import { ApiError, api } from "../../services/api";
+import { b2bNotice } from "../../domain/commerce-guards";
 import { clearSession, loadSession, saveSession, type MpAccount, type MpSession } from "../../services/session";
 import { loginWithWxCode } from "../../services/wx-login";
 
@@ -119,6 +120,7 @@ export default function MinePage() {
           )}
         </View>
       ) : null}
+      {session && b2bNotice(session.account.b2bStatus) ? <Text className="warning">{b2bNotice(session.account.b2bStatus)}</Text> : null}
       {notice ? <Text className="muted">{notice}</Text> : null}
       {error ? <Text className="error">{error}</Text> : null}
       <View>
