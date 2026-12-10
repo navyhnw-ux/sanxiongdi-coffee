@@ -19,6 +19,7 @@ const PUBLIC_PATHS = [
   "/auth/confirm",
   "/auth/verify",
   "/api/identity",
+  "/api/billing/sandbox/webhook",
   "/auth/logout",
 ];
 
