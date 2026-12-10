@@ -386,7 +386,7 @@ export class RetailLedger {
 
   catalog(query: { q?: string; cursor?: string; limit?: string }): MpResult<{
     menuLabel: typeof MENU_LABEL;
-    items: PublicCatalogItem[];
+    items: Array<PublicCatalogItem & { availability: Availability }>;
     nextCursor: string | null;
   }> {
     const limit = clampLimit(query.limit);
@@ -394,26 +394,34 @@ export class RetailLedger {
     const q = query.q?.trim().toLowerCase();
     const filtered = MENU_PRODUCTS.filter((product) => this.isOffered(product.productId))
       .filter((product) => !q || `${product.name} ${product.nameEn}`.toLowerCase().includes(q))
-      .map(toPublicCatalogItem);
-    const items = filtered.slice(offset, offset + limit);
-    const next = offset + limit < filtered.length ? String(offset + limit) : null;
+      .slice(offset, offset + limit + 1);
+    const items = filtered.slice(0, limit).map((product) => ({
+      ...toPublicCatalogItem(product),
+      availability: product.skus.some((sku) => this.menuAvailability(sku.skuId, 1) === "in_stock")
+        ? "in_stock" as const
+        : "out_of_stock" as const,
+    }));
+    const next = filtered.length > limit ? String(offset + limit) : null;
     return mpOk({ menuLabel: MENU_LABEL, items, nextCursor: next });
   }
 
   product(productId: string): MpResult<{ menuLabel: typeof MENU_LABEL; product: PublicProductDetail & {
+    availability: Availability;
     skus: Array<PublicSku & { availability: Availability }>;
   } }> {
     const product = findMenuProduct(productId);
     if (!product || !this.isOffered(productId)) return mpErr("NOT_FOUND", "找不到商品");
     const detail = toPublicProductDetail(product);
+    const skus = detail.skus.map((sku) => ({
+      ...sku,
+      availability: this.menuAvailability(sku.skuId, 1),
+    }));
     return mpOk({
       menuLabel: MENU_LABEL,
       product: {
         ...detail,
-        skus: detail.skus.map((sku) => ({
-          ...sku,
-          availability: this.menuAvailability(sku.skuId, 1),
-        })),
+        availability: skus.some((sku) => sku.availability === "in_stock") ? "in_stock" : "out_of_stock",
+        skus,
       },
     });
   }
@@ -1205,9 +1213,11 @@ export class RetailLedger {
   }
 
   private menuAvailability(mpSkuId: string, quantity: number): Availability {
-    const mapping = this.readMapping(mpSkuId);
-    if (!mapping || mapping.enabled !== 1) return "out_of_stock";
-    const bags = this.readLots(mapping.internal_sku_id).reduce((sum, lot) => sum + availableBags(lot), 0);
+    const menu = findMenuSku(mpSkuId);
+    if (!menu) return "out_of_stock";
+    const mapping = this.verifyMapping(menu);
+    if (!mapping.ok) return "out_of_stock";
+    const bags = this.readLots(mapping.value.internal_sku_id).reduce((sum, lot) => sum + availableBags(lot), 0);
     return bags >= quantity ? "in_stock" : "out_of_stock";
   }
 
@@ -1226,6 +1236,31 @@ export class RetailLedger {
       .get(this.scope.storefrontId, mpSkuId) as
       | { id: string; internal_sku_id: string; internal_product_id: string; price_minor: number; enabled: number }
       | undefined;
+  }
+
+  private verifyMapping(
+    menu: NonNullable<ReturnType<typeof findMenuSku>>,
+  ): MpResult<NonNullable<ReturnType<RetailLedger["readMapping"]>>> {
+    const mapping = this.readMapping(menu.skuId);
+    if (!mapping || mapping.enabled !== 1) {
+      return mpErr("PRODUCT_UNAVAILABLE", "这个规格还没有对应到库存规格，不能下单", { skuId: menu.skuId });
+    }
+    if (mapping.price_minor !== menu.priceMinor) {
+      return mpErr("PRODUCT_UNAVAILABLE", "映射售价和官方价目不一致，已停止下单");
+    }
+    const sku = this.db
+      .prepare(`SELECT id, product_id, net_weight_grams, unit_label FROM skus WHERE id = ? AND owner_id = ?`)
+      .get(mapping.internal_sku_id, this.scope.ownerId) as
+      | { id: string; product_id: string; net_weight_grams: number; unit_label: string }
+      | undefined;
+    if (!sku) return mpErr("PRODUCT_UNAVAILABLE", "映射指向的库存规格已经不存在");
+    const proved = proveCatalogBinding(menu.skuId, mapping.internal_product_id, {
+      skuId: sku.id,
+      productId: sku.product_id,
+      netWeightGrams: sku.net_weight_grams,
+      unitLabel: sku.unit_label,
+    });
+    return proved.ok ? mpOk(mapping) : proved;
   }
 
   private buildQuote(body: unknown): MpResult<{ quote: PriceQuote; addressId: string }> {
@@ -1283,30 +1318,14 @@ export class RetailLedger {
       if (!menu || !this.isOffered(menu.product.productId)) {
         return mpErr("PRODUCT_UNAVAILABLE", "商品未上架", { skuId: item.skuId });
       }
-      const mapping = this.readMapping(menu.skuId);
-      if (!mapping || mapping.enabled !== 1) {
-        return mpErr("PRODUCT_UNAVAILABLE", "这个规格还没有对应到库存规格，不能下单", { skuId: item.skuId });
+      const verified = this.verifyMapping(menu);
+      if (!verified.ok) return verified;
+      const mapping = verified.value;
+      const internalSkuId = mapping.internal_sku_id;
+      if (!working.has(internalSkuId)) {
+        for (const lot of this.readLots(internalSkuId)) working.set(lot.id, lot);
       }
-      if (mapping.price_minor !== menu.priceMinor) {
-        return mpErr("PRODUCT_UNAVAILABLE", "映射售价和官方价目不一致，已停止下单");
-      }
-      const sku = this.db
-        .prepare(`SELECT id, product_id, net_weight_grams, unit_label FROM skus WHERE id = ? AND owner_id = ?`)
-        .get(mapping.internal_sku_id, this.scope.ownerId) as
-        | { id: string; product_id: string; net_weight_grams: number; unit_label: string }
-        | undefined;
-      if (!sku) return mpErr("PRODUCT_UNAVAILABLE", "映射指向的库存规格已经不存在");
-      const proved = proveCatalogBinding(menu.skuId, sku.product_id, {
-        skuId: sku.id,
-        productId: sku.product_id,
-        netWeightGrams: sku.net_weight_grams,
-        unitLabel: sku.unit_label,
-      });
-      if (!proved.ok) return proved;
-      if (!working.has(sku.id)) {
-        for (const lot of this.readLots(sku.id)) working.set(lot.id, lot);
-      }
-      const lots = [...working.values()].filter((lot) => this.lotSku(lot.id) === sku.id);
+      const lots = [...working.values()].filter((lot) => this.lotSku(lot.id) === internalSkuId);
       const allocation = allocateFifo(lots, item.quantity);
       if (!allocation.ok) return allocation;
       const reserved = reserveOnLots(lots, allocation.value);
@@ -1316,7 +1335,7 @@ export class RetailLedger {
       if (!written.ok) return written;
       lines.push({
         mappingId: mapping.id,
-        internalSkuId: sku.id,
+        internalSkuId,
         mpSkuId: menu.skuId,
         mpProductId: menu.product.productId,
         productName: menu.product.name,

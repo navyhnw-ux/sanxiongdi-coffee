@@ -7,11 +7,11 @@ import {
   filterShelf,
   presentShelf,
   type BeanKind,
-  type ServerCatalogItem,
   type ShelfQuery,
   type ShelfRow,
 } from "../../domain/brand-shelf";
 import { readCatalogIntent } from "../../domain/catalog-intent";
+import { loadSession } from "../../services/session";
 import { api, type CatalogItem } from "../../services/api";
 
 const kinds: Array<{ id: ShelfQuery["kind"]; label: string }> = [
@@ -45,14 +45,7 @@ export default function CatalogPage() {
       `/api/mp/v1/catalog/products?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`,
       { auth: false },
     ).then((value) => {
-      const items: ServerCatalogItem[] = value.items.map((item) => ({
-        productId: item.productId,
-        name: item.name,
-        nameEn: item.nameEn,
-        bakeLevel: item.bakeLevel,
-        priceFromText: item.priceFromText,
-      }));
-      setRows(presentShelf(items));
+      setRows(presentShelf(value.items, loadSession()?.account ?? null));
     }).catch((cause: unknown) => {
       setRows(presentShelf([]));
       setError(cause instanceof Error ? cause.message : "目录暂时无法读取");

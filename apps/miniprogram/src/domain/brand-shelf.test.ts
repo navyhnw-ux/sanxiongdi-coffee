@@ -4,7 +4,8 @@ import {
   BRAND_ENTRIES,
   confirmedCatalogGap,
   filterShelf,
-  findBrandByName,
+  findBrandEntry,
+  resolveShelfProductId,
   flavorOptions,
   officialPriceText,
   presentShelf,
@@ -39,16 +40,18 @@ describe("official menu prices", () => {
   });
 
   it("uses the website catalog process on the menu Yirgacheffe", () => {
-    const menu = findBrandByName("应季 · 埃塞耶加雪菲");
+    const menu = findBrandEntry("ethiopia_yirgacheffe");
     assert.equal(menu?.id, "ethiopia_yirgacheffe");
     assert.equal(menu?.process, "水洗");
   });
 });
 
 describe("shelf purchase boundary", () => {
-  it("maps a storefront name onto the menu item and blocks candidates", () => {
+  it("maps only matching storefront IDs and blocks candidates", () => {
     const rows = presentShelf([
-      { productId: "sku-rock", name: "经济 · 岩石拼配 1", priceFromText: "¥45.80", availability: "in_stock", priceKind: "retail" },
+      { productId: "rock_blend_1", name: "Renamed coffee", priceFromText: "¥45.80", availability: "in_stock", priceKind: "retail" },
+      { productId: "unrelated", name: "应季 · 埃塞西达摩", priceFromText: "¥99.00", availability: "in_stock" },
+      { productId: "kenya_nyeri", name: "肯尼亚涅里", priceFromText: "¥99.00", availability: "in_stock" },
     ]);
     const rock = rows.find((item) => item.id === "rock_blend_1");
     const sidama = rows.find((item) => item.id === "ethiopia_sidama");
@@ -59,6 +62,8 @@ describe("shelf purchase boundary", () => {
     assert.equal(sidama?.offer, "menu_unmapped");
     assert.equal(sidama?.officialPrices[0]?.priceMinor, 5880);
     assert.equal(kenya?.offer, "candidate");
+    assert.equal(kenya?.serverProductId, undefined);
+    assert.equal(sidama?.serverProductId, undefined);
     assert.equal(kenya?.officialPrices.length, 0);
     assert.equal(kenya?.serverPriceText, undefined);
     assert.equal(decidePurchase({ offer: "candidate", loggedIn: true, intent: "add", quantity: 1 }).ok, false);
@@ -73,15 +78,35 @@ describe("shelf purchase boundary", () => {
     assert.deepEqual(decidePurchase({
       offer: "sellable",
       availability: "in_stock",
+      priceText: "¥45.80",
       loggedIn: false,
       intent: "checkout",
       quantity: 1,
     }), { ok: false, code: "login", reason: "登录后才能结算。" });
   });
 
+  it("rejects conflicting links and opens only the selected stable ID", () => {
+    assert.equal(resolveShelfProductId("rock_blend_1", "rock_blend_2"), undefined);
+    assert.equal(resolveShelfProductId("rock_blend_1", ""), "rock_blend_1");
+    assert.equal(resolveShelfProductId("", "rock_blend_1"), "rock_blend_1");
+    assert.equal(resolveShelfProductId("kenya_nyeri", "rock_blend_1"), undefined);
+    assert.equal(resolveShelfProductId("", "kenya_nyeri"), undefined);
+    assert.equal(resolveShelfProductId("server:kenya_nyeri", ""), undefined);
+    assert.equal(resolveShelfProductId("server:unrelated", "unrelated"), "unrelated");
+  });
+
+  it("requires a confirmed positive price and live SKU-level availability", () => {
+    const input = { offer: "sellable", loggedIn: true, intent: "add", quantity: 1 } as const;
+    for (const priceText of [undefined, "待定", "¥0.00", "¥10.00 起"]) {
+      assert.equal(decidePurchase({ ...input, priceText, availability: "in_stock" }).ok, false);
+    }
+    assert.equal(decidePurchase({ ...input, priceText: "¥45.80" }).ok, false);
+    assert.equal(decidePurchase({ ...input, priceText: "¥45.80", availability: "in_stock" }).ok, true);
+  });
+
   it("hides a wholesale price from a retail viewer and hides menu prices from a wholesale viewer", () => {
     const hidden = presentShelf([
-      { productId: "b2b-1", name: "经济 · 岩石拼配 1", priceFromText: "¥30.00", priceKind: "b2b", availability: "in_stock" },
+      { productId: "rock_blend_1", name: "经济 · 岩石拼配 1", priceFromText: "¥30.00", priceKind: "b2b", availability: "in_stock" },
     ], { b2bStatus: "none" });
     const rock = hidden.find((item) => item.id === "rock_blend_1");
     assert.equal(rock?.hidePrice, true);

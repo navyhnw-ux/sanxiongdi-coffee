@@ -2,7 +2,8 @@ import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
 import { openShelf, PhotoFrame, ShelfLine } from "../../components/ui";
-import { confirmedCatalogGap, presentShelf, type ServerCatalogItem, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
+import { confirmedCatalogGap, presentShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
+import { loadSession } from "../../services/session";
 import { api, type CatalogItem, type HomeContent } from "../../services/api";
 
 export default function HomePage() {
@@ -20,14 +21,7 @@ export default function HomePage() {
     ]).then(([home, catalog]) => {
       if (home.status === "fulfilled") setStory(home.value.story || "");
       if (catalog.status === "fulfilled") {
-        const items: ServerCatalogItem[] = catalog.value.items.map((item) => ({
-          productId: item.productId,
-          name: item.name,
-          nameEn: item.nameEn,
-          bakeLevel: item.bakeLevel,
-          priceFromText: item.priceFromText,
-        }));
-        setRows(presentShelf(items));
+        setRows(presentShelf(catalog.value.items, loadSession()?.account ?? null));
         setError("");
       } else {
         setRows(presentShelf([]));
@@ -45,7 +39,7 @@ export default function HomePage() {
     void Taro.switchTab({ url: "/pages/catalog/index" });
   }
 
-  const selling = rows.filter((row) => row.offer === "sellable" || row.offer === "server_extra");
+  const selling = rows.filter((row) => (row.offer === "sellable" || row.offer === "server_extra") && row.availability === "in_stock" && !row.hidePrice);
   const seasonal = rows.filter((row) => row.id === "ethiopia_sidama" || row.id === "ethiopia_yirgacheffe");
   const gap = confirmedCatalogGap();
 

@@ -13,6 +13,7 @@ export type CatalogItem = {
   priceFromText: string;
   priceLabel?: string;
   priceKind?: string;
+  availability?: Availability;
 };
 
 export type SkuItem = {

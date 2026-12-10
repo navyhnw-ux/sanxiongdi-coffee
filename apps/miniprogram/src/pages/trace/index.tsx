@@ -27,6 +27,7 @@ export default function TracePage() {
   const [stages, setStages] = useState<TraceStageView[] | null>(null);
   const [extras, setExtras] = useState<TraceStageView["records"]>([]);
   const [heading, setHeading] = useState("");
+  const [lotCode, setLotCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [openId, setOpenId] = useState("");
@@ -38,6 +39,7 @@ export default function TracePage() {
     setStages(null);
     setExtras([]);
     setHeading("");
+    setLotCode("");
     if (!parsed.ok) {
       setLoading(false);
       setError(parsed.reason);
@@ -51,6 +53,7 @@ export default function TracePage() {
       if (id !== requestId.current) return;
       const timeline = buildTraceTimeline(result.events ?? []);
       setHeading(result.productName || "咖啡批次档案");
+      setLotCode(result.lotCode ?? "");
       setStages(timeline.stages);
       setExtras(timeline.extras);
       setOpenId(timeline.stages.find((item) => item.state === "recorded")?.id ?? "");
@@ -89,6 +92,7 @@ export default function TracePage() {
       </View>
       {error ? <Text className="error">{error}</Text> : null}
       {heading ? <Text className="section-title">{heading}</Text> : null}
+      {lotCode ? <Text className="muted">批次 {lotCode}</Text> : null}
       {stages?.map((stage) => (
         <View className="trace-event" key={stage.id} onClick={() => setOpenId((current) => current === stage.id ? "" : stage.id)}>
           <Text className="trace-event-name">{stage.title}</Text>

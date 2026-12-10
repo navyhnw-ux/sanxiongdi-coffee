@@ -1,4 +1,4 @@
-import { formatCnyMinor } from "./money";
+import { formatCnyMinor, hasConfirmedPrice } from "./money";
 
 /**
  * 品牌豆单与店铺在售 SKU 分开。
@@ -29,7 +29,6 @@ export type BrandEntry = {
   publishedIntro?: string;
   publishedSpec?: string;
   officialPrices?: readonly OfficialPrice[];
-  aliases: readonly string[];
 };
 
 export type ServerCatalogItem = {
@@ -76,27 +75,12 @@ const bag = (grams: 227 | 454 | 908, priceMinor: number): OfficialPrice => ({
   priceMinor,
 });
 
-function compactName(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .replace(/[·・.•]/g, "")
-    .replace(/×/g, "x")
-    .replace(/[()（）[\]【】「」"'“”]/g, "");
-}
-
-function entry(partial: Omit<BrandEntry, "aliases"> & { aliases?: readonly string[] }): BrandEntry {
-  const aliases = new Set<string>([compactName(partial.name), ...(partial.aliases ?? []).map(compactName)]);
-  return { ...partial, aliases: [...aliases] };
-}
-
 export const DRINK_GUIDANCE = "建议养豆 7-14 天以达最佳风味。这是饮用建议，不是承诺的可饮日期，也不是烘焙参数。";
 
 export const BLIND_BOX_NOTE = "由烘焙师于当日现烘豆中随机抽取 4 款不同风味，不是自选组合，也不是四选一。不公开具体组合。";
 
 export const BRAND_ENTRIES: readonly BrandEntry[] = [
-  entry({
+  {
     id: "rock_blend_1",
     name: "经济 · 岩石拼配 1",
     nameEn: "Rock Blend 1",
@@ -105,9 +89,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     roastLabel: "中深烘",
     officialPrices: [bag(227, 4580), bag(454, 6600), bag(908, 10800)],
     flavors: [],
-    aliases: ["岩石拼配1"],
-  }),
-  entry({
+  },
+  {
     id: "rock_blend_2",
     name: "经济 · 岩石拼配 2",
     nameEn: "Rock Blend 2",
@@ -116,9 +99,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     roastLabel: "中深烘",
     officialPrices: [bag(227, 4580), bag(454, 6600), bag(908, 10800)],
     flavors: [],
-    aliases: ["岩石拼配2"],
-  }),
-  entry({
+  },
+  {
     id: "spark_blend",
     name: "经典 · 星火拼配",
     nameEn: "Spark Blend",
@@ -127,9 +109,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     roastLabel: "标准深烘",
     officialPrices: [bag(227, 5280), bag(454, 7650), bag(908, 12500)],
     flavors: [],
-    aliases: ["星火拼配"],
-  }),
-  entry({
+  },
+  {
     id: "kitano_blend",
     name: "精品 · 北野拼配",
     nameEn: "Kitano Blend",
@@ -138,9 +119,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     roastLabel: "黄金中烘",
     officialPrices: [bag(227, 5280), bag(454, 7650), bag(908, 12500)],
     flavors: [],
-    aliases: ["北野拼配"],
-  }),
-  entry({
+  },
+  {
     id: "ethiopia_sidama",
     name: "应季 · 埃塞西达摩",
     nameEn: "Ethiopia Sidama",
@@ -150,9 +130,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     origin: "埃塞俄比亚 · 西达摩",
     officialPrices: [bag(227, 5880), bag(454, 8400), bag(908, 13800)],
     flavors: [],
-    aliases: ["埃塞西达摩", "埃塞俄比亚西达摩"],
-  }),
-  entry({
+  },
+  {
     id: "ethiopia_yirgacheffe",
     name: "应季 · 埃塞耶加雪菲",
     nameEn: "Ethiopia Yirgacheffe",
@@ -163,9 +142,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     process: "水洗",
     officialPrices: [bag(227, 5880), bag(454, 8400), bag(908, 13500)],
     flavors: ["茉莉花", "柠檬柑橘", "伯爵红茶"],
-    aliases: ["埃塞耶加雪菲"],
-  }),
-  entry({
+  },
+  {
     id: "blind_box",
     name: "18g×4 随机风味盲盒",
     nameEn: "Random flavor box",
@@ -174,9 +152,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     publishedIntro: BLIND_BOX_NOTE,
     officialPrices: [{ grams: 72, unitLabel: "盒", label: "18g×4", priceMinor: 1990 }],
     flavors: [],
-    aliases: ["18gx4随机风味盲盒", "随机风味盲盒"],
-  }),
-  entry({
+  },
+  {
     id: "morning_blend",
     name: "晨光拼配",
     nameEn: "Morning Blend",
@@ -184,8 +161,8 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     source: "brand-site",
     flavors: ["果香", "清甜"],
     publishedIntro: "选品方向，不是杯测记录，也没有配方。",
-  }),
-  entry({
+  },
+  {
     id: "deep_alley_blend",
     name: "深巷拼配",
     nameEn: "Deep Alley Blend",
@@ -193,15 +170,15 @@ export const BRAND_ENTRIES: readonly BrandEntry[] = [
     source: "brand-site",
     flavors: ["可可", "坚果"],
     publishedIntro: "选品方向，不是杯测记录，也没有配方。",
-  }),
-  entry({ id: "kenya_nyeri", name: "肯尼亚涅里", nameEn: "Kenya Nyeri", kind: "single", source: "brand-site", origin: "肯尼亚 · 涅里", flavors: [] }),
-  entry({ id: "rwanda_nyamasheke", name: "卢旺达尼亚马谢凯", nameEn: "Rwanda Nyamasheke", kind: "single", source: "brand-site", origin: "卢旺达 · 尼亚马谢凯", flavors: [] }),
-  entry({ id: "colombia_huila", name: "哥伦比亚乌伊拉", nameEn: "Colombia Huila", kind: "single", source: "brand-site", origin: "哥伦比亚 · 乌伊拉", flavors: [] }),
-  entry({ id: "guatemala_antigua", name: "危地马拉安提瓜", nameEn: "Guatemala Antigua", kind: "single", source: "brand-site", origin: "危地马拉 · 安提瓜", flavors: [] }),
-  entry({ id: "costarica_tarrazu", name: "哥斯达黎加塔拉珠", nameEn: "Costa Rica Tarrazu", kind: "single", source: "brand-site", origin: "哥斯达黎加 · 塔拉珠", flavors: [] }),
-  entry({ id: "brazil_cerrado", name: "巴西喜拉多", nameEn: "Brazil Cerrado", kind: "single", source: "brand-site", origin: "巴西 · 喜拉多", flavors: [] }),
-  entry({ id: "indonesia_sumatra", name: "印度尼西亚苏门答腊", nameEn: "Indonesia Sumatra", kind: "single", source: "brand-site", origin: "印度尼西亚 · 苏门答腊", flavors: [] }),
-  entry({ id: "china_baoshan", name: "中国云南保山", nameEn: "Yunnan Baoshan", kind: "single", source: "brand-site", origin: "中国 · 云南保山", flavors: [] }),
+  },
+  { id: "kenya_nyeri", name: "肯尼亚涅里", nameEn: "Kenya Nyeri", kind: "single", source: "brand-site", origin: "肯尼亚 · 涅里", flavors: [] },
+  { id: "rwanda_nyamasheke", name: "卢旺达尼亚马谢凯", nameEn: "Rwanda Nyamasheke", kind: "single", source: "brand-site", origin: "卢旺达 · 尼亚马谢凯", flavors: [] },
+  { id: "colombia_huila", name: "哥伦比亚乌伊拉", nameEn: "Colombia Huila", kind: "single", source: "brand-site", origin: "哥伦比亚 · 乌伊拉", flavors: [] },
+  { id: "guatemala_antigua", name: "危地马拉安提瓜", nameEn: "Guatemala Antigua", kind: "single", source: "brand-site", origin: "危地马拉 · 安提瓜", flavors: [] },
+  { id: "costarica_tarrazu", name: "哥斯达黎加塔拉珠", nameEn: "Costa Rica Tarrazu", kind: "single", source: "brand-site", origin: "哥斯达黎加 · 塔拉珠", flavors: [] },
+  { id: "brazil_cerrado", name: "巴西喜拉多", nameEn: "Brazil Cerrado", kind: "single", source: "brand-site", origin: "巴西 · 喜拉多", flavors: [] },
+  { id: "indonesia_sumatra", name: "印度尼西亚苏门答腊", nameEn: "Indonesia Sumatra", kind: "single", source: "brand-site", origin: "印度尼西亚 · 苏门答腊", flavors: [] },
+  { id: "china_baoshan", name: "中国云南保山", nameEn: "Yunnan Baoshan", kind: "single", source: "brand-site", origin: "中国 · 云南保山", flavors: [] },
 ];
 
 export function isB2BViewer(viewer: PriceViewer | null | undefined): boolean {
@@ -209,17 +186,17 @@ export function isB2BViewer(viewer: PriceViewer | null | undefined): boolean {
   return status === "pending" || status === "active";
 }
 
-function namesMatch(brand: BrandEntry, serverName: string): boolean {
-  const server = compactName(serverName);
-  return brand.aliases.some((alias) => server === alias);
-}
-
 export function findBrandEntry(id: string): BrandEntry | undefined {
-  return BRAND_ENTRIES.find((item) => item.id === id);
+  return activeCatalog.find((item) => item.id === id);
 }
 
-export function findBrandByName(name: string): BrandEntry | undefined {
-  return BRAND_ENTRIES.find((item) => namesMatch(item, name));
+/** 保留旧链接的 id 参数，禁止它覆盖豆单链接中的身份。 */
+export function resolveShelfProductId(shelfId: string, productId: string): string | undefined {
+  const expected = !shelfId ? productId
+    : shelfId.startsWith("server:") ? shelfId.slice("server:".length)
+      : findBrandEntry(shelfId)?.id;
+  if (!expected || (productId && expected !== productId)) return undefined;
+  return findBrandEntry(expected)?.source === "brand-site" ? undefined : expected;
 }
 
 function priceHidden(item: ServerCatalogItem | undefined, viewer: PriceViewer | null): boolean {
@@ -230,7 +207,7 @@ function priceHidden(item: ServerCatalogItem | undefined, viewer: PriceViewer | 
 
 function toRow(brand: BrandEntry, match: ServerCatalogItem | undefined, viewer: PriceViewer | null): ShelfRow {
   const hidePrice = priceHidden(match, viewer);
-  const sellable = Boolean(match) && !hidePrice;
+  const sellable = hasConfirmedPrice(match?.priceFromText) && !hidePrice;
   const offer: Offer = sellable ? "sellable" : brand.source === "official-menu" ? "menu_unmapped" : "candidate";
   let purchaseBlock: string | undefined;
   if (!match) {
@@ -239,8 +216,12 @@ function toRow(brand: BrandEntry, match: ServerCatalogItem | undefined, viewer: 
       : "选品中，未定价，不能下单。";
   } else if (hidePrice) {
     purchaseBlock = "这是专属价格，当前账号不能查看或购买。";
-  } else if (match.availability === "out_of_stock") {
+  } else if (!sellable) {
+    purchaseBlock = "店铺售价待确认，不能下单。";
+  } else if (match?.availability === "out_of_stock") {
     purchaseBlock = "暂时没有可售库存。";
+  } else if (match?.availability !== "in_stock") {
+    purchaseBlock = "可售库存待确认。";
   }
   const showMenuPrice = brand.source === "official-menu" && !isB2BViewer(viewer) && !sellable;
   return {
@@ -279,15 +260,15 @@ export function resetBrandCatalog(): void {
 }
 
 export function presentShelf(items: readonly ServerCatalogItem[], viewer: PriceViewer | null = null): ShelfRow[] {
-  const used = new Set<string>();
+  const itemsById = new Map(items.map((item) => [item.productId, item]));
   const rows = activeCatalog.map((brand) => {
-    const match = items.find((item) => !used.has(item.productId) && namesMatch(brand, item.name));
-    if (match) used.add(match.productId);
-    return toRow(brand, match, viewer);
+    const match = itemsById.get(brand.id);
+    itemsById.delete(brand.id);
+    return toRow(brand, brand.source === "official-menu" ? match : undefined, viewer);
   });
-  for (const item of items) {
-    if (used.has(item.productId)) continue;
+  for (const item of itemsById.values()) {
     const hidePrice = priceHidden(item, viewer);
+    const confirmedPrice = hasConfirmedPrice(item.priceFromText);
     rows.push({
       id: `server:${item.productId}`,
       name: item.name,
@@ -297,17 +278,21 @@ export function presentShelf(items: readonly ServerCatalogItem[], viewer: PriceV
       roastLabel: item.bakeLevel,
       flavors: [],
       officialPrices: [],
-      offer: "server_extra",
+      offer: confirmedPrice ? "server_extra" : "candidate",
       serverProductId: item.productId,
-      serverPriceText: hidePrice ? undefined : item.priceFromText,
+      serverPriceText: !hidePrice && confirmedPrice ? item.priceFromText : undefined,
       availability: item.availability,
       priceKind: item.priceKind,
       hidePrice,
       purchaseBlock: hidePrice
         ? "这是专属价格，当前账号不能查看或购买。"
-        : item.availability === "out_of_stock"
+        : !confirmedPrice
+          ? "店铺售价待确认，不能下单。"
+          : item.availability === "out_of_stock"
           ? "暂时没有可售库存。"
-          : undefined,
+          : item.availability !== "in_stock"
+            ? "可售库存待确认。"
+            : undefined,
     });
   }
   return rows;

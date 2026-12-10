@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getMembers } from "@/app/api/studio/members/route";
 import { findForbiddenJsonTokens, findForbiddenKeys } from "@/domain/mp/whitelist";
 import { getRetailLedger, resetRetailLedgerForTests } from "@/services/mp/retail-ledger";
@@ -8,6 +8,7 @@ import { POST as createOrder, GET as listOrders } from "./orders/route";
 import { GET as getOrder } from "./orders/[id]/route";
 import { POST as createAddress } from "./addresses/route";
 import { GET as catalog } from "./catalog/products/route";
+import { GET as product } from "./catalog/products/[productId]/route";
 
 function jsonRequest(url: string, body: unknown, headers: Record<string, string> = {}) {
   return new Request(url, {
@@ -23,11 +24,29 @@ describe("mp routes", () => {
     resetRetailLedgerForTests();
   });
 
+  it("fails closed for a hosted catalogue without the storefront gateway", async () => {
+    vi.stubEnv("MP_ALLOW_EPHEMERAL_PERSISTENCE", "0");
+    vi.stubEnv("MP_CLOUD_GATEWAY_URL", "");
+    try {
+      const response = await catalog(new Request("http://localhost/api/mp/v1/catalog/products"));
+      expect(response.status).toBe(503);
+      const detail = await product(new Request("http://localhost/api/mp/v1/catalog/products/rock_blend_1"), {
+        params: Promise.resolve({ productId: "rock_blend_1" }),
+      });
+      expect(detail.status).toBe(503);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("serves demo catalog without login and blocks cross-customer order reads", async () => {
     const listed = await catalog(new Request("http://localhost/api/mp/v1/catalog/products"));
     expect(listed.status).toBe(200);
     const catalogJson = await listed.json();
     expect(catalogJson.value.menuLabel).toBe("售价清单");
+    expect(catalogJson.value.items).toContainEqual(expect.objectContaining({
+      productId: "rock_blend_1", availability: "out_of_stock",
+    }));
     expect(findForbiddenKeys(catalogJson)).toEqual([]);
     expect(findForbiddenJsonTokens(JSON.stringify(catalogJson))).toEqual([]);
 
@@ -96,6 +115,18 @@ describe("mp routes", () => {
     expect(
       ledger.bindCatalogSku({ mpSkuId: "rock_blend_1_227", productId: "prod-route", skuId: "sku-route" }).ok,
     ).toBe(true);
+    const refreshed = await catalog(new Request("http://localhost/api/mp/v1/catalog/products"));
+    expect((await refreshed.json()).value.items).toContainEqual(expect.objectContaining({
+      productId: "rock_blend_1", availability: "in_stock",
+    }));
+    const detail = await product(new Request("http://localhost/api/mp/v1/catalog/products/rock_blend_1"), {
+      params: Promise.resolve({ productId: "rock_blend_1" }),
+    });
+    expect((await detail.json()).value.product.skus).toEqual(expect.arrayContaining([
+      expect.objectContaining({ skuId: "rock_blend_1_227", availability: "in_stock" }),
+      expect.objectContaining({ skuId: "rock_blend_1_454", availability: "out_of_stock" }),
+    ]));
+
     const created = await createOrder(
       jsonRequest(
         "http://localhost/api/mp/v1/orders",

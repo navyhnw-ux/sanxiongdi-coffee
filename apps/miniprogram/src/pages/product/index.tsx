@@ -7,11 +7,11 @@ import {
   findBrandEntry,
   officialPriceText,
   presentShelf,
-  type ServerCatalogItem,
+  resolveShelfProductId,
   type ShelfRow,
 } from "../../domain/brand-shelf";
 import { b2bNotice, decidePurchase } from "../../domain/commerce-guards";
-import { api, type CatalogItem, type ProductDetail } from "../../services/api";
+import { api, ApiError, type ProductDetail } from "../../services/api";
 import { addToCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
 
@@ -27,58 +27,59 @@ export default function ProductPage() {
   const [loading, setLoading] = useState(true);
 
   function load() {
+    let active = true;
     setLoading(true);
     setError("");
-    const viewer = { b2bStatus: loadSession()?.account.b2bStatus };
-    void api<{ items: CatalogItem[] }>("/api/mp/v1/catalog/products?limit=50", { auth: false })
-      .then(async (catalog) => {
-        const items: ServerCatalogItem[] = catalog.items.map((item) => ({
-          productId: item.productId,
-          name: item.name,
-          nameEn: item.nameEn,
-          bakeLevel: item.bakeLevel,
-          priceFromText: item.priceFromText,
-          priceKind: item.priceKind,
-        }));
-        const shelf = presentShelf(items, viewer);
-        const matched = shelf.find((item) => item.id === shelfId)
-          ?? shelf.find((item) => item.serverProductId === productId);
-        setRow(matched ?? (shelfId ? presentShelf([], viewer).find((item) => item.id === shelfId) ?? null : null));
-        const serverId = productId || matched?.serverProductId || "";
-        if (!serverId || matched?.hidePrice) {
-          setProduct(null);
-          return;
-        }
-        const detail = await api<{ product: ProductDetail }>(
-          `/api/mp/v1/catalog/products/${encodeURIComponent(serverId)}`,
-          { auth: false },
-        );
-        setProduct(detail.product);
-        setSkuId(detail.product.skus[0]?.skuId ?? "");
+    setProduct(null);
+    const viewer = loadSession()?.account ?? null;
+    const fallback = presentShelf([], viewer).find((item) => item.id === (shelfId || productId)) ?? null;
+    setRow(fallback);
+
+    const serverId = resolveShelfProductId(shelfId, productId);
+    if (!serverId) {
+      if (!fallback || (productId && productId !== fallback.id)) setError("商品链接无效");
+      setLoading(false);
+      return;
+    }
+
+    void api<{ product: ProductDetail }>(`/api/mp/v1/catalog/products/${encodeURIComponent(serverId)}`, { auth: false })
+      .then(({ product: detail }) => {
+        if (!active) return;
+        if (detail.productId !== serverId) throw new Error("商品信息与链接不一致");
+        const nextRow = presentShelf([detail], viewer).find((item) => item.serverProductId === serverId);
+        if (!nextRow) throw new Error("商品暂未开售");
+        setRow(nextRow);
+        if (nextRow.hidePrice) return;
+
+        const skus = detail.skus.filter((item) => item.priceKind !== "b2b" || viewer?.b2bStatus === "active");
+        setProduct({ ...detail, skus });
+        setSkuId((skus.find((item) => item.availability === "in_stock") ?? skus[0])?.skuId ?? "");
       })
       .catch((cause: unknown) => {
-        const fallback = shelfId ? presentShelf([], viewer).find((item) => item.id === shelfId) ?? null : null;
-        setRow(fallback);
-        setProduct(null);
+        if (!active || (fallback && cause instanceof ApiError && cause.code === "NOT_FOUND")) return;
         setError(cause instanceof Error ? cause.message : "商品暂时无法读取");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }
 
   useEffect(() => {
-    load();
+    return load();
     // shelf and server id define this page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId, shelfId]);
 
   const brand = row ? findBrandEntry(row.id) : undefined;
   const sku = product?.skus.find((item) => item.skuId === skuId) ?? product?.skus[0];
-  const availability = sku?.availability ?? row?.availability;
+  const availability = sku?.availability;
   const offer = row?.offer ?? (product ? "server_extra" : "none");
   const decision = decidePurchase({
     offer,
     availability,
     hidePrice: row?.hidePrice,
+    priceText: sku?.priceText,
     loggedIn: Boolean(loadSession()),
     intent: "checkout",
     quantity: qty,
@@ -87,6 +88,7 @@ export default function ProductPage() {
     offer,
     availability,
     hidePrice: row?.hidePrice,
+    priceText: sku?.priceText,
     loggedIn: true,
     intent: "add",
     quantity: qty,

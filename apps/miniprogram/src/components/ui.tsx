@@ -60,7 +60,7 @@ export function ServerPrice({ text, large = false }: { text?: string; large?: bo
 export function Stock({ value }: { value?: Availability }) {
   if (value === "in_stock") return <Text className="muted">有可售库存</Text>;
   if (value === "out_of_stock") return <Text className="warning">暂时没有可售库存</Text>;
-  return <Text className="muted">库存以结算时的服务端结果为准</Text>;
+  return <Text className="muted">可售库存待确认</Text>;
 }
 
 export function Field({ label, value }: { label: string; value?: string | null }) {
@@ -117,6 +117,7 @@ export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void
         <Text className="muted">{row.roastLabel || "烘焙度待确认"}</Text>
         <Text className="price">{price.amount}</Text>
         {price.note ? <Text className="muted">{price.note}</Text> : null}
+        {row.purchaseBlock ? <Text className="muted">{row.purchaseBlock}</Text> : null}
       </View>
       <Text className="chev">›</Text>
     </View>

@@ -1,15 +1,17 @@
 import type { Offer } from "./brand-shelf";
+import { hasConfirmedPrice } from "./money";
 
 export type PurchaseIntent = "add" | "checkout";
 
 export type PurchaseDecision =
   | { ok: true }
-  | { ok: false; code: "candidate" | "unmapped" | "hidden" | "stock" | "login" | "empty"; reason: string };
+  | { ok: false; code: "candidate" | "unmapped" | "hidden" | "price" | "stock" | "login" | "empty"; reason: string };
 
 export function decidePurchase(input: {
   offer: Offer | "none";
   availability?: "in_stock" | "out_of_stock";
   hidePrice?: boolean;
+  priceText?: string;
   loggedIn: boolean;
   intent: PurchaseIntent;
   quantity: number;
@@ -24,6 +26,8 @@ export function decidePurchase(input: {
   if (input.offer === "none") return { ok: false, code: "empty", reason: "还没有可购买的规格。" };
   if (input.hidePrice) return { ok: false, code: "hidden", reason: "这是专属价格，当前账号不能购买。" };
   if (input.availability === "out_of_stock") return { ok: false, code: "stock", reason: "暂时没有可售库存。" };
+  if (!hasConfirmedPrice(input.priceText)) return { ok: false, code: "price", reason: "店铺售价待确认，不能下单。" };
+  if (input.availability !== "in_stock") return { ok: false, code: "stock", reason: "正在核对可售库存，暂时不能下单。" };
   if (input.intent === "checkout" && !input.loggedIn) return { ok: false, code: "login", reason: "登录后才能结算。" };
   return { ok: true };
 }

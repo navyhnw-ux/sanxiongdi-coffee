@@ -22,7 +22,8 @@ export async function readPublicCatalog(url: URL, productId: string | undefined,
     const [first] = rows;
     return {
       productId: first.product_id, name: first.product_name, menuLabel, bakeLevel: first.bake_level ?? undefined,
-      priceFromText: money(Math.min(...rows.map((row) => row.price_minor))), priceLabel: "起",
+      priceFromText: money(Math.min(...rows.map((row) => row.price_minor))), priceLabel: "起", priceKind: "official",
+      availability: rows.some((row) => row.in_stock) ? "in_stock" : "out_of_stock",
     };
   }
 

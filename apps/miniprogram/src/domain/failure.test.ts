@@ -68,7 +68,6 @@ describe("replaceable brand catalog", () => {
       kind: "single",
       source: "brand-site",
       flavors: [],
-      aliases: ["待接入豆单"],
     };
     configureBrandCatalog([replacement]);
     try {

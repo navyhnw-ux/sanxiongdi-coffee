@@ -264,6 +264,7 @@ describe("configured storefront catalogue", () => {
     const response = await request("/catalog/products/coffee?store=wrong", "");
     expect(response.status).toBe(200);
     const body = await response.json();
+    expect(body.value.product).toMatchObject({ productId: "coffee", availability: "in_stock", priceKind: "official" });
     expect(body.value.product.skus).toMatchObject([{ skuId: "coffee227", availability: "in_stock", priceText: "¥45.80" }]);
     expect(JSON.stringify(body)).not.toContain("private");
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ p_storefront_id: "configured-store" });
