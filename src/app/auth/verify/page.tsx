@@ -23,7 +23,7 @@ export default async function VerifyEmailPage({ searchParams }: {
   searchParams: Promise<{ token_hash?: string; next?: string; invalid?: string; code?: string }>;
 }) {
   const params = await searchParams;
-  const next = safeLoginDestination(params.next);
+  const next = safeLoginDestination(typeof params.next === "string" ? params.next : null);
   if (typeof params.code === "string") {
     redirect(`/auth/callback?code=${encodeURIComponent(params.code)}&next=${encodeURIComponent(next)}`);
   }

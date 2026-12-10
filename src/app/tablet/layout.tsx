@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { StudioMembershipProvider } from "@/components/layout/studio-membership-context";
 import { TabletFrame } from "@/components/tablet/tablet-session";
 import "./tablet.css";
 
@@ -27,5 +28,9 @@ export const viewport: Viewport = {
 };
 
 export default function TabletLayout({ children }: { children: React.ReactNode }) {
-  return <TabletFrame>{children}</TabletFrame>;
+  return (
+    <TabletFrame>
+      <StudioMembershipProvider>{children}</StudioMembershipProvider>
+    </TabletFrame>
+  );
 }
