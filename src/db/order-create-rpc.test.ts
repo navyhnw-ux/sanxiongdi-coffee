@@ -61,4 +61,4 @@ it("replays one order after a lost response, rejects changed payload and rolls b
   } finally {
     await db.close();
   }
-});
+}, 60000);

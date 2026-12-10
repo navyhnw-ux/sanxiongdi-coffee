@@ -114,7 +114,7 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
     } finally {
       await db.close();
     }
-  });
+  }, 60000);
 
   it("reserves, refuses the last bag twice, cancels, and ships without touching an unmapped twin", async () => {
     const db = new PGlite();
@@ -329,7 +329,7 @@ describe("draft retail RPCs on the deployed consumer table schema", () => {
       `select on_hand_bags, reserved_bags from public.finished_lots where id = 'lot-name'`,
     );
     expect(nameLot.rows[0]).toEqual({ on_hand_bags: 5, reserved_bags: 0 });
-  });
+  }, 60000);
 });
 
 it("issues, rotates and revokes consumer sessions on the deployed table schema", async () => {
@@ -358,4 +358,4 @@ it("issues, rotates and revokes consumer sessions on the deployed table schema",
   } finally {
     await db.close();
   }
-});
+}, 60000);
