@@ -53,6 +53,7 @@ export function TabletDialog({
   body,
   confirmLabel,
   busy,
+  disabled,
   onCancel,
   onConfirm,
 }: {
@@ -61,6 +62,7 @@ export function TabletDialog({
   body: string;
   confirmLabel: string;
   busy?: boolean;
+  disabled?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -72,7 +74,7 @@ export function TabletDialog({
         <p className="text-sm text-text-secondary">{body}</p>
         <div className="flex gap-2">
           <TabletButton onClick={onCancel}>取消</TabletButton>
-          <TabletButton tone="primary" busy={busy} onClick={onConfirm}>
+          <TabletButton tone="primary" busy={busy} disabled={disabled} onClick={onConfirm}>
             {confirmLabel}
           </TabletButton>
         </div>
