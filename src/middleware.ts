@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { qaBffAccess } from "@/domain/mp/qa-entry";
 import { isMiniProgramBffPath } from "@/domain/mp/access";
 import { loggedInLoginDestination } from "@/lib/tablet-login-next";
 import { isTabletPwaShellAsset } from "@/lib/tablet-pwa-policy";
@@ -31,7 +32,7 @@ function applyMpCors(response: NextResponse): NextResponse {
   response.headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   response.headers.set(
     "Access-Control-Allow-Headers",
-    "Authorization, Content-Type, Idempotency-Key",
+    "Authorization, Content-Type, Idempotency-Key, X-MP-QA-Entry-Key",
   );
   response.headers.set("Access-Control-Max-Age", "600");
   return response;
@@ -45,7 +46,20 @@ export async function middleware(request: NextRequest) {
     if (request.method === "OPTIONS") {
       return applyMpCors(new NextResponse(null, { status: 204 }));
     }
+    const access = qaBffAccess({
+      MP_QA_PUBLIC_READ_KEY: process.env.MP_QA_PUBLIC_READ_KEY,
+      MP_QA_ENTRY_KEY: process.env.MP_QA_ENTRY_KEY,
+    }, request.headers.get("x-mp-qa-entry-key"));
+    if (access !== "allowed") {
+      const unavailable = access === "unavailable";
+      return applyMpCors(NextResponse.json(
+        { ok: false, error: { code: unavailable ? "QA_ENTRY_UNAVAILABLE" : "QA_ENTRY_REQUIRED",
+          message: unavailable ? "联调入口尚未配置" : "请使用授权联调入口" } },
+        { status: unavailable ? 503 : 401, headers: { "Cache-Control": "no-store" } },
+      ));
+    }
     const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete("x-mp-qa-entry-key");
     requestHeaders.set("x-pathname", pathname);
     return applyMpCors(
       NextResponse.next({
@@ -141,6 +155,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/mp/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

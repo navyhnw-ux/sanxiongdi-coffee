@@ -1,5 +1,5 @@
 import { jsonError, jsonOk } from "@/lib/api";
-import { forwardConsumerRequest, selectConsumerBackend } from "@/services/mp/consumer-backend";
+import { cloudStorageBlockedResponse, forwardConsumerRequest, qaBffConfigured, selectConsumerBackend } from "@/services/mp/consumer-backend";
 import { gateway, mpResponse } from "../../_lib/http";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   const home = gateway().home();
   const backend = selectConsumerBackend();
+  if (backend.mode === "blocked" && qaBffConfigured()) return cloudStorageBlockedResponse();
   if (backend.mode !== "cloud" || !home.ok) return mpResponse(home);
 
   const url = new URL(req.url);
