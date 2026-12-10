@@ -1,6 +1,6 @@
 import { Button, Input, Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DemoBadge, Empty } from "../../components/ui";
 import { api } from "../../services/api";
 
@@ -39,29 +39,39 @@ export default function TracePage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function lookup(raw = input) {
+  const requestId = useRef(0);
+
+  const lookup = useCallback(async (raw: string) => {
+    const id = ++requestId.current;
     const code = readCode(raw);
-    if (!code) {
-      setError("请扫描包装上的追溯二维码，或输入追溯码。");
+    setTrace(null);
+    if (!/^[A-Za-z0-9_-]{22,32}$/.test(code)) {
+      setLoading(false);
+      setError(code ? "追溯码格式有误，请核对包装或重新扫码。" : "请扫描包装上的追溯二维码，或输入追溯码。");
       return;
     }
     setLoading(true);
     setError("");
-    setTrace(null);
     try {
       const result = await api<PublicTrace>(`/api/mp/v1/trace/${encodeURIComponent(code)}`, { auth: false });
-      setTrace(result);
+      if (id === requestId.current) setTrace(result);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "暂时无法读取这份咖啡档案");
+      if (id === requestId.current) {
+        setError(cause instanceof Error ? cause.message : "暂时无法读取这份咖啡档案");
+      }
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     const initial = router.params.code || router.params.scene;
-    if (initial) void lookup(initial);
-  }, [router.params.code, router.params.scene]);
+    if (initial) {
+      setInput(readCode(initial));
+      void lookup(initial);
+    }
+    return () => { requestId.current += 1; };
+  }, [lookup, router.params.code, router.params.scene]);
 
   async function scan() {
     try {
@@ -83,7 +93,7 @@ export default function TracePage() {
         <Text className="trace-code-label">COFFEE TRACE CODE</Text>
         <Input className="input" value={input} placeholder="输入包装追溯码" onInput={(event) => setInput(event.detail.value)} />
         <Button className="btn trace-action-button" loading={loading} disabled={loading} onClick={() => void scan()}>打开相机扫码</Button>
-        <Button className="btn-secondary" loading={loading} disabled={loading} onClick={() => void lookup()}>查询咖啡档案</Button>
+        <Button className="btn-secondary" loading={loading} disabled={loading} onClick={() => void lookup(input)}>查询咖啡档案</Button>
       </View>
       {error ? <View className="trace-record"><Text className="error">{error}</Text><Text className="muted">如果二维码来自测试包装，请确认该追溯码已由商家正式签发并发布。</Text></View> : null}
       {trace ? (

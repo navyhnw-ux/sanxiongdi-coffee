@@ -4,6 +4,7 @@ declare module "*.png";
 declare module "*.css";
 
 declare const TARO_APP_API_BASE: string;
+declare const TARO_APP_LOCAL_PREVIEW_LOGIN: boolean;
 
 declare namespace NodeJS {
   interface ProcessEnv {

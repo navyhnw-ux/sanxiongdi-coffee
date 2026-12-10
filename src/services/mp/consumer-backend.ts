@@ -78,11 +78,19 @@ export async function forwardConsumerRequest(
       method: req.method,
       headers,
       body,
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const text = await upstream.text();
+    const retryAfter = upstream.status === 429 ? upstream.headers.get("retry-after") : null;
     return new Response(text, {
       status: upstream.status,
-      headers: { "content-type": upstream.headers.get("content-type") || "application/json" },
+      headers: {
+        "content-type": upstream.headers.get("content-type") || "application/json",
+        "cache-control": "no-store",
+        ...(retryAfter && /^\d{1,4}$/.test(retryAfter) ? { "retry-after": retryAfter } : {}),
+      },
     });
   } catch {
     return jsonError("CLOUD_STORAGE_REQUIRED", "云端网关不可达，已拒绝改用本地预览数据。", 503);

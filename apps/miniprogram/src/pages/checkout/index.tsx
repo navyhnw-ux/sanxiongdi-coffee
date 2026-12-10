@@ -6,89 +6,204 @@ import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue }
 import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
 
+type CheckoutAttempt = {
+  storageKey: string;
+  key: string;
+  data: {
+    items: Array<{ skuId: string; quantity: number }>;
+    addressId: string;
+    buyerNote: string;
+    expectedTotalMinor: number;
+  };
+};
+
+const rejectedOrderCodes = new Set([
+  "PRICE_CHANGED", "INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "ADDRESS_REQUIRED",
+]);
+
+function attemptStorageKey(accountId: string) {
+  return `mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`;
+}
+
+function cartItems() {
+  return loadCart().map(({ skuId, quantity }) => ({ skuId, quantity }));
+}
+
 export default function CheckoutPage() {
-  const idempotencyKey = useRef(newIdempotencyKey("ord"));
+  const inFlight = useRef(false);
+  const quoteVersion = useRef(0);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState<CheckoutAttempt | null>(null);
+  const [quotedItems, setQuotedItems] = useState<CheckoutAttempt["data"]["items"]>([]);
+  const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewValue | null>(null);
   const [address, setAddress] = useState<AddressItem | null>(null);
   const [note, setNote] = useState("");
-  const [expected, setExpected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  async function load() {
+  async function load(notice = "") {
+    const version = ++quoteVersion.current;
+    setLoading(true);
+    setPreview(null);
+    setAddress(null);
     if (!loadSession()) {
       Taro.switchTab({ url: "/pages/mine/index" });
       return;
     }
-    const lines = loadCart();
-    if (lines.length === 0) {
+    const items = cartItems();
+    if (items.length === 0) {
+      setLoading(false);
       setError("购物袋是空的");
       return;
     }
-    setError("");
+    setError(notice);
     try {
       const addresses = await api<{ items: AddressItem[] }>("/api/mp/v1/addresses");
       const selected = addresses.items.find((item) => item.isDefault) ?? addresses.items[0] ?? null;
-      setAddress(selected);
       const value = await api<PreviewValue>("/api/mp/v1/orders/preview", {
         method: "POST",
         data: {
-          items: lines.map((item) => ({ skuId: item.skuId, quantity: item.quantity })),
+          items,
           addressId: selected?.id,
         },
       });
+      if (version !== quoteVersion.current) return;
+      setAddress(selected);
+      setQuotedItems(items);
       setPreview(value);
-      setExpected(value.totalMinor);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "试算失败");
+      if (version === quoteVersion.current) setError(cause instanceof Error ? cause.message : "试算失败");
+    } finally {
+      if (version === quoteVersion.current) setLoading(false);
     }
   }
 
   useDidShow(() => {
+    if (inFlight.current || completedOrderId) return;
+    setLoading(true);
+    const session = loadSession();
+    if (session) {
+      try {
+        const stored = Taro.getStorageSync(attemptStorageKey(session.account.id)) as string;
+        if (stored) {
+          setAttempt(JSON.parse(stored) as CheckoutAttempt);
+          setLoading(false);
+          return;
+        }
+      } catch {
+        setError("无法读取待确认订单，请先到订单列表核对。");
+        return;
+      }
+    }
+    setAttempt(null);
     void load();
   });
 
+  function openOrder(id: string) {
+    void Taro.redirectTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(id)}` })
+      .catch(() => setError("订单已提交。请重试打开订单，或到订单列表查看。"));
+  }
+
   async function submit() {
-    if (!preview || expected === null || !address || submitting) return;
-    const lines = loadCart();
+    if (inFlight.current) return;
+    if (completedOrderId) {
+      openOrder(completedOrderId);
+      return;
+    }
+    const session = loadSession();
+    if (!session) {
+      void Taro.switchTab({ url: "/pages/mine/index" });
+      return;
+    }
+    const storageKey = attemptStorageKey(session.account.id);
+    if (attempt && attempt.storageKey !== storageKey) return;
+    if (!attempt && JSON.stringify(cartItems()) !== JSON.stringify(quotedItems)) {
+      await load("购物袋已更新，请核对最新报价后再提交。");
+      return;
+    }
+
+    const current = attempt ?? (preview?.sellable && address ? {
+      storageKey,
+      key: newIdempotencyKey("ord"),
+      data: {
+        items: quotedItems,
+        addressId: address.id,
+        buyerNote: note,
+        expectedTotalMinor: preview.totalMinor,
+      },
+    } : null);
+    if (!current) return;
+    try {
+      Taro.setStorageSync(storageKey, JSON.stringify(current));
+    } catch {
+      setError("无法保存本次提交，请检查设备存储后重试。");
+      return;
+    }
+    inFlight.current = true;
+    setAttempt(current);
     setSubmitting(true);
     setError("");
+    let orderId: string;
     try {
       const value = await api<{ order: { id: string } }>("/api/mp/v1/orders", {
         method: "POST",
-        idempotencyKey: idempotencyKey.current,
-        data: {
-          items: lines.map((item) => ({ skuId: item.skuId, quantity: item.quantity })),
-          addressId: address.id,
-          buyerNote: note,
-          expectedTotalMinor: expected,
-        },
+        idempotencyKey: current.key,
+        data: current.data,
       });
-      clearCart();
-      Taro.redirectTo({ url: `/pages/order-detail/index?id=${value.order.id}` });
+      if (!value?.order?.id) throw new Error("订单结果缺少编号");
+      orderId = value.order.id;
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === "PRICE_CHANGED" && cause.details?.totalMinor) {
-        setExpected(cause.details.totalMinor);
-        setError(`${cause.message} ${cause.details.totalText ?? ""}`.trim());
+      if (cause instanceof ApiError && rejectedOrderCodes.has(cause.code)) {
+        try {
+          Taro.removeStorageSync(storageKey);
+        } catch {
+          setError("无法更新待确认订单，请检查设备存储后重试。");
+          return;
+        }
+        setAttempt(null);
+        await load(cause.code === "PRICE_CHANGED" ? "价格已更新，请核对最新应付金额后再提交。" : cause.message);
       } else {
-        setError(cause instanceof Error ? cause.message : "提交失败");
+        const detail = cause instanceof Error ? cause.message : "请求失败";
+        setError(`暂未确认订单状态。请重试本次提交。 ${detail}`);
       }
+      return;
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
+
+    setCompletedOrderId(orderId);
+    try {
+      if (JSON.stringify(cartItems()) === JSON.stringify(current.data.items)) clearCart();
+      Taro.removeStorageSync(storageKey);
+    } catch {
+      // A stored retry remains safe because it reuses the confirmed request key.
+    }
+    openOrder(orderId);
   }
 
-  const blocked = submitting || !preview?.sellable || !address || expected === null;
+  const blocked = loading || submitting || (!completedOrderId && !attempt && (!preview?.sellable || !address));
 
   return (
     <View className="page">
       <DemoBadge label="售价清单" />
       <Text className="page-title">确认订单</Text>
       <Text className="muted">提交后为待商家确认，尚未付款。</Text>
-      {!address ? (
-        <Empty title="还没有收货地址" />
+      {attempt && !preview ? (
+        <View className="receipt">
+          <Text className="line-name">有一笔提交待确认</Text>
+          <Text className="muted">重试会核对原订单，仍使用提交时的商品、地址和金额。</Text>
+        </View>
+      ) : loading ? (error ? null : <Text className="muted">正在获取订单报价…</Text>) : !preview && error ? (
+        <Button className="btn-secondary" onClick={() => void load()}>重新获取报价</Button>
+      ) : !address ? (
+        <View>
+          <Empty title="还没有收货地址" />
+          <Button className="btn-secondary" onClick={() => void Taro.navigateTo({ url: "/pages/address/index" })}>管理收货地址</Button>
+        </View>
       ) : (
-        <View className="line" onClick={() => Taro.navigateTo({ url: "/pages/address/index" })}>
+        <View className="line" onClick={() => { if (!attempt) void Taro.navigateTo({ url: "/pages/address/index" }); }}>
           <View className="line-copy">
             <Text className="line-name">
               {address.name} {address.phone}
@@ -135,6 +250,7 @@ export default function CheckoutPage() {
         className="textarea"
         value={note}
         maxlength={120}
+        disabled={Boolean(attempt)}
         placeholder="备注，选填"
         onInput={(event) => setNote(event.detail.value)}
       />
@@ -142,7 +258,7 @@ export default function CheckoutPage() {
       <View className="dock">
         <View>
           <Text className="muted">应付</Text>
-          <ServerPrice text={preview?.totalText} />
+          <ServerPrice text={preview?.totalText ?? (attempt ? `¥${(attempt.data.expectedTotalMinor / 100).toFixed(2)}` : undefined)} />
         </View>
         <Button
           className="btn"
@@ -150,7 +266,7 @@ export default function CheckoutPage() {
           {...(submitting ? { loading: true } : {})}
           onClick={() => void submit()}
         >
-          {submitting ? "提交中" : "提交预订单"}
+          {submitting ? "提交中" : completedOrderId ? "查看订单" : attempt ? "重试本次提交" : "提交预订单"}
         </Button>
       </View>
     </View>

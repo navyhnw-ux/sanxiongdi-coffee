@@ -31,6 +31,9 @@ function mapRpcMessage(message: string): {
   if (raw.includes("QUALITY_BLOCKED")) {
     return { code: "QUALITY_BLOCKED", message: "质量状态未放行，禁止扣减" };
   }
+  if (raw.includes("CONFLICT_IDEMPOTENCY_KEY")) {
+    return { code: "CONFLICT", message: "此建单请求编号已用于其他订单内容" };
+  }
   if (raw.includes("CONFLICT")) {
     return { code: "CONFLICT", message: "单据状态冲突" };
   }

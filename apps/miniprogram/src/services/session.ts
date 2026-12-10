@@ -21,7 +21,9 @@ export function loadSession(): MpSession | null {
     const raw = Taro.getStorageSync(KEY) as string;
     if (!raw) return null;
     const parsed = JSON.parse(raw) as MpSession;
-    if (!parsed.session?.startsWith("mps_")) return null;
+    if (!parsed || typeof parsed.session !== "string" || !parsed.session.startsWith("mps_") ||
+        typeof parsed.account?.id !== "string" || !parsed.account.id ||
+        typeof parsed.refreshToken !== "string" || !parsed.refreshToken.startsWith("mpr_")) return null;
     return parsed;
   } catch {
     return null;
