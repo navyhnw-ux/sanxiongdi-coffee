@@ -24,6 +24,7 @@ export function GreenLotListView({
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
       <Toolbar
+        sectionLabel="库存管理"
         title="生豆库存"
         description="实物、质量与预留分开展示 · 可用量 = 已放行 − 预留"
       >
@@ -67,7 +68,7 @@ export function GreenLotListView({
         <>
           <div className="hidden overflow-x-auto border border-border lg:block">
             <table className="w-full min-w-[40rem] border-collapse text-sm">
-              <thead className="border-b border-border text-left text-xs text-text-tertiary">
+              <thead className="border-b border-border bg-bg-subtle text-left text-xs text-text-secondary">
                 <tr>
                   <th className="px-3 py-2.5 font-medium">档案 / 批次</th>
                   <th className="px-3 py-2.5 font-medium">质量</th>

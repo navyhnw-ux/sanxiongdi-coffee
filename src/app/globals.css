@@ -354,3 +354,29 @@
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
+
+/* Design System 1.0 · brand accents for operator workspaces */
+.os-workspace-heading {
+  border-top: 2px solid var(--brand-brown);
+  background: var(--bg-elevated);
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+}
+
+.os-workspace-heading h1 {
+  margin-block: 0.125rem;
+  font-family: var(--font-display-face, var(--font-sans));
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.os-workspace-label {
+  color: var(--brand-brown);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.os-workspace-metrics {
+  background: var(--bg-elevated);
+}
