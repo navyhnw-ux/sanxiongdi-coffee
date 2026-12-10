@@ -154,6 +154,9 @@ export function prepareCounterSettlement(input: {
   if (!input.roleCanWrite) {
     return { ok: false, reason: "当前角色不能结算。请换有录入权限的账号。" };
   }
+  if (input.source === "simulator") {
+    return { ok: false, reason: "模拟读数仅用于检查界面。结算前请称重，或手动录入实测重量。" };
+  }
   if (!input.customerId) {
     return { ok: false, reason: "请选择顾客。平板不新建客户档案。" };
   }
@@ -233,6 +236,14 @@ export type CounterAttempt = {
   };
 };
 
+export const EXPECTED_STUDIO_HEADER = "x-expected-studio-id";
+
+export function counterStudioHeaders(studioId: string, init?: HeadersInit): Headers {
+  const headers = new Headers(init);
+  headers.set(EXPECTED_STUDIO_HEADER, studioId);
+  return headers;
+}
+
 export type ReconcileDecision =
   | { action: "resume"; orderId: string }
   | { action: "hold"; reason: string }
@@ -246,7 +257,7 @@ export function reconcileUnconfirmedCreate(input: {
 }): ReconcileDecision {
   if (!input.clientKey) return { action: "hold", reason: "没有请求号，不能判断是不是同一单。" };
   if (!input.queryOk) return { action: "hold", reason: "订单列表没有读到。先不要再开一单。" };
-  const matches = input.orders.filter((order) => (order.notes ?? "").includes(input.clientKey));
+  const matches = input.orders.filter((order) => (order.notes ?? "").includes(`请求 ${input.clientKey}。`));
   if (matches.length > 1) return { action: "hold", reason: "找到多笔相同请求。先人工核对，不要再开一单。" };
   if (matches.length === 1 && matches[0]) return { action: "resume", orderId: matches[0].id };
   return { action: "missing" };

@@ -503,17 +503,33 @@ export function reserveFinishedGoods(
     finishedLotId: string;
     quantityBags: number;
     idempotencyKey: string;
+    replayOnly?: boolean;
   },
   ownerId = LOCAL_OWNER_ID,
 ): Result<{ reservationId: string }> {
   return withTransaction(db, () => {
     const existing = db
       .prepare(
-        `SELECT id FROM finished_lot_reservations WHERE owner_id = ? AND idempotency_key = ?`,
+        `SELECT id, order_id, order_item_id, finished_lot_id, quantity_bags
+         FROM finished_lot_reservations WHERE owner_id = ? AND idempotency_key = ?`,
       )
-      .get(ownerId, input.idempotencyKey) as { id: string } | undefined;
+      .get(ownerId, input.idempotencyKey) as {
+        id: string;
+        order_id: string;
+        order_item_id: string;
+        finished_lot_id: string;
+        quantity_bags: number;
+      } | undefined;
     if (existing) {
+      if (existing.order_id !== input.orderId || existing.order_item_id !== input.orderItemId ||
+          existing.finished_lot_id !== input.finishedLotId || existing.quantity_bags !== input.quantityBags) {
+        return err("CONFLICT", "预留请求编号已用于不同订单或批次");
+      }
       return ok({ reservationId: existing.id }, ["幂等：预留已处理"]);
+    }
+
+    if (input.replayOnly) {
+      return err("CONFLICT", "未找到这笔请求的原始预留。请到现场订单核对。");
     }
 
     const order = db

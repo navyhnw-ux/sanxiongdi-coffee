@@ -61,6 +61,8 @@ type Phase =
   | "forbidden"
   | "ready";
 
+type TabletCapability = "coreWrite" | "counter";
+
 type SessionValue = {
   phase: Phase;
   role: StudioRole | null;
@@ -70,6 +72,7 @@ type SessionValue = {
   memberships: TabletMembership[];
   batches: TabletBatch[];
   online: boolean;
+  canUse: (capability: TabletCapability) => boolean;
   lastSuccessAt: string | null;
   lastDataAt: string | null;
   stale: boolean;
@@ -122,6 +125,10 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
   const [memberships, setMemberships] = useState<TabletMembership[]>([]);
   const [batches, setBatches] = useState<TabletBatch[]>([]);
   const [online, setOnline] = useState(true);
+  const [entitlement, setEntitlement] = useState<{
+    studioId: string;
+    capabilities: Record<TabletCapability, boolean>;
+  } | null>(null);
   const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null);
   const [lastDataAt, setLastDataAt] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -170,6 +177,13 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     setPhase("ready");
     setErrorMessage(null);
   }, []);
+
+  const canUse = useCallback(
+    (capability: TabletCapability) => Boolean(
+      studioId && entitlement?.studioId === studioId && entitlement.capabilities[capability] === true,
+    ),
+    [entitlement, studioId],
+  );
 
   const loadContext = useCallback(async () => {
     setErrorMessage(null);
@@ -242,6 +256,19 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     setRole(active.role);
     const named = listed.find((item) => item.studioId === active.studioId);
     setStudioName(named?.name ?? "当前工作室");
+    try {
+      const { body } = await getJson("/api/studio/membership");
+      if (!body.ok) {
+        setEntitlement(null);
+      } else {
+        const membership = body.value as { studioId?: string; capabilities?: Record<TabletCapability, boolean> };
+        setEntitlement(membership.studioId === active.studioId && membership.capabilities
+          ? { studioId: active.studioId, capabilities: membership.capabilities }
+          : null);
+      }
+    } catch {
+      setEntitlement(null);
+    }
     await loadBatches();
   }, [loadBatches]);
 
@@ -348,6 +375,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       memberships,
       batches,
       online,
+      canUse,
       lastSuccessAt,
       lastDataAt,
       stale,
@@ -366,6 +394,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       memberships,
       batches,
       online,
+      canUse,
       lastSuccessAt,
       lastDataAt,
       stale,

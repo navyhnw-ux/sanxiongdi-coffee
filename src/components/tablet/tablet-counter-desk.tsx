@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { listOfficialMenuSkus } from "@/domain/mp/catalog-map";
 import { findMenuSku } from "@/domain/mp/menu-catalog";
 import { formatCnyMinor } from "@/domain/mp/money";
@@ -16,6 +17,7 @@ import {
   classifyCreateResponse,
   confirmCanContinue,
   counterOrderNotes,
+  counterStudioHeaders,
   nextSettlementStep,
   prepareCounterSettlement,
   weightSourceLabel,
@@ -25,7 +27,7 @@ import {
   type WeightSource,
 } from "@/lib/tablet-counter";
 import { canSettleCounter } from "@/lib/tablet-scene";
-import { parseScaleLine, peripheralLabel, type PeripheralLink } from "@/lib/tablet-peripherals";
+import { peripheralLabel, streamScaleReadings, type PeripheralLink, type ScalePort } from "@/lib/tablet-peripherals";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { TabletAlert } from "./tablet-states";
 import { TabletButton } from "./ui/tablet-controls";
@@ -35,22 +37,29 @@ type CustomerOpt = { id: string; name: string; isDemo: boolean };
 
 const ATTEMPT_KEY = "tablet-counter-attempt";
 
-function readAttempt(): CounterAttempt | null {
+function readAttempt(studioId: string): CounterAttempt | null {
   try {
-    const raw = sessionStorage.getItem(ATTEMPT_KEY);
+    const raw = sessionStorage.getItem(`${ATTEMPT_KEY}:${studioId}`) ?? sessionStorage.getItem(ATTEMPT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CounterAttempt;
-    if (!parsed || typeof parsed.phase !== "string") return null;
+    if (!parsed || parsed.draft?.studioId !== studioId || typeof parsed.phase !== "string") return null;
     return parsed.phase === "creating" ? { ...parsed, phase: "unconfirmed" } : parsed;
   } catch {
     return null;
   }
 }
 
-function writeAttempt(attempt: CounterAttempt | null) {
+function writeAttempt(studioId: string, attempt: CounterAttempt | null) {
   try {
-    if (!attempt) sessionStorage.removeItem(ATTEMPT_KEY);
-    else sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempt));
+    const legacy = readAttempt(studioId);
+    const key = `${ATTEMPT_KEY}:${studioId}`;
+    if (!attempt) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(attempt));
+    if (legacy && sessionStorage.getItem(ATTEMPT_KEY)) {
+      // Only remove the obsolete unscoped entry if it belongs to this studio.
+      const raw = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) ?? "null") as CounterAttempt | null;
+      if (raw?.draft?.studioId === studioId) sessionStorage.removeItem(ATTEMPT_KEY);
+    }
   } catch {
     /* 无本地存储时只靠当前页面阻止连点 */
   }
@@ -66,6 +75,7 @@ export function TabletCounterDesk({
   initialSkuId?: string;
 }) {
   const session = useTabletSession();
+  const router = useRouter();
   const catalog = useMemo(() => listOfficialMenuSkus(), []);
   const [mappings, setMappings] = useState<Record<string, MenuMappingRow>>({});
   const [mapError, setMapError] = useState<string | null>(null);
@@ -81,20 +91,34 @@ export function TabletCounterDesk({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState<CounterAttempt | null>(null);
+  const [saved, setSaved] = useState<{ studioId: string; attempt: CounterAttempt | null } | null>(null);
+  const inFlight = useRef(false);
+  const scaleConnection = useRef<AbortController | null>(null);
+  const { studioId } = session;
+  const loaded = studioId !== null && saved?.studioId === studioId;
+  const attempt = loaded ? saved.attempt : null;
+  const canOperate = loaded && canSettleCounter(session.role) && session.canUse("counter") && session.phase === "ready" && session.online;
   const [allowSameKeyRetry, setAllowSameKeyRetry] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setAttempt(readAttempt()), 0);
+    if (!studioId) return;
+    const timer = window.setTimeout(() => {
+      setSaved({ studioId, attempt: readAttempt(studioId) });
+      setAllowSameKeyRetry(false);
+      setReceipt(null);
+      setError(null);
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [studioId]);
 
   useEffect(() => {
+    if (!studioId) return;
     const controller = new AbortController();
     void (async () => {
       try {
         const response = await fetch("/api/studio/mp-catalog/mappings", {
           signal: controller.signal,
+          headers: counterStudioHeaders(studioId),
           cache: "no-store",
         });
         const body = (await response.json()) as {
@@ -115,7 +139,7 @@ export function TabletCounterDesk({
       }
     })();
     return () => controller.abort();
-  }, []);
+  }, [studioId]);
 
   const row = useMemo<MenuMappingRow | null>(() => {
     const menu = findMenuSku(skuId);
@@ -151,70 +175,66 @@ export function TabletCounterDesk({
     readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
     source,
     stable: source === "serial" ? stable : true,
-    roleCanWrite: canSettleCounter(session.role) && session.phase === "ready" && session.online,
+    roleCanWrite: canOperate,
   });
   const blocked = blockNewSale(attempt);
 
+  useEffect(() => () => scaleConnection.current?.abort(), []);
+
   async function connectScale() {
+    if (scaleConnection.current) return;
     const serial = (navigator as Navigator & {
-      serial?: { requestPort: () => Promise<{ open: (options: { baudRate: number }) => Promise<void>; readable: ReadableStream<Uint8Array> | null }> };
+      serial?: { requestPort: () => Promise<ScalePort> };
     }).serial;
     if (!serial) {
       setLink("error");
       setDevice("此浏览器不能打开串口。请手动录入重量。");
       return;
     }
+    const connection = new AbortController();
+    scaleConnection.current = connection;
     setLink("connecting");
     try {
       const port = await serial.requestPort();
-      await port.open({ baudRate: 9600 });
-      setLink("connected");
-      setDevice("串口已打开。未用真机验收。");
-      const reader = port.readable?.getReader();
-      if (!reader) {
-        setLink("error");
-        setDevice("电子秤没有读数。请改为手动录入。");
-        return;
-      }
-      const decoder = new TextDecoder();
-      let carry = "";
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        carry += decoder.decode(chunk.value, { stream: true });
-        const lines = carry.split(/\r?\n/);
-        carry = lines.pop() ?? "";
-        for (const line of lines) {
-          const parsed = parseScaleLine(line);
-          if (!parsed) continue;
-          setReading(String(parsed.grams));
-          setSource("serial");
-          setStable(parsed.stable);
-          setLink("connected");
-          setDevice(parsed.stable ? "读数稳定" : "读数未稳定");
-        }
-      }
+      if (connection.signal.aborted) return;
+      await streamScaleReadings(port, (reading) => {
+        setReading(String(reading.grams));
+        setSource("serial");
+        setStable(reading.stable);
+        setLink("connected");
+        setDevice(reading.stable ? "读数稳定" : "读数未稳定");
+      }, connection.signal);
+      if (connection.signal.aborted) return;
+      setStable(false);
+      setLink("disconnected");
+      setDevice("电子秤已断开。可重新连接或手动录入。");
     } catch {
+      if (connection.signal.aborted) return;
+      setStable(false);
       setLink("error");
-      setDevice("电子秤没有连上。可以改为手动录入。");
+      setDevice("电子秤没有连上。可以改为手动录入重量。");
+    } finally {
+      scaleConnection.current = null;
     }
   }
 
   function remember(next: CounterAttempt | null) {
-    setAttempt(next);
-    writeAttempt(next);
+    if (!studioId) return;
+    setSaved({ studioId, attempt: next });
+    writeAttempt(studioId, next);
   }
 
   async function lookupAttempt() {
-    if (!attempt?.clientKey || busy) return;
-    if (attempt.draft && attempt.draft.studioId !== session.studioId) {
+    if (!attempt?.clientKey || !canOperate || inFlight.current) return;
+    if (!attempt.draft || attempt.draft.studioId !== studioId) {
       setError("请先切回原订单所属工作室。");
       return;
     }
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch("/api/orders", { cache: "no-store" });
+      const response = await fetch("/api/orders", { cache: "no-store", headers: counterStudioHeaders(attempt.draft.studioId) });
       const body = (await response.json().catch(() => null)) as {
         ok?: boolean;
         value?: Array<{ id: string; notes: string | null }>;
@@ -241,12 +261,13 @@ export function TabletCounterDesk({
     } catch {
       setError("订单列表没有读到。先不要再开一单。");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   async function settle() {
-    if (busy) return;
+    if (inFlight.current) return;
     const stop = blockNewSale(attempt);
     if (stop) {
       setError(stop);
@@ -260,7 +281,7 @@ export function TabletCounterDesk({
       readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
       source,
       stable: source === "serial" ? stable : true,
-      roleCanWrite: canSettleCounter(session.role) && session.phase === "ready" && session.online,
+      roleCanWrite: canOperate,
     });
     if (!plan.ok || !source) {
       setError(plan.ok ? "还没有重量。" : plan.reason);
@@ -304,11 +325,11 @@ export function TabletCounterDesk({
 
   async function submitDraft(attempt: CounterAttempt) {
     const draft = attempt.draft;
-    if (busy || !draft || draft.studioId !== session.studioId ||
-        !canSettleCounter(session.role) || session.phase !== "ready" || !session.online) {
+    if (inFlight.current || !draft || draft.studioId !== studioId || !canOperate) {
       setError("请先连接网络并切回原订单所属工作室。");
       return;
     }
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     setReceipt(null);
@@ -316,9 +337,9 @@ export function TabletCounterDesk({
     const pending: CounterAttempt = { ...attempt, phase: "creating" };
     remember(pending);
     try {
-      const response = await fetch("/api/orders", {
+      const response = await fetch("/api/tablet/counter/orders", {
         method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": pending.clientKey },
+        headers: counterStudioHeaders(draft.studioId, { "content-type": "application/json", "idempotency-key": pending.clientKey }),
         body: draft.body,
       });
       const body = (await response.json().catch(() => null)) as {
@@ -332,10 +353,10 @@ export function TabletCounterDesk({
         ok: body?.ok === true,
       });
       if (outcome !== "created" || !body?.value?.order?.id) {
-        const failed = outcome === "rejected" && response.status !== 409;
+        const failed = outcome === "rejected" && [400, 404, 422].includes(response.status);
         remember(failed ? { ...pending, phase: "failed" } : { ...pending, phase: "unconfirmed" });
         setError(
-          failed
+          failed || response.status === 403
             ? explainDomainError(body?.error?.code, body?.error?.message) || explainHttpFailure(response.status)
             : "结算结果未确认。请到现场订单核对，不要再次提交。",
         );
@@ -345,7 +366,7 @@ export function TabletCounterDesk({
       const open: CounterAttempt = { ...pending, phase: "open", orderId };
       remember(open);
       try {
-        await continueOpen(open, draft.quantityBags, draft.finishedLotId, draft.productName);
+        await continueOpen(open);
       } catch {
         setError("订单已建立，履约结果待核对。请继续这一单。");
       }
@@ -353,18 +374,16 @@ export function TabletCounterDesk({
       remember({ ...pending, phase: "unconfirmed" });
       setError("网络断开，结算结果未确认。请到现场订单核对，不要再次提交。");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
-  async function continueOpen(
-    current: CounterAttempt,
-    quantityBags: number,
-    finishedLotId: string,
-    productName: string,
-  ) {
-    if (!current.orderId) return;
-    const detailRes = await fetch(`/api/orders/${current.orderId}`, { cache: "no-store" });
+  async function continueOpen(current: CounterAttempt) {
+    if (!current.orderId || !current.draft || current.draft.studioId !== studioId || !canOperate) return;
+    const { quantityBags, finishedLotId, productName } = current.draft;
+    const headers = counterStudioHeaders(current.draft.studioId, { "content-type": "application/json" });
+    const detailRes = await fetch(`/api/orders/${current.orderId}`, { cache: "no-store", headers });
     const detail = (await detailRes.json()) as {
       ok?: boolean;
       value?: {
@@ -395,10 +414,11 @@ export function TabletCounterDesk({
     if (step === "done") {
       remember({ ...current, phase: "settled" });
       setReceipt(`${productName} 已出库。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`);
+      router.refresh();
       return;
     }
     if (step === "confirm") {
-      const confirmRes = await fetch(`/api/orders/${current.orderId}/confirm`, { method: "POST" });
+      const confirmRes = await fetch(`/api/tablet/counter/orders/${current.orderId}/confirm`, { method: "POST", headers });
       const confirmBody = (await confirmRes.json().catch(() => null)) as {
         ok?: boolean;
         error?: { message?: string };
@@ -408,19 +428,16 @@ export function TabletCounterDesk({
         return;
       }
     }
-    if (step === "ship") {
-      setError("这一单已经预留。出库编号不在本屏，不会再次扣库存。请到现场订单核对。");
-      return;
-    }
-    if (step === "confirm" || step === "reserve") {
-      const reserveRes = await fetch(`/api/orders/${current.orderId}/reserve`, {
+    if (step === "confirm" || step === "reserve" || step === "ship") {
+      const reserveRes = await fetch(`/api/tablet/counter/orders/${current.orderId}/reserve`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         body: JSON.stringify({
           orderItemId: item.id,
           finishedLotId,
           quantityBags,
           idempotencyKey: current.reserveKey,
+          replayOnly: step === "ship",
         }),
       });
       const reserveBody = (await reserveRes.json().catch(() => null)) as {
@@ -435,9 +452,9 @@ export function TabletCounterDesk({
         );
         return;
       }
-      const shipRes = await fetch("/api/shipments", {
+      const shipRes = await fetch("/api/tablet/counter/shipments", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         body: JSON.stringify({
           orderId: current.orderId,
           lines: [
@@ -467,6 +484,7 @@ export function TabletCounterDesk({
     }
     remember({ ...current, phase: "settled" });
     setReceipt(`${productName} 已出库。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`);
+    router.refresh();
   }
 
   return (
@@ -537,6 +555,7 @@ export function TabletCounterDesk({
             inputMode="decimal"
             value={reading}
             onChange={(event) => {
+              scaleConnection.current?.abort();
               setReading(event.target.value);
               setSource("manual");
               setStable(true);
@@ -551,8 +570,10 @@ export function TabletCounterDesk({
             className="border border-border px-3"
             onClick={() => {
               if (!row) return;
+              scaleConnection.current?.abort();
               setReading(String(row.netWeightGrams));
               setSource("simulator");
+              setLink("manual");
               setStable(true);
               setDevice("模拟读数，不是电子秤。");
             }}
@@ -564,6 +585,9 @@ export function TabletCounterDesk({
       <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">
         {weight && !weight.ok ? <TabletAlert tone="warning" title="重量" body={weight.reason} /> : null}
         {mapError ? <TabletAlert tone="info" title="规格绑定" body={mapError} /> : null}
+        {session.phase === "ready" && !session.canUse("counter") ? (
+          <TabletAlert tone="info" title="套餐权限" body="当前工作室暂未开通门店结算，历史订单仍可查看。" />
+        ) : null}
         {!session.online ? <TabletAlert tone="warning" title="网络断开" body="现在不能结算，也不会显示支付成功。" /> : null}
         <label className="flex flex-col gap-1 text-sm">
           顾客
@@ -583,11 +607,12 @@ export function TabletCounterDesk({
         {error ? <TabletAlert tone="danger" title="结算没有完成" body={error} /> : null}
         {blocked ? <TabletAlert tone="warning" title="不能再开一单" body={blocked} /> : null}
         {attempt?.phase === "unconfirmed" ? (
-          <TabletButton busy={busy} onClick={() => void lookupAttempt()}>查询这一单是否已建立</TabletButton>
+          <TabletButton busy={busy} disabled={!canOperate} onClick={() => void lookupAttempt()}>查询这一单是否已建立</TabletButton>
         ) : null}
         {allowSameKeyRetry ? (
           <TabletButton
             busy={busy}
+            disabled={!canOperate}
             onClick={() => { if (attempt) void submitDraft(attempt); }}
           >
             用原请求重试建单
@@ -607,18 +632,18 @@ export function TabletCounterDesk({
           <button
             type="button"
             className="border border-border"
-            disabled={busy}
+            disabled={busy || !canOperate}
             onClick={() => {
-              const draft = attempt.draft;
-              if (!draft || draft.studioId !== session.studioId || !canSettleCounter(session.role) ||
-                  session.phase !== "ready" || !session.online) {
-                setError("请在原工作室核对现场订单。旧订单请从订单页继续。");
-                return;
-              }
+              if (inFlight.current || !canOperate) return;
+              inFlight.current = true;
               setBusy(true);
-              void continueOpen(attempt, draft.quantityBags, draft.finishedLotId, draft.productName)
+              setError(null);
+              void continueOpen(attempt)
                 .catch(() => setError("履约结果待核对，请继续这一单。"))
-                .finally(() => setBusy(false));
+                .finally(() => {
+                  inFlight.current = false;
+                  setBusy(false);
+                });
             }}
           >
             继续这一单

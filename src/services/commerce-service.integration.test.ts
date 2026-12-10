@@ -46,20 +46,19 @@ describe("commerce sprint6 integration", () => {
       .prepare(`SELECT id FROM order_items WHERE order_id = ?`)
       .get(order.value.order.id) as { id: string };
 
-    const r1 = reserveFinishedGoods(db, {
+    const reservation = {
       orderId: order.value.order.id,
       orderItemId: item.id,
       finishedLotId: demo.finishedLotId!,
       quantityBags: 3,
       idempotencyKey: "res-idem-1",
-    });
-    const r2 = reserveFinishedGoods(db, {
-      orderId: order.value.order.id,
-      orderItemId: item.id,
-      finishedLotId: demo.finishedLotId!,
-      quantityBags: 3,
-      idempotencyKey: "res-idem-1",
-    });
+    };
+    expect(reserveFinishedGoods(db, { ...reservation, replayOnly: true }))
+      .toMatchObject({ ok: false, error: { code: "CONFLICT" } });
+    const r1 = reserveFinishedGoods(db, reservation);
+    const r2 = reserveFinishedGoods(db, { ...reservation, replayOnly: true });
+    expect(reserveFinishedGoods(db, { ...reservation, quantityBags: 1, replayOnly: true }))
+      .toMatchObject({ ok: false, error: { code: "CONFLICT" } });
     expect(r1.ok && r2.ok).toBe(true);
     if (!r1.ok || !r2.ok) return;
     expect(r2.value.reservationId).toBe(r1.value.reservationId);

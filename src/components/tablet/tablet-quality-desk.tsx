@@ -1,5 +1,9 @@
 "use client";
 
+import { counterStudioHeaders } from "@/lib/tablet-counter";
+import { canSettleCounter } from "@/lib/tablet-scene";
+import { useTabletSession } from "./tablet-session";
+
 import { useEffect, useState } from "react";
 import {
   CUPPING_QUALITY_DECISION_LABEL,
@@ -31,6 +35,9 @@ export function TabletQualityDesk({
   sessionId: string;
   onSubmitted: () => void;
 }) {
+  const session = useTabletSession();
+  const { studioId } = session;
+  const canWrite = session.canUse("coreWrite") && canSettleCounter(session.role) && session.phase === "ready" && session.online;
   const [detail, setDetail] = useState<Detail | null>(null);
   const [scores, setScores] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<CuppingQualityDecision | null>(null);
@@ -39,11 +46,13 @@ export function TabletQualityDesk({
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    if (!studioId) return;
     const controller = new AbortController();
     void (async () => {
       try {
         const response = await fetch(`/api/cupping-sessions/${sessionId}`, {
           signal: controller.signal,
+          headers: counterStudioHeaders(studioId),
           cache: "no-store",
         });
         const body = (await response.json()) as { ok?: boolean; value?: Detail; error?: { message?: string } };
@@ -64,7 +73,7 @@ export function TabletQualityDesk({
       }
     })();
     return () => controller.abort();
-  }, [sessionId, reloadKey]);
+  }, [sessionId, reloadKey, studioId]);
 
   function scorePayload() {
     if (!detail) return null;
@@ -86,7 +95,7 @@ export function TabletQualityDesk({
   }
 
   async function saveScores() {
-    if (busy) return;
+    if (!studioId || !canWrite || busy) return;
     const payload = scorePayload();
     if (!payload) return;
     setBusy(true);
@@ -94,7 +103,7 @@ export function TabletQualityDesk({
     try {
       const response = await fetch(`/api/cupping-sessions/${sessionId}`, {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: counterStudioHeaders(studioId, { "content-type": "application/json" }),
         body: JSON.stringify({ scores: payload }),
       });
       const body = (await response.json()) as { ok?: boolean; error?: { code?: string; message?: string } };
@@ -111,7 +120,7 @@ export function TabletQualityDesk({
   }
 
   function ask(decision: CuppingQualityDecision) {
-    if (busy) return;
+    if (!studioId || !canWrite || busy) return;
     if (decision === "keep_pending") {
       void submit(decision, false);
       return;
@@ -120,14 +129,14 @@ export function TabletQualityDesk({
   }
 
   async function submit(decision: CuppingQualityDecision, confirmChange: boolean) {
-    if (busy) return;
+    if (!studioId || !canWrite || busy) return;
     setPending(null);
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(`/api/cupping-sessions/${sessionId}/submit`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: counterStudioHeaders(studioId, { "content-type": "application/json" }),
         body: JSON.stringify({
           qualityDecision: decision,
           confirmInventoryQualityChange: confirmChange,
@@ -169,10 +178,10 @@ export function TabletQualityDesk({
               </li>
             ))}
           </ul>
-          <TabletButton busy={busy} onClick={() => void saveScores()}>保存评分</TabletButton>
+          <TabletButton busy={busy} disabled={!canWrite} onClick={() => void saveScores()}>保存评分</TabletButton>
           <div className="flex flex-wrap gap-2">
             {DECISIONS.map((decision) => (
-              <TabletButton key={decision} disabled={busy} onClick={() => ask(decision)}>
+              <TabletButton key={decision} disabled={busy || !canWrite} onClick={() => ask(decision)}>
                 {CUPPING_QUALITY_DECISION_LABEL[decision]}
               </TabletButton>
             ))}
@@ -194,7 +203,7 @@ export function TabletQualityDesk({
             : ""
         }
         confirmLabel="确认提交"
-        busy={busy}
+        busy={busy} disabled={!canWrite}
         onCancel={() => setPending(null)}
         onConfirm={() => {
           if (pending) void submit(pending, true);

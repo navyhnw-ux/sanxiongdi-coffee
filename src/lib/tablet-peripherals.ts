@@ -79,3 +79,65 @@ export function tracePrintJob(code: string | null | undefined): PrintJob {
   }
   return { status: "ready", code };
 }
+
+export type ScalePort = {
+  open: (options: { baudRate: number }) => Promise<void>;
+  close: () => Promise<void>;
+  readable: ReadableStream<Uint8Array> | null;
+};
+
+/** Adapts the existing text protocol to Web Serial and releases the port on cancellation. */
+export async function streamScaleReadings(
+  port: ScalePort,
+  onReading: (reading: ScaleReading) => void,
+  signal: AbortSignal,
+) {
+  await port.open({ baudRate: 9600 });
+  const reader = port.readable?.getReader();
+  const cancel = () => void reader?.cancel().catch(() => {});
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    if (!reader) throw new Error("电子秤没有读数");
+    if (signal.aborted) return;
+    const decoder = new TextDecoder();
+    let carry = "";
+    while (!signal.aborted) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const lines = (carry + decoder.decode(chunk.value, { stream: true })).split(/\r?\n/);
+      carry = (lines.pop() ?? "").slice(-256);
+      for (const line of lines) {
+        if (signal.aborted) return;
+        const reading = parseScaleLine(line);
+        if (reading) onReading(reading);
+      }
+    }
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    reader?.releaseLock();
+    await port.close();
+  }
+}
+
+/** Supplies a validated trace label to the system print dialog. */
+export async function printTraceLabel(
+  target: Window,
+  label: { code: string; batch: string; product: string },
+  print: () => void = () => target.print(),
+) {
+  const { makeTraceLabel } = await import("./trace-label");
+  const svg = makeTraceLabel(label);
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    target.opener = null;
+    target.document.title = "追溯标签";
+    const image = target.document.createElement("img");
+    image.alt = "批次追溯标签";
+    image.src = url;
+    target.document.body.replaceChildren(image);
+    await image.decode();
+    print();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

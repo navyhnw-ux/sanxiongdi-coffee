@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TabletAlert, TabletEmpty } from "@/components/tablet/tablet-states";
 import { TabletButton } from "@/components/tablet/ui/tablet-controls";
-import { classifyScan, pushScannerKey, tracePrintJob } from "@/lib/tablet-peripherals";
+import { classifyScan, printTraceLabel, pushScannerKey, tracePrintJob } from "@/lib/tablet-peripherals";
 import { publicQrPayload, publicQrSvg } from "@/lib/tablet-qr";
 
 type PublicEvent = { stage?: string; title?: string; occurredAt?: string };
@@ -15,7 +15,7 @@ export default function TabletScanPage() {
   const [code, setCode] = useState("");
   const [buffer, setBuffer] = useState("");
   const [lastKeyAt, setLastKeyAt] = useState(0);
-  const [trace, setTrace] = useState<PublicTrace | null>(null);
+  const [trace, setTrace] = useState<(PublicTrace & { code: string }) | null>(null);
   const [message, setMessage] = useState("扫码或输入追溯短码。购买页在小程序，这里不生成。");
   const [busy, setBusy] = useState(false);
   const [qrKind, setQrKind] = useState<"trace" | "product" | "order">("trace");
@@ -23,6 +23,7 @@ export default function TabletScanPage() {
   const preview = publicQrPayload(qrKind, qrInput);
 
   async function lookup(raw: string) {
+    if (busy) return;
     const event = classifyScan(raw);
     if (event.kind === "sku") {
       router.push(`/tablet/counter?sku=${encodeURIComponent(event.code)}`);
@@ -43,6 +44,7 @@ export default function TabletScanPage() {
         return;
       }
       setTrace({
+        code: event.code,
         productName: body.value.productName,
         lotCode: body.value.lotCode,
         events: Array.isArray(body.value.events) ? body.value.events : [],
@@ -58,7 +60,7 @@ export default function TabletScanPage() {
 
   async function printLabel() {
     if (!trace) return;
-    const job = tracePrintJob(code.trim());
+    const job = tracePrintJob(trace.code);
     if (job.status !== "ready") {
       setMessage("暂无记录");
       return;
@@ -68,17 +70,12 @@ export default function TabletScanPage() {
       setMessage("打印窗口没有打开。");
       return;
     }
-    preview.opener = null;
-    const { makeTraceLabel } = await import("@/lib/trace-label");
-    const svg = makeTraceLabel({ code: job.code, batch: trace.lotCode, product: trace.productName });
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    const doc = preview.document;
-    doc.title = "追溯标签";
-    const image = doc.createElement("img");
-    image.alt = "批次追溯标签";
-    image.src = url;
-    image.addEventListener("load", () => preview.print(), { once: true });
-    doc.body.replaceChildren(image);
+    try {
+      await printTraceLabel(preview, { code: job.code, batch: trace.lotCode, product: trace.productName });
+    } catch {
+      preview.close();
+      setMessage("标签没有打开，请重新查询后再试。");
+    }
   }
 
   return (
@@ -103,6 +100,7 @@ export default function TabletScanPage() {
             setBuffer(next.buffer);
             setLastKeyAt(now);
             if (next.emit) {
+              event.preventDefault();
               setCode(next.emit);
               void lookup(next.emit);
             }

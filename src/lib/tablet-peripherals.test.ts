@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { classifyScan, parseScaleLine, peripheralLabel, pushScannerKey, tracePrintJob } from "./tablet-peripherals";
+import { describe, expect, it, vi } from "vitest";
+import { classifyScan, parseScaleLine, peripheralLabel, pushScannerKey, streamScaleReadings, tracePrintJob } from "./tablet-peripherals";
 
 describe("平板外设解析", () => {
   it("解析克和千克，并区分不稳定读数", () => {
@@ -38,5 +38,41 @@ describe("平板外设解析", () => {
     expect(tracePrintJob("")).toEqual({ status: "blocked", reason: "暂无记录" });
     expect(tracePrintJob("short")).toEqual({ status: "blocked", reason: "暂无记录" });
     expect(tracePrintJob("abCDEfghijklmnopqrstuv").status).toBe("ready");
+  });
+});
+
+describe("平板电子秤流模拟", () => {
+  it("拼接分段读数并在结束时释放外设", async () => {
+    const encoder = new TextEncoder();
+    const readable = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode("US,GS, 227"));
+        controller.enqueue(encoder.encode(".1 g\r\nST,GS, 0.227 kg\n"));
+        controller.close();
+      },
+    });
+    const port = { open: vi.fn(async () => {}), close: vi.fn(async () => {}), readable };
+    const read = vi.fn();
+    await streamScaleReadings(port, read, new AbortController().signal);
+    expect(port.open).toHaveBeenCalledWith({ baudRate: 9600 });
+    expect(read.mock.calls.map(([value]) => [value.grams, value.stable])).toEqual([
+      [227.1, false], [227, true],
+    ]);
+    expect(readable.locked).toBe(false);
+    expect(port.close).toHaveBeenCalledOnce();
+  });
+
+  it("取消空闲流时清理未完成读操作", async () => {
+    const cancel = vi.fn();
+    const readable = new ReadableStream<Uint8Array>({ cancel });
+    const port = { open: async () => {}, close: vi.fn(async () => {}), readable };
+    const connection = new AbortController();
+    const reading = streamScaleReadings(port, vi.fn(), connection.signal);
+    await Promise.resolve();
+    connection.abort();
+    await reading;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(readable.locked).toBe(false);
+    expect(port.close).toHaveBeenCalledOnce();
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { counterStudioHeaders } from "@/lib/tablet-counter";
+
 import { useEffect, useState } from "react";
 import { createStableIdempotencyKey } from "@/lib/idempotency-key";
 import { explainDomainError } from "@/lib/domain-errors";
@@ -35,17 +37,18 @@ export function TabletStockDesk() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [receiptKey, setReceiptKey] = useState(() => createStableIdempotencyKey("tablet-receipt"));
-  const canWrite = canSettleCounter(session.role) && session.phase === "ready" && session.online;
+  const { studioId } = session;
+  const canWrite = session.canUse("coreWrite") && canSettleCounter(session.role) && session.phase === "ready" && session.online;
   const ready = session.batches.filter((batch) => batch.status === "ready");
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !studioId) return;
     const controller = new AbortController();
     void (async () => {
       try {
         const [lotRes, placeRes] = await Promise.all([
-          fetch("/api/green-bean-lots", { signal: controller.signal, cache: "no-store" }),
-          fetch("/api/locations", { signal: controller.signal, cache: "no-store" }),
+          fetch("/api/green-bean-lots", { signal: controller.signal, cache: "no-store", headers: counterStudioHeaders(studioId) }),
+          fetch("/api/locations", { signal: controller.signal, cache: "no-store", headers: counterStudioHeaders(studioId) }),
         ]);
         const lotBody = (await lotRes.json()) as { ok?: boolean; value?: unknown[] };
         const placeBody = (await placeRes.json()) as { ok?: boolean; value?: unknown[] };
@@ -75,16 +78,16 @@ export function TabletStockDesk() {
       }
     })();
     return () => controller.abort();
-  }, [session.phase]);
+  }, [session.phase, studioId]);
 
   async function issue(batchId: string) {
-    if (!canWrite || busy) return;
+    if (!studioId || !canWrite || busy) return;
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(`/api/roast-batches/${batchId}/issue`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: counterStudioHeaders(studioId, { "content-type": "application/json" }),
         body: JSON.stringify({ idempotencyKey: issueKey(batchId) }),
       });
       const body = (await response.json()) as { ok?: boolean; error?: { code?: string; message?: string } };
@@ -102,7 +105,7 @@ export function TabletStockDesk() {
   }
 
   async function receive() {
-    if (!canWrite || busy || !lotId || !placeId) return;
+    if (!studioId || !canWrite || busy || !lotId || !placeId) return;
     const quantity = Number(grams);
     if (!Number.isInteger(quantity) || quantity <= 0) {
       setError("入库克数须为正整数。");
@@ -113,7 +116,7 @@ export function TabletStockDesk() {
     try {
       const response = await fetch("/api/goods-receipts", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: counterStudioHeaders(studioId, { "content-type": "application/json" }),
         body: JSON.stringify({
           action: "draft_and_post",
           idempotencyKey: receiptKey,

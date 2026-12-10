@@ -15,6 +15,7 @@ export async function POST(
       finishedLotId?: string;
       quantityBags?: number;
       idempotencyKey?: string;
+      replayOnly?: boolean;
     };
     if (
       !body.orderItemId ||
@@ -31,6 +32,7 @@ export async function POST(
         finishedLotId: body.finishedLotId,
         quantityBags: body.quantityBags,
         idempotencyKey: body.idempotencyKey,
+        replayOnly: body.replayOnly === true,
       }, ownerId),
     );
 
