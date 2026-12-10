@@ -14,6 +14,8 @@ const hash = "a".repeat(64);
 const old = readFileSync("supabase/migrations/20261115_studios_members.sql", "utf8");
 const sql = readFileSync("supabase/migrations/20261208130428_authentication_v2.sql", "utf8");
 
+const billing = readFileSync("supabase/migrations/20261210073650_workspace_membership.sql", "utf8");
+
 const base = `
 create role anon;
 create role authenticated;
@@ -59,6 +61,7 @@ create trigger h1_invite_guard before update on public.studio_invites
 for each row execute function private.h1_guard_invite();
 create table public.locations(id text primary key, owner_id uuid, studio_id uuid, code text,
   name text, is_default boolean, unique(owner_id, code));
+create table public.mp_orders(id text primary key, studio_id uuid not null references studios(id));
 create table public.inventory_documents(id uuid primary key default gen_random_uuid(),
   studio_id uuid not null references studios(id), location_id text references locations(id));
 alter table public.inventory_documents enable row level security;
@@ -73,6 +76,7 @@ describe("Authentication V2 migration (local Postgres-compatible engine)", () =>
   beforeAll(async () => {
     await db.exec(base);
     await db.exec(sql);
+    await db.exec(billing);
     await db.exec("create trigger on_auth_user_created after insert on auth.users for each row execute function private.handle_new_user()");
     for (const [name, id] of Object.entries(actors)) {
       await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())", [id, `${name}@example.test`]);
@@ -167,4 +171,71 @@ describe("Authentication V2 migration (local Postgres-compatible engine)", () =>
     expect((await db.query("select action from private.identity_audit where action like 'platform.%' order by id")).rows)
       .toEqual([{ action: "platform.overview" }, { action: "platform.revoke_sessions" }]);
   });
+
+  it("scopes membership RPCs to verified studio members and grants one owner trial", async () => {
+    await expect(as("outsider", "select studio_membership_v1($1)", [studio])).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("member", "select studio_membership_v1($1)", [secondStudio])).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("member", "select studio_trial_start_v1($1)", [secondStudio])).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("member", "select platform_membership_v1('config','{}'::jsonb)")).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("member", "select * from private.studio_access_grants")).rejects.toThrow(/permission denied/);
+    await expect(db.transaction(async (tx) => {
+      await tx.exec("set local role anon");
+      return tx.query("select studio_membership_v1($1)", [studio]);
+    })).rejects.toThrow(/permission denied/);
+    const initial = await as("member", "select studio_membership_v1($1) as value", [studio]);
+    expect(initial.rows[0]).toMatchObject({ value: {
+      role: "owner", status: "free", trialDays: 14, trialAvailable: true, capabilities: { coreWrite: true, counter: false },
+    } });
+    const started = await as("member", "select studio_trial_start_v1($1) as value", [studio]);
+    expect(started.rows[0]).toMatchObject({ value: {
+      role: "owner", status: "trial", plan: "business", trialAvailable: false, capabilities: { counter: true, storefront: true },
+    } });
+    expect((await as("member", "select studio_trial_start_v1($1) as value", [studio])).rows).toEqual(started.rows);
+    expect((await db.query("select id from private.identity_audit where action = 'membership.trial.start'")).rows).toHaveLength(1);
+  });
+
+  it("keeps history and exports after expiry and blocks direct RLS, RPC and storefront writes", async () => {
+    const issued = await as("member", "insert into inventory_documents(studio_id) values($1) returning id", [studio]);
+    expect(issued.rows).toHaveLength(1);
+    await db.query("insert into mp_orders values ('trial-order',$1)", [studio]);
+    await db.query(`update private.studio_trials set starts_at=now()-interval '15 days',
+      ends_at=now()-interval '1 day' where studio_id=$1`, [studio]);
+    const expired = await as("member", "select studio_membership_v1($1) as value", [studio]);
+    expect(expired.rows[0]).toMatchObject({ value: { status: "expired", capabilities: {
+      coreWrite: false, counter: false, storefront: false, historyRead: true, basicExport: true,
+    } } });
+    expect((await as("member", "select id from inventory_documents where studio_id=$1", [studio])).rows).toEqual(issued.rows);
+    await expect(as("member", "select studio_trial_start_v1($1)", [studio])).rejects.toThrow(/TRIAL_UNAVAILABLE/);
+    await expect(as("member", "insert into inventory_documents(studio_id) values($1)", [studio])).rejects.toThrow(/ENTITLEMENT_REQUIRED|row-level security/);
+    await expect(db.query("insert into inventory_documents(studio_id) values($1)", [studio])).rejects.toThrow(/ENTITLEMENT_REQUIRED/);
+    await expect(db.query("insert into mp_orders values ('expired-order',$1)", [studio])).rejects.toThrow(/ENTITLEMENT_REQUIRED/);
+    const update = await as("member", "update inventory_documents set location_id=null where studio_id=$1 returning id", [studio]);
+    expect(update.rows).toHaveLength(0);
+  });
+
+  it("changes trial and entitlement configuration only as platform admin, persists audit and never elevates employee roles", async () => {
+    await as("admin", "select platform_membership_v1('setTrialDays',$1::jsonb)", [JSON.stringify({ trialDays: 21 })]);
+    await as("admin", "select platform_membership_v1('grant',$1::jsonb)", [
+      JSON.stringify({ studioId: studio, source: "internal", plan: "business" }),
+    ]);
+    await expect(as("admin", "select studio_membership_v1($1)", [studio])).rejects.toThrow(/FORBIDDEN/);
+    await db.query("insert into studio_members(studio_id,user_id,role) values($1,$2,'viewer')", [studio, actors.outsider]);
+    const member = await as("outsider", "select studio_membership_v1($1) as value", [studio]);
+    expect(member.rows[0]).toMatchObject({ value: { role: "viewer", status: "internal", trialDays: 21 } });
+    await expect(as("outsider", "insert into inventory_documents(studio_id) values($1)", [studio])).rejects.toThrow(/row-level security/);
+    await expect(as("outsider", "select platform_membership_v1('grant',$1::jsonb)", [
+      JSON.stringify({ studioId: secondStudio, source: "internal", plan: "business" }),
+    ])).rejects.toThrow(/FORBIDDEN/);
+    await as("admin", "select platform_membership_v1('revoke',$1::jsonb)", [
+      JSON.stringify({ studioId: studio, source: "internal" }),
+    ]);
+    expect((await as("member", "select studio_membership_v1($1) as value", [studio])).rows[0]).toMatchObject({ value: { status: "expired" } });
+    const audit = await db.query("select action, membership_change->'after'->>'plan' as plan from private.identity_audit where membership_change is not null order by id");
+    expect(audit.rows).toEqual([
+      { action: "membership.setTrialDays", plan: null },
+      { action: "membership.grant", plan: "business" },
+      { action: "membership.revoke", plan: "business" },
+    ]);
+  });
+
 });

@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { assertStudioCapability, StudioMembershipError } from "@/lib/studio-membership";
 import type { DatabaseSync } from "node:sqlite";
 import { getDb, openCloudScratchDatabase } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
@@ -89,6 +91,11 @@ async function resolveStudioAccess(
     throw new ForbiddenError(active.message);
   }
 
+  const expectedStudioId = (await headers()).get("x-expected-studio-id");
+  if (expectedStudioId !== null && expectedStudioId !== active.studioId) {
+    throw new ForbiddenError("工作室已切换，请回到原工作室后重试。");
+  }
+
   const { data: members, error } = await supabase
     .from("studio_members")
     .select("user_id,role,status")
@@ -143,6 +150,8 @@ export async function withStudioDb<T>(
     throw new ForbiddenError("只读角色不可查看配方明细");
   }
 
+  if (write) await assertStudioCapability(supabase, access.studioId, "coreWrite");
+
   const db = openCloudScratchDatabase(user.id);
   await pullStudioData(
     supabase,
@@ -178,8 +187,11 @@ export async function studioApi(
   options: StudioDbOptions = { write: true },
 ): Promise<Response> {
   try {
-    return await withStudioDb(handler, { write: options.write ?? true });
+    return await withStudioDb(handler, { ...options, write: options.write ?? true });
   } catch (error) {
+    if (error instanceof StudioMembershipError) {
+      return jsonError(error.code, error.message, error.code === "MEMBERSHIP_UNAVAILABLE" ? 503 : 403);
+    }
     if (isUnauthorized(error)) {
       return jsonError("UNAUTHENTICATED", error.message, 401);
     }
@@ -246,6 +258,7 @@ export async function studioLedgerWrite(
     if (!shouldPushAfterRequest({ write: true, role: access.role })) {
       return jsonError("FORBIDDEN", "当前角色为只读，无法改写业务数据", 403);
     }
+    await assertStudioCapability(supabase, access.studioId, "coreWrite");
     const payload = {
       ownerId: access.dataOwnerId,
       ...buildPayload({
@@ -260,8 +273,14 @@ export async function studioLedgerWrite(
       op,
       payload,
     );
+    if (!result.ok && result.error.code === "ENTITLEMENT_REQUIRED") {
+      return jsonError(result.error.code, result.error.message, 403);
+    }
     return jsonResult(result, successStatus);
   } catch (error) {
+    if (error instanceof StudioMembershipError) {
+      return jsonError(error.code, error.message, error.code === "MEMBERSHIP_UNAVAILABLE" ? 503 : 403);
+    }
     if (isUnauthorized(error)) {
       return jsonError("UNAUTHENTICATED", error.message, 401);
     }

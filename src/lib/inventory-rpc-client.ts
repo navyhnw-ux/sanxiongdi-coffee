@@ -19,6 +19,9 @@ function mapRpcMessage(message: string): {
   if (raw.includes("UNAUTHENTICATED")) {
     return { code: "UNAUTHENTICATED", message: "请先登录" };
   }
+  if (raw.includes("ENTITLEMENT_REQUIRED")) {
+    return { code: "ENTITLEMENT_REQUIRED", message: "当前工作室套餐未开放此操作，请查看会员与套餐。" };
+  }
   if (raw.includes("FORBIDDEN")) {
     return { code: "FORBIDDEN", message: "当前角色无权改写库存" };
   }
