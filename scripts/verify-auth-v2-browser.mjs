@@ -136,7 +136,7 @@ async function api(page, route, payload) {
     await recovery.getByLabel("新密码", { exact: true }).fill(nextPassword);
     await recovery.getByLabel("确认新密码", { exact: true }).fill(nextPassword);
     await recovery.getByRole("button", { name: /^更新密码$|^保存新密码$|^更新密码并登录$/ }).click();
-    await recovery.getByText("密码已更新，可以使用新密码登录。").waitFor();
+    await recovery.getByRole("button", { name: "使用新密码登录" }).waitFor();
     await recovery.goto(origin + "/login");
     await recovery.getByLabel("邮箱", { exact: true }).fill(owner);
     await recovery.getByLabel("密码", { exact: true }).fill(password);

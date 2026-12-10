@@ -1,4 +1,4 @@
-import { studioApi, studioLedgerWrite } from "@/db/runtime";
+import { studioApi, studioApiRead, studioLedgerWrite } from "@/db/runtime";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import {
   createOrderDraft,
@@ -9,10 +9,11 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  return studioApi(async (db, ownerId) => {
-    if (new URL(req.url).searchParams.get("ensureDemo") === "1") {
-      ensureDemoCommerceCatalog(db, ownerId);
-    }
+  if (new URL(req.url).searchParams.get("ensureDemo") !== "1") {
+    return studioApiRead((db, ownerId) => jsonOk(listOrders(db, ownerId)));
+  }
+  return studioApi((db, ownerId) => {
+    ensureDemoCommerceCatalog(db, ownerId);
     return jsonOk(listOrders(db, ownerId));
   });
 }
