@@ -102,7 +102,7 @@ export function WorkbenchStudioPicker({ autoSelect = true }: { autoSelect?: bool
       {memberships?.length === 0 && (
         <>
           <p>你已登录。此账号还没有可进入的工作室。</p>
-          <Link href="/settings/account" className="underline">进入个人中心或创建工作室</Link>
+          <Link href="/settings/account#studio-applications" className="underline">申请工作室或查看审核进度</Link>
           <p>如果已收到邀请，请从邀请链接继续。</p>
         </>
       )}

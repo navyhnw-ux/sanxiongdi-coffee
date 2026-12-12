@@ -33,17 +33,28 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return jsonError("FORBIDDEN", "请求来源无效。", 403);
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  if (!body || typeof body.action !== "string" || !["setTrialDays", "setPlan", "grant", "revoke"].includes(body.action)) {
+  if (!body || typeof body.action !== "string" || !["setTrialDays", "setInviteHours", "setPlan", "grant", "revoke"].includes(body.action)) {
     return jsonError("INVALID_INPUT", "操作无效。", 400);
   }
   if (body.action === "setTrialDays" && (typeof body.trialDays !== "number" ||
       !Number.isInteger(body.trialDays) || body.trialDays < 0 || body.trialDays > 90)) {
     return jsonError("INVALID_INPUT", "试用须为 0 至 90 天。", 400);
   }
+  if (body.action === "setInviteHours" && (typeof body.inviteHours !== "number" ||
+      !Number.isInteger(body.inviteHours) || body.inviteHours < 1 || body.inviteHours > 168)) {
+    return jsonError("INVALID_INPUT", "邀请有效期须为 1 至 168 小时。", 400);
+  }
   if (body.action === "setPlan" && (typeof body.plan !== "string" ||
       !["free", "professional", "business"].includes(body.plan) ||
       [body.coreWrite, body.counter, body.storefront].some((value) => typeof value !== "boolean"))) {
     return jsonError("INVALID_INPUT", "套餐配置无效。", 400);
+  }
+  if (body.action === "setPlan" && (
+      (body.memberLimit !== undefined && (typeof body.memberLimit !== "number" ||
+        !Number.isInteger(body.memberLimit) || body.memberLimit < 1 || body.memberLimit > 10000)) ||
+      (body.priceMinor != null && (typeof body.priceMinor !== "number" ||
+        !Number.isInteger(body.priceMinor) || body.priceMinor < 0 || body.priceMinor > 99999999)))) {
+    return jsonError("INVALID_INPUT", "套餐成员额度或人民币参考价无效。", 400);
   }
   if ((body.action === "grant" || body.action === "revoke") && (typeof body.studioId !== "string" ||
       !parseActiveStudioId(body.studioId) || (body.source !== "internal" && body.source !== "subscription"))) {

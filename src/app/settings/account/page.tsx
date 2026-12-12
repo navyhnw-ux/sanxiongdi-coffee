@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { StudioApplications } from "@/components/settings/studio-applications";
 import { identityRequest } from "@/lib/identity-client";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -21,7 +22,6 @@ export default function AccountPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const requestId = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -48,16 +48,6 @@ export default function AccountPage() {
     } finally {
       setBusy(false);
     }
-  }
-
-  function createStudio(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void run(async () => {
-      requestId.current ??= crypto.randomUUID();
-      await identityRequest({ action: "create", id: requestId.current, name: form.get("name") });
-      window.location.assign(new URL("/", window.location.origin));
-    });
   }
 
   function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -99,12 +89,6 @@ export default function AccountPage() {
                 setMessage("默认工作室已保存。");
               })}>设为默认工作室</Button>
             )}
-            <form onSubmit={createStudio} className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <label className="grid gap-1">新工作室名称
-                <input name="name" required maxLength={80} className="min-h-11 rounded border bg-background px-2" />
-              </label>
-              <Button type="submit" className="self-end" disabled={busy}>创建工作室</Button>
-            </form>
             {account.archivedStudios.length > 0 && <h3 className="font-medium">已归档工作室</h3>}
             {account.archivedStudios.map((studio) => (
               <div className="flex justify-between gap-2" key={studio.id}>{studio.name}
@@ -116,6 +100,7 @@ export default function AccountPage() {
               </div>
             ))}
           </section>
+          <StudioApplications />
           <form onSubmit={changePassword} className="grid gap-3 border bg-bg-elevated p-4">
             <h2 className="font-semibold">修改密码</h2>
             <label className="grid gap-1">当前密码<input required name="current" type="password" autoComplete="current-password" className="min-h-11 rounded border bg-background px-2" /></label>

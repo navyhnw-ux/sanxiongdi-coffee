@@ -6,8 +6,11 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { StudioPlan } from "@/lib/studio-membership";
 
-type Plan = { code: StudioPlan; core_write: boolean; counter: boolean; storefront: boolean };
-type Config = { trialDays: number; plans: Plan[] };
+type Plan = {
+  code: StudioPlan; core_write: boolean; counter: boolean; storefront: boolean;
+  member_limit: number; price_minor: number | null;
+};
+type Config = { trialDays: number; inviteHours: number; plans: Plan[] };
 type Grant = {
   source: "internal" | "subscription";
   plan: StudioPlan;
@@ -111,12 +114,24 @@ function Management() {
             </label>
             <Button disabled={busy}>保存试用时长</Button>
           </form>
+          <form className="flex flex-wrap items-end gap-3" key={`invite-${config.inviteHours}`} onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            void save({ action: "setInviteHours", inviteHours: Number(fields.get("inviteHours")) });
+          }}>
+            <label className="grid gap-1">新邀请有效期（小时）
+              <input name="inviteHours" className="w-32 rounded border bg-bg-elevated p-2" type="number" required min={1} max={168} defaultValue={config.inviteHours} />
+            </label>
+            <Button disabled={busy}>保存邀请有效期</Button>
+          </form>
           {config.plans.map((p) => (
             <form className="flex flex-wrap items-center gap-4 border-t pt-4" key={JSON.stringify(p)} onSubmit={(event) => {
               event.preventDefault();
               const fields = new FormData(event.currentTarget);
+              const price = String(fields.get("price") ?? "").trim();
               void save({ action: "setPlan", plan: p.code, coreWrite: fields.has("core_write"),
-                counter: fields.has("counter"), storefront: fields.has("storefront") });
+                counter: fields.has("counter"), storefront: fields.has("storefront"),
+                memberLimit: Number(fields.get("memberLimit")), priceMinor: price ? Math.round(Number(price) * 100) : null });
             }}>
               <h3 className="font-medium">{PLAN_LABEL[p.code]}</h3>
               {(Object.keys(FIELDS) as Array<keyof typeof FIELDS>).map((key) => (
@@ -124,6 +139,14 @@ function Management() {
                   <input type="checkbox" name={key} defaultChecked={p[key]} />{FIELDS[key]}
                 </label>
               ))}
+              <label className="grid gap-1">成员额度
+                <input name="memberLimit" className="w-28 rounded border bg-bg-elevated p-2" type="number" min={1} max={10000}
+                  required defaultValue={p.member_limit} />
+              </label>
+              <label className="grid gap-1">参考价（人民币元）
+                <input name="price" className="w-32 rounded border bg-bg-elevated p-2" type="number" min={0} max={999999.99}
+                  step={0.01} placeholder="未定价" defaultValue={p.price_minor == null ? "" : p.price_minor / 100} />
+              </label>
               <Button variant="outline" disabled={busy} aria-label={`保存${PLAN_LABEL[p.code]}`}>保存</Button>
             </form>
           ))}

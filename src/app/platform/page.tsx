@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { identityRequest } from "@/lib/identity-client";
+import { requestApplications } from "@/lib/studio-application";
 
 type Row = Record<string, string | number | null>;
 const LABELS: Record<string, string> = {
@@ -12,12 +13,16 @@ const LABELS: Record<string, string> = {
   created_at: "创建时间", archived_at: "归档时间", banned_until: "停用至",
   email_confirmed_at: "邮箱验证时间", expires_at: "到期时间", accepted_at: "接受时间",
   declined_at: "拒绝时间", revoked_at: "撤销时间", users: "用户", studios: "工作室",
-  archived: "已归档工作室", activeMembers: "有效成员",
+  archived: "已归档工作室", activeMembers: "有效成员", lifecycle: "工作室状态",
 };
 
 const ACTION_LABELS: Record<string, string> = {
   enable: "启用账号", disable: "停用账号", revoke_sessions: "撤销所有会话",
-  studio_archive: "归档工作室", studio_restore: "恢复工作室", member_remove: "移除成员", invite_revoke: "撤销邀请",
+  suspend: "暂停工作室", resume: "恢复经营", studio_archive: "归档工作室", studio_restore: "恢复工作室", member_remove: "移除成员", invite_revoke: "撤销邀请",
+};
+
+const LIFECYCLE_LABELS: Record<string, string> = {
+  active: "正常经营", suspended: "已暂停", archived: "已归档",
 };
 
 export default function PlatformPage() {
@@ -69,7 +74,11 @@ export default function PlatformPage() {
     setLoading(true);
     setError("");
     try {
-      await identityRequest({ action: `platform.${confirmation.operation}`, id: confirmation.id });
+      if (confirmation.operation === "suspend" || confirmation.operation === "resume") {
+        await requestApplications("/api/platform/applications", { action: confirmation.operation, id: confirmation.id });
+      } else {
+        await identityRequest({ action: `platform.${confirmation.operation}`, id: confirmation.id });
+      }
       setConfirmation(null);
       navigate(operation, studio, offset);
       setMessage("操作已完成并记入审计。");
@@ -88,6 +97,7 @@ export default function PlatformPage() {
       {loading && <p role="status">正在处理…</p>}
       {allowed && <>
         <nav className="flex flex-wrap gap-2" aria-label="平台管理模块">
+          <Link className={buttonVariants({ variant: "outline" })} href="/platform/applications">入驻审核</Link>
           <Link className={buttonVariants({ variant: "outline" })} href="/platform/membership">套餐与授权</Link>
           {Object.entries({ overview: "概览", users: "用户", studios: "工作室", audit: "审计" }).map(([key, label]) => (
             <Button key={key} disabled={loading} variant={key === operation ? "default" : "outline"} onClick={() => navigate(key)}>{label}</Button>
@@ -102,16 +112,20 @@ export default function PlatformPage() {
         {rows.map((row, index) => <section key={String(row.id ?? index)} className="grid gap-3 border bg-bg-elevated p-4">
           <dl className="grid gap-2 sm:grid-cols-2">
             {Object.entries(row).filter(([key]) => key !== "id").map(([key, value]) => (
-              <div key={key} className="min-w-0 break-words"><dt className="text-sm text-text-secondary">{LABELS[key] ?? key}</dt><dd>{value ?? "—"}</dd></div>
+              <div key={key} className="min-w-0 break-words"><dt className="text-sm text-text-secondary">{LABELS[key] ?? key}</dt><dd>{key === "lifecycle" && typeof value === "string" ? LIFECYCLE_LABELS[value] ?? value : value ?? "—"}</dd></div>
             ))}
           </dl>
           {operation === "studios" && typeof row.id === "string" && <div className="flex flex-wrap gap-2">
             <Link className={buttonVariants({ variant: "outline" })} href={`/platform/membership?studioId=${row.id}`}>管理套餐授权</Link>
             <Button variant="outline" onClick={() => navigate("members", String(row.id))}>查看成员</Button>
             <Button variant="outline" onClick={() => navigate("invites", String(row.id))}>查看邀请</Button>
-            <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: row.archived_at ? "studio_restore" : "studio_archive", label: String(row.name ?? row.id) })}>
+            {(row.lifecycle === "active" || row.lifecycle === "suspended") && <Button variant="outline"
+              onClick={() => setConfirmation({ id: String(row.id), operation: row.lifecycle === "suspended" ? "resume" : "suspend", label: String(row.name ?? row.id) })}>
+              {row.lifecycle === "suspended" ? "恢复经营" : "暂停工作室"}
+            </Button>}
+            {row.lifecycle !== "suspended" && <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: row.archived_at ? "studio_restore" : "studio_archive", label: String(row.name ?? row.id) })}>
               {row.archived_at ? "恢复工作室" : "归档工作室"}
-            </Button>
+            </Button>}
           </div>}
           {operation === "members" && row.role !== "owner" && row.status === "active" && (
             <Button variant="outline" onClick={() => setConfirmation({ id: String(row.id), operation: "member_remove", label: String(row.user_id) })}>移除成员</Button>
