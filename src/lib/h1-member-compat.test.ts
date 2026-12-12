@@ -130,19 +130,27 @@ describe("H1 路由与仓库 SQL 的静态边界（不连接数据库）", () =>
   );
 
   it("成员与邀请路由使用用户会话，并检查受影响行", () => {
-    for (const source of [members, accept, invites]) {
+    const auth = readFileSync(resolve(process.cwd(), "src/lib/studio-auth-v3.ts"), "utf8");
+    for (const source of [members, accept, invites, auth]) {
       expect(source).not.toMatch(/service_role|createServiceRole|supabaseAdmin/);
-      expect(source).toMatch(/createServerSupabaseClient/);
+
     }
     expect(members).toMatch(/decideMemberMutation/);
     expect(members).toMatch(/rejectUnappliedUpdate/);
-    expect(members).toMatch(/resolveActiveMembership/);
+    expect(auth).toMatch(/createServerSupabaseClient/);
+    expect(auth).toMatch(/resolveActiveMembership/);
+    expect(auth).toMatch(/email_confirmed_at/);
+    expect(members).toMatch(/verifiedActiveStudio/);
+    expect(accept).toMatch(/verifiedStudioUser/);
+    expect(invites).toMatch(/verifiedActiveStudio/);
     expect(members.split("export async function GET")[1]?.split("export async function PATCH")[0] ?? "").not.toMatch(
       /\.limit\(1\)/,
     );
     expect(accept).toMatch(/readRetainedAcceptRole/);
-    expect(invites).toMatch(/decideInviteRevoke/);
-    expect(invites).toMatch(/rejectUnappliedUpdate/);
+    expect(invites).toMatch(/revoke_studio_invite_v3/);
+    expect(invites).toMatch(/create_studio_invite_v3/);
+    expect(invites).toMatch(/rotate_studio_invite_v3/);
+    expect(invites).not.toMatch(/\.insert\(|\.update\(/);
   });
 
   it("仓库 migration 仍是旧邀请函数，本补丁不把它改成 Staging 演练脚本", () => {

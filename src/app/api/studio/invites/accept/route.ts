@@ -4,8 +4,7 @@ import { NextResponse } from "next/server";
 import { writeActiveStudioCookie } from "@/lib/active-studio-context";
 import { readRetainedAcceptRole } from "@/lib/h1-member-compat";
 import { hashInviteToken } from "@/lib/invite-token";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { verifiedStudioUser } from "@/lib/studio-auth-v3";
 
 function mapRpcError(message: string): { code: string; status: number; message: string } {
   const raw = message.toUpperCase();
@@ -34,7 +33,13 @@ function mapRpcError(message: string): { code: string; status: number; message: 
   if (raw.includes("INVALID_INPUT")) {
     return { code: "INVALID_INPUT", status: 400, message: "缺少邀请令牌" };
   }
-  return { code: "JOIN_FAILED", status: 400, message };
+  if (raw.includes("MEMBER_LIMIT")) {
+    return { code: "MEMBER_LIMIT", status: 409, message: "该工作室成员额度已满，请联系工作室管理员。" };
+  }
+  if (raw.includes("FORBIDDEN") || raw.includes("STUDIO_INACTIVE")) {
+    return { code: "FORBIDDEN", status: 403, message: "当前账号或工作室无法接受邀请。" };
+  }
+  return { code: "JOIN_FAILED", status: 503, message: "暂时无法处理邀请，请重试。" };
 }
 
 export async function POST(request: Request) {
@@ -43,33 +48,16 @@ export async function POST(request: Request) {
   }
   const body = (await request.json().catch(() => null)) as { token?: string; action?: string } | null;
   const token = typeof body?.token === "string" ? body.token.trim() : "";
-  if (!token) {
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(token) || (body?.action !== undefined && body.action !== "accept" && body.action !== "decline")) {
     return NextResponse.json(
       { ok: false, error: { code: "INVALID_INPUT", message: "缺少邀请令牌" } },
       { status: 400 },
     );
   }
 
-  if (!isSupabaseConfigured()) {
-    return NextResponse.json({
-      ok: true,
-      value: {
-        message: "离线预览：已模拟接受邀请（未写入云端）",
-        mode: "local",
-      },
-    });
-  }
-
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: { code: "UNAUTHENTICATED", message: "请先登录" } },
-      { status: 401 },
-    );
-  }
+  const context = await verifiedStudioUser();
+  if (!context.ok) return context.response;
+  const { supabase } = context;
 
   const tokenHash = hashInviteToken(token);
   const decline = body?.action === "decline";
@@ -89,6 +77,11 @@ export async function POST(request: Request) {
     data && typeof data === "object" && "studioId" in data
       ? String((data as { studioId: string }).studioId)
       : null;
+  if (!data?.ok || (!decline && !parseActiveStudioId(studioId))) {
+    return NextResponse.json({ ok: false, error: {
+      code: "JOIN_UNAVAILABLE", message: "暂时无法确认加入结果，请重试。",
+    } }, { status: 503 });
+  }
   const role = readRetainedAcceptRole(data);
   const activeStudioId = parseActiveStudioId(studioId);
   if (!decline && activeStudioId) await writeActiveStudioCookie(activeStudioId);
@@ -96,5 +89,5 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     value: { message: decline ? "已拒绝邀请" : "已加入工作室", studioId, role },
-  });
+  }, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }

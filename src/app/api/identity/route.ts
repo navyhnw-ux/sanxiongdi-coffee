@@ -2,13 +2,15 @@ import { isSameOriginMutation } from "@/lib/same-origin";
 import { workspaceState } from "@/lib/workspace-state";
 import { NextResponse } from "next/server";
 import { parseActiveStudioId } from "@/lib/active-studio";
-import { clearActiveStudioCookie, readActiveStudioCookie, resolveActiveMembership, writeActiveStudioCookie } from "@/lib/active-studio-context";
+import { clearActiveStudioCookie, readActiveStudioCookie, resolveActiveMembership } from "@/lib/active-studio-context";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const failure = (code: string, message: string, status: number) =>
   NextResponse.json({ ok: false, error: { code, message } }, { status });
-const success = (value: unknown) => NextResponse.json({ ok: true, value });
+const success = (value: unknown) => NextResponse.json(
+  { ok: true, value }, { headers: { "Cache-Control": "private, no-store" } },
+);
 
 async function identity() {
   if (!isSupabaseConfigured()) return { failure: failure("UNAVAILABLE", "当前未连接认证服务。", 503) };
@@ -68,11 +70,7 @@ export async function POST(request: Request) {
 
   let result;
   if (action === "create") {
-    if (!id || typeof body.name !== "string" || !body.name.trim() || body.name.trim().length > 80) {
-      return failure("INVALID_INPUT", "工作室名称须为 1 至 80 个字符。", 400);
-    }
-    result = await supabase.rpc("create_studio_v2", { p_name: body.name.trim(), p_request_id: id });
-    if (!result.error) await writeActiveStudioCookie(id);
+    return failure("APPLICATION_REQUIRED", "请提交工作室入驻申请，审核通过后即可进入工作室。", 409);
   } else if (["archive", "restore", "transfer"].includes(action) && id) {
     const target = typeof body.target === "string" ? parseActiveStudioId(body.target) : null;
     result = await supabase.rpc("manage_studio_v2", { p_studio_id: id, p_action: action, p_target: target });
