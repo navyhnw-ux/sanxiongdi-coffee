@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { APPLICATION_STATUS_LABEL, requestApplications, type StudioApplication } from "@/lib/studio-application";
+import { APPLICATION_STATUS_LABEL, type StudioApplication } from "@/lib/studio-application";
+import { requestPrivateApi } from "@/lib/private-api-client";
 
 const APPLICATIONS = "/api/studio/applications";
 const FIELD = "min-h-11 rounded border bg-background px-2";
@@ -20,7 +21,7 @@ export function StudioApplications() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void requestApplications<{ applications: StudioApplication[] }>(APPLICATIONS, undefined, controller.signal)
+    void requestPrivateApi<{ applications: StudioApplication[] }>(APPLICATIONS, undefined, controller.signal)
       .then(({ applications }) => {
         if (!controller.signal.aborted) setApplications(applications);
       })
@@ -50,7 +51,7 @@ export function StudioApplications() {
     setError("");
     setMessage("");
     try {
-      const { application } = await requestApplications<{ application: StudioApplication }>(APPLICATIONS, attempt.current);
+      const { application } = await requestPrivateApi<{ application: StudioApplication }>(APPLICATIONS, attempt.current);
       attempt.current = null;
       setApplications((items) => [application, ...(items ?? []).filter(({ id }) => id !== application.id)]);
       setMessage("申请已提交。通过审核后可进入工作室。");
@@ -77,7 +78,7 @@ export function StudioApplications() {
     setError("");
     setMessage("");
     try {
-      const { application } = await requestApplications<{ application: StudioApplication }>(
+      const { application } = await requestPrivateApi<{ application: StudioApplication }>(
         APPLICATIONS, { id: pending.id, details }, undefined, "PATCH",
       );
       setApplications((items) => (items ?? []).map((item) => item.id === application.id ? application : item));

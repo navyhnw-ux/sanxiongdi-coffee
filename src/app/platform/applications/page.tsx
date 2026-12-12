@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { APPLICATION_STATUS_LABEL, requestApplications, type ApplicationStatus, type StudioApplication } from "@/lib/studio-application";
+import { APPLICATION_STATUS_LABEL, type ApplicationStatus, type StudioApplication } from "@/lib/studio-application";
+import { requestPrivateApi } from "@/lib/private-api-client";
 
 const PLATFORM_APPLICATIONS = "/api/platform/applications";
 const PAGE_SIZE = 50;
@@ -23,7 +24,7 @@ export default function PlatformApplicationsPage() {
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams({ status: filter, offset: String(offset) });
-    void requestApplications<{ applications: StudioApplication[] }>(`${PLATFORM_APPLICATIONS}?${query}`, undefined, controller.signal)
+    void requestPrivateApi<{ applications: StudioApplication[] }>(`${PLATFORM_APPLICATIONS}?${query}`, undefined, controller.signal)
       .then(({ applications }) => {
         if (!controller.signal.aborted) setRows(applications);
       })
@@ -55,7 +56,7 @@ export default function PlatformApplicationsPage() {
     setBusy(true);
     inFlight.current = true;
     try {
-      await requestApplications(PLATFORM_APPLICATIONS, { id: review.item.id, action: review.action, reason });
+      await requestPrivateApi(PLATFORM_APPLICATIONS, { id: review.item.id, action: review.action, reason });
       refresh();
       setMessage(review.action === "approve" ? "工作室已激活，所有者已绑定。" : "申请已拒绝，申请人可查看原因并重新提交。");
     } catch (cause) {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
+import { listSandboxInvoices } from "@/lib/sandbox-billing";
 
 const secret = "fixture-key-for-isolated-billing-only";
 const invoice = {
@@ -46,6 +47,8 @@ it("rejects missing trust, stale and non-sandbox events, and production", async 
 });
 
 it("records signed invoice and refund receipts once and rejects changed replays or excess refunds", async () => {
+  const ledger = join(directory, "ledger.sqlite");
+  expect(listSandboxInvoices(ledger, 0)).toEqual({ invoices: [], hasMore: false });
   const refund = { ...invoice, type: "refund.recorded", eventId: "event-refund", refundId: "refund", amountFen: 700 };
   expect((await send(refund)).status).toBe(409);
   expect(await (await send(invoice)).json()).toEqual({ sandbox: true, receipt: "recorded" });
@@ -55,4 +58,7 @@ it("records signed invoice and refund receipts once and rejects changed replays 
   expect(await (await send(refund)).json()).toEqual({ sandbox: true, receipt: "duplicate" });
   expect((await send({ ...refund, eventId: "event-refund-2", refundId: "refund-2", amountFen: 301 })).status).toBe(409);
   expect((await send({ ...refund, eventId: "event-refund-2", refundId: "refund-2", amountFen: 300 })).status).toBe(200);
+  expect(listSandboxInvoices(ledger, 0)).toEqual({
+    invoices: [{ id: "invoice", amountFen: 1000, refundedFen: 1000 }], hasMore: false,
+  });
 });

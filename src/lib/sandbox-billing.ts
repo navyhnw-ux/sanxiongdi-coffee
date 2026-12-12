@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { statSync } from "node:fs";
 import { z } from "zod";
 
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -81,4 +82,32 @@ function applyEvent(db: DatabaseSync, event: SandboxEvent, digest: string): Bill
   }
   db.prepare("INSERT INTO sandbox_billing_events VALUES (?, ?)").run(event.eventId, digest);
   return "recorded";
+}
+
+export function listSandboxInvoices(path: string, offset: number) {
+  if (!statSync(path, { throwIfNoEntry: false })) return { invoices: [], hasMore: false };
+  const db = new DatabaseSync(path, { readOnly: true, enableForeignKeyConstraints: true });
+  try {
+    db.exec("PRAGMA busy_timeout = 5000");
+    const initialized = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'sandbox_invoices'").get();
+    if (!initialized) return { invoices: [], hasMore: false };
+    const rows = db.prepare(`
+      SELECT i.id, i.amount_fen, coalesce(sum(r.amount_fen), 0) AS refunded_fen
+      FROM sandbox_invoices i
+      LEFT JOIN sandbox_refunds r ON i.id = r.invoice_id
+      GROUP BY i.id
+      ORDER BY i.id
+      LIMIT 51 OFFSET ?
+    `).all(offset);
+    return {
+      invoices: rows.slice(0, 50).map((row) => ({
+        id: String(row.id),
+        amountFen: Number(row.amount_fen),
+        refundedFen: Number(row.refunded_fen),
+      })),
+      hasMore: rows.length > 50,
+    };
+  } finally {
+    db.close();
+  }
 }

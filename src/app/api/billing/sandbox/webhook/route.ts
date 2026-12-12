@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { sandboxBillingConfig } from "@/lib/sandbox-billing-config";
 import { parseSandboxEvent, recordSandboxBillingEvent, verifySandboxEvent } from "@/lib/sandbox-billing";
 
 export const runtime = "nodejs";
@@ -22,12 +22,9 @@ async function readBody(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.BILLING_SANDBOX_WEBHOOK_SECRET?.trim();
-  const ledger = process.env.BILLING_SANDBOX_LEDGER_PATH;
-  if (process.env.BILLING_SANDBOX_ENABLED !== "1" || process.env.VERCEL_ENV === "production" ||
-    !secret || secret.length < 32 || !ledger || !isAbsolute(ledger)) {
-    return new Response(null, { status: 404 });
-  }
+  const config = sandboxBillingConfig();
+  if (!config) return new Response(null, { status: 404 });
+  const { secret, ledger } = config;
 
   const raw = await readBody(request).catch(() => null);
   if (!raw) return Response.json({ error: "invalid_body" }, { status: 400 });

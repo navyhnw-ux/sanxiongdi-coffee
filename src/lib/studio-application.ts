@@ -18,19 +18,3 @@ export type StudioApplication = {
   submittedAt: string;
   reviewedAt: string | null;
 };
-
-export async function requestApplications<T>(path: string, request?: object, signal?: AbortSignal, method: "POST" | "PATCH" = "POST"): Promise<T> {
-  const response = await fetch(path, {
-    cache: "no-store",
-    signal,
-    ...(request ? {
-      method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(request),
-    } : {}),
-  });
-  const result = await response.json().catch(() => null) as
-    { ok: true; value: T } | { ok: false; error: { message: string } } | null;
-  if (response.ok && result?.ok) return result.value;
-  throw new Error(result && !result.ok ? result.error.message : "暂时无法处理工作室申请。");
-}
