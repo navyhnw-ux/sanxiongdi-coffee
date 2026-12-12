@@ -21,6 +21,7 @@ import {
 import { clearTabletStaticCaches, TabletPwaStatus } from "./tablet-pwa";
 import type { StudioRole } from "@/lib/studio-roles";
 import { loginHref } from "@/lib/login-flow";
+import { counterStudioHeaders } from "@/lib/tablet-counter";
 import { cn } from "@/lib/utils";
 import {
   TabletAlert,
@@ -89,8 +90,9 @@ type JsonResult =
   | { ok: true; value: unknown }
   | { ok: false; error?: { code?: string; message?: string } };
 
-async function getJson(url: string): Promise<{ status: number; body: JsonResult }> {
-  const response = await fetch(url, { method: "GET", cache: "no-store" });
+async function getJson(url: string, studioId?: string): Promise<{ status: number; body: JsonResult }> {
+  const headers = studioId ? counterStudioHeaders(studioId) : undefined;
+  const response = await fetch(url, { method: "GET", cache: "no-store", headers });
   const body = (await response.json().catch(() => ({ ok: false }))) as JsonResult;
   return { status: response.status, body };
 }
@@ -135,18 +137,22 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
   const [scene, setSceneState] = useState<TabletScene>("roast");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const phaseRef = useRef(phase);
+  const contextVersion = useRef(0);
+  const switching = useRef(false);
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
 
-  const loadBatches = useCallback(async (keepPrevious = false) => {
+  const loadBatches = useCallback(async (expectedStudio: string, version: number, keepPrevious = false) => {
     let status = 0;
     let body: JsonResult;
     try {
-      const result = await getJson("/api/roast-batches");
+      const result = await getJson("/api/roast-batches", expectedStudio);
+      if (version !== contextVersion.current) return;
       status = result.status;
       body = result.body;
     } catch {
+      if (version !== contextVersion.current) return;
       if (!keepPrevious) {
         setPhase("error");
         setBatches([]);
@@ -157,6 +163,11 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     if (!body.ok) {
       if (isRevokedRead(status)) {
         setRole(null);
+        setStudioId(null);
+        setStudioName(null);
+        setEntitlement(null);
+        setLastSuccessAt(null);
+        setLastDataAt(null);
         setBatches([]);
         setPhase(status === 401 ? "unauthenticated" : status === 403 ? "forbidden" : "pick");
         setErrorMessage(body.error?.message ?? "当前身份不能再查看这些批次");
@@ -185,7 +196,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     [entitlement, studioId],
   );
 
-  const loadContext = useCallback(async () => {
+  const loadContext = useCallback(async (version: number) => {
     setErrorMessage(null);
     const [membershipResult, syncResult, activeResult] = await Promise.all([
       getJson("/api/studio/memberships"),
@@ -193,6 +204,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       getJson("/api/studio/active"),
     ]);
 
+    if (version !== contextVersion.current) return;
     let listed: TabletMembership[] = [];
     if (membershipResult.body.ok) {
       const value = membershipResult.body.value as {
@@ -258,6 +270,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     setStudioName(named?.name ?? "当前工作室");
     try {
       const { body } = await getJson("/api/studio/membership");
+      if (version !== contextVersion.current) return;
       if (!body.ok) {
         setEntitlement(null);
       } else {
@@ -267,19 +280,23 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
           : null);
       }
     } catch {
+      if (version !== contextVersion.current) return;
       setEntitlement(null);
     }
-    await loadBatches();
+    await loadBatches(active.studioId, version);
   }, [loadBatches]);
 
   const refresh = useCallback(async () => {
+    if (switching.current) return;
+    const version = ++contextVersion.current;
     if (phaseRef.current !== "ready") {
       setPhase("loading");
       setErrorMessage(null);
     }
     try {
-      await loadContext();
+      await loadContext(version);
     } catch {
+      if (version !== contextVersion.current) return;
       setPhase("error");
       setErrorMessage("网络断开或服务无响应");
     }
@@ -309,13 +326,14 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== "ready") return;
+    if (phase !== "ready" || !studioId) return;
     const timer = window.setInterval(() => {
+      if (switching.current) return;
       setNowMs(Date.now());
-      void loadBatches(true);
+      void loadBatches(studioId, contextVersion.current, true);
     }, TABLET_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [phase, loadBatches]);
+  }, [phase, studioId, loadBatches]);
 
   const setScene = useCallback((next: TabletScene) => {
     setSceneState(next);
@@ -342,10 +360,20 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     return () => window.clearTimeout(timer);
   }, [role]);
 
-  const switchStudio = useCallback(
-    async (nextStudioId: string) => {
-      setPhase("loading");
-      setErrorMessage(null);
+  const switchStudio = useCallback(async (nextStudioId: string) => {
+    if (switching.current || nextStudioId === studioId) return;
+    switching.current = true;
+    contextVersion.current += 1;
+    setPhase("loading");
+    setRole(null);
+    setStudioId(null);
+    setStudioName(null);
+    setEntitlement(null);
+    setBatches([]);
+    setLastSuccessAt(null);
+    setLastDataAt(null);
+    setErrorMessage(null);
+    try {
       await clearTabletStaticCaches();
       const response = await fetch("/api/studio/active", {
         method: "POST",
@@ -354,15 +382,16 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       });
       const body = (await response.json().catch(() => ({ ok: false }))) as JsonResult;
       if (!response.ok || !body.ok) {
-        setPhase("error");
-        setRole(null);
-        setErrorMessage(body.ok ? "切换失败" : body.error?.message ?? "切换失败");
-        return;
+        throw new Error(body.ok ? "切换失败" : body.error?.message ?? "切换失败");
       }
-      await refresh();
-    },
-    [refresh],
-  );
+      // A navigation rebuilds server props and releases peripheral connections.
+      window.location.assign("/tablet/home");
+    } catch (error) {
+      switching.current = false;
+      setPhase("error");
+      setErrorMessage(error instanceof Error ? error.message : "切换失败");
+    }
+  }, [studioId]);
 
   const stale = isStaleSnapshot(lastSuccessAt, nowMs);
   const value = useMemo<SessionValue>(
@@ -457,6 +486,20 @@ function TabletChrome({ children }: { children: React.ReactNode }) {
           ) : null}
         </div>
         <div className="tablet-topbar-meta">
+          {session.phase === "ready" && session.memberships.length > 1 ? (
+            <label className="flex items-center gap-2 text-sm">
+              <span>工作室</span>
+              <select
+                className="min-h-11 min-w-28 rounded-lg border border-border bg-bg-elevated px-2"
+                value={session.studioId ?? ""}
+                onChange={(event) => void session.switchStudio(event.target.value)}
+              >
+                {session.memberships.map((member) => (
+                  <option key={member.studioId} value={member.studioId}>{member.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <TabletPwaStatus />
         </div>
       </header>

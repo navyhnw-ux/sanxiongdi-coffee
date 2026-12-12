@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { counterStudioHeaders } from "@/lib/tablet-counter";
 import { useEffect, useState } from "react";
 import { CurveChart } from "@/components/curve/curve-chart";
 import type { RoastEvent, RoRPoint, RoastSample } from "@/domain/types";
@@ -226,15 +227,17 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     let cancelled = false;
     async function load() {
       try {
         const [detailRes, curveRes] = await Promise.all([
-          fetch(`/api/roast-batches/${batchId}`, { method: "GET", cache: "no-store" }),
+          fetch(`/api/roast-batches/${batchId}`, { method: "GET", cache: "no-store", headers }),
           fetch(`/api/roast-batches/${batchId}/curve?latest=1`, {
             method: "GET",
             cache: "no-store",
+            headers,
           }),
         ]);
         const detailJson = (await detailRes.json().catch(() => null)) as {
@@ -286,7 +289,7 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [batchId, session.phase, reloadKey]);
+  }, [batchId, session.phase, session.studioId, reloadKey]);
 
   const reading = latestSampleReading(curve?.samples);
   const sampleCount = curve?.samples?.length ?? 0;
@@ -427,13 +430,14 @@ export function TabletInventory() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     let cancelled = false;
     async function load() {
       try {
         const [greenRes, roastedRes] = await Promise.all([
-          fetch("/api/green-bean-lots", { method: "GET", cache: "no-store" }),
-          fetch("/api/roasted-lots", { method: "GET", cache: "no-store" }),
+          fetch("/api/green-bean-lots", { method: "GET", cache: "no-store", headers }),
+          fetch("/api/roasted-lots", { method: "GET", cache: "no-store", headers }),
         ]);
         const greenJson = (await greenRes.json()) as { ok: boolean; value?: unknown[] };
         const roastedJson = (await roastedRes.json()) as { ok: boolean; value?: unknown[] };
@@ -500,7 +504,7 @@ export function TabletInventory() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [session.phase, reloadKey]);
+  }, [session.phase, session.studioId, reloadKey]);
 
   const hasSuccess = fetchedAt !== null;
   const greenView = listSurface({
