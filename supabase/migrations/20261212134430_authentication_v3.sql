@@ -898,7 +898,7 @@ as $$
   join public.mp_catalog_skus c on c.storefront_id = sf.id
   join public.mp_official_menu_skus m on m.mp_sku_id = c.mp_sku_id
   join public.skus s on s.id = c.internal_sku_id and s.product_id = c.product_id
-  where sf.id = p_storefront_id and sf.status = 'active' and c.enabled and c.price_minor = m.price_minor
+  where sf.id = p_storefront_id and sf.status = 'active' and m.active and c.enabled and c.price_minor = m.price_minor
     and s.studio_id = sf.studio_id and s.owner_id = sf.owner_id
     and s.net_weight_grams = m.net_weight_grams and s.unit_label = m.unit_label
   order by m.mp_product_id, m.net_weight_grams, m.mp_sku_id
@@ -947,6 +947,14 @@ begin
       join public.skus sku on (sku.id, sku.studio_id, sku.owner_id) = (mapping.internal_sku_id, o.studio_id, o.owner_id)
       where (o.id, mapping.id, sku.id) = (new.order_id, new.mp_catalog_sku_id, new.internal_sku_id)
       for key share of o,mapping,sku;
+    if v_ok and tg_op = 'INSERT' then
+      perform 1 from public.mp_catalog_skus mapping
+        join public.mp_official_menu_skus menu on menu.mp_sku_id = mapping.mp_sku_id
+        where mapping.id = new.mp_catalog_sku_id and mapping.enabled and menu.active
+          and mapping.price_minor = menu.price_minor and new.unit_price_minor = menu.price_minor
+        for share of mapping,menu;
+      if not found then raise exception 'PRODUCT_UNAVAILABLE' using errcode = 'P0001'; end if;
+    end if;
   when 'mp_order_reservations' then
     select true into v_ok from public.mp_orders o
       join public.mp_order_items item on item.order_id = o.id
@@ -986,3 +994,28 @@ create trigger authentication_v3_mp_link before insert or update of studio_id, o
 for each row execute function private.guard_mp_scoped_links_v3();
 create trigger authentication_v3_mp_link before insert or update of shipment_id, reservation_id, order_item_id, finished_lot_id on public.mp_shipment_lines
 for each row execute function private.guard_mp_scoped_links_v3();
+
+create or replace function public.mp_read_retail_quote(
+  p_storefront_id text, p_studio_id uuid, p_owner_id uuid, p_skus text[]
+) returns table (
+  sku_id text, product_id text, product_name text, sku_name text, price_minor integer,
+  stock_key text, available_bags bigint
+)
+language sql stable
+security invoker
+set search_path = ''
+as $$
+  select m.mp_sku_id, m.mp_product_id, m.product_name, m.sku_name, m.price_minor, s.id,
+    coalesce((select sum(l.released_bags-l.reserved_bags)
+      from public.finished_lots l
+      where l.studio_id = p_studio_id and l.owner_id = p_owner_id and l.sku_id = s.id
+        and l.quality_status = 'released'), 0)
+    from public.mp_storefronts sf
+    join public.studios studio on studio.id = sf.studio_id and studio.archived_at is null and studio.suspended_at is null
+    join public.mp_catalog_skus c on c.storefront_id = sf.id
+    join public.mp_official_menu_skus m on m.mp_sku_id = c.mp_sku_id
+    join public.skus s on s.id = c.internal_sku_id and s.product_id = c.product_id
+   where sf.id = p_storefront_id and sf.studio_id = p_studio_id and sf.owner_id = p_owner_id
+     and sf.status = 'active' and m.active and c.enabled and c.price_minor = m.price_minor
+     and s.studio_id = p_studio_id and s.owner_id = p_owner_id and m.mp_sku_id = any(p_skus);
+$$;
