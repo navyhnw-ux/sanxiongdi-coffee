@@ -40,7 +40,7 @@ export async function GET(request: Request) {
   const status = query.get("status") ?? "pending";
   const offset = query.get("offset") ?? "0";
   if ((status !== "all" && !APPLICATION_STATUSES.includes(status as ApplicationStatus)) ||
-      !/^\d{1,7}$/.test(offset)) {
+      !/^\d{1,6}$/.test(offset) || Number(offset) > 100000) {
     return jsonError("INVALID_INPUT", "筛选条件无效。", 400);
   }
   return run({
@@ -63,8 +63,8 @@ export async function POST(request: Request) {
     return jsonError("INVALID_INPUT", "审核操作无效。", 400);
   }
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";
-  if (reason.length > 500 || (input.action === "reject" && !reason)) {
-    return jsonError("INVALID_INPUT", "拒绝申请时请填写原因，最多 500 字。", 400);
+  if (reason.length > 1000 || (input.action === "reject" && !reason)) {
+    return jsonError("INVALID_INPUT", "拒绝申请时请填写原因，最多 1000 字。", 400);
   }
   return run({
     rpc: "platform_review_studio_v3",

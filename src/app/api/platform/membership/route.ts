@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       (body.memberLimit !== undefined && (typeof body.memberLimit !== "number" ||
         !Number.isInteger(body.memberLimit) || body.memberLimit < 1 || body.memberLimit > 10000)) ||
       (body.priceMinor != null && (typeof body.priceMinor !== "number" ||
-        !Number.isInteger(body.priceMinor) || body.priceMinor < 0 || body.priceMinor > 99999999)))) {
+        !Number.isInteger(body.priceMinor) || body.priceMinor < 0 || body.priceMinor > 100000000)))) {
     return jsonError("INVALID_INPUT", "套餐成员额度或人民币参考价无效。", 400);
   }
   if ((body.action === "grant" || body.action === "revoke") && (typeof body.studioId !== "string" ||

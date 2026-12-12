@@ -102,7 +102,7 @@ export default function PlatformApplicationsPage() {
           </div>}
           {review?.item.id === item.id && <form key={review.action} className="grid gap-2 border-t pt-3" onSubmit={(event) => void submit(event)}>
             <label className="grid gap-1">{review.action === "reject" ? "拒绝原因" : "审核备注（可选）"}
-              <textarea name="reason" rows={2} maxLength={500} required={review.action === "reject"} className="rounded border bg-background p-2" />
+              <textarea name="reason" rows={2} maxLength={1000} required={review.action === "reject"} className="rounded border bg-background p-2" />
             </label>
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy} type="submit">{review.action === "approve" ? "确认通过并激活" : "确认拒绝"}</Button>

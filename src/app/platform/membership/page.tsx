@@ -144,7 +144,7 @@ function Management() {
                   required defaultValue={p.member_limit} />
               </label>
               <label className="grid gap-1">参考价（人民币元）
-                <input name="price" className="w-32 rounded border bg-bg-elevated p-2" type="number" min={0} max={999999.99}
+                <input name="price" className="w-32 rounded border bg-bg-elevated p-2" type="number" min={0} max={1000000}
                   step={0.01} placeholder="未定价" defaultValue={p.price_minor == null ? "" : p.price_minor / 100} />
               </label>
               <Button variant="outline" disabled={busy} aria-label={`保存${PLAN_LABEL[p.code]}`}>保存</Button>
