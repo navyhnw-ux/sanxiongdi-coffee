@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TabletGate, useTabletSession } from "@/components/tablet/tablet-session";
 import { TabletAlert, TabletEmpty, TabletSkeleton } from "@/components/tablet/tablet-states";
-import { COUNTER_PAYMENT_LABEL, COUNTER_PAYMENT_STATUS } from "@/lib/tablet-counter";
+import { COUNTER_PAYMENT_LABEL, COUNTER_PAYMENT_STATUS, counterStudioHeaders } from "@/lib/tablet-counter";
 import { canSettleCounter } from "@/lib/tablet-scene";
 import { orderStatusLabel, type OrderStatus } from "@/domain/order";
 import { DemoBadge } from "@/components/ui/demo-badge";
@@ -25,9 +25,11 @@ export default function TabletOrdersPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load() {
+    if (!session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     setLoading(true);
     try {
-      const response = await fetch("/api/orders", { cache: "no-store" });
+      const response = await fetch("/api/orders", { cache: "no-store", headers });
       const body = (await response.json()) as { ok?: boolean; value?: OrderRow[]; error?: { message?: string } };
       if (!response.ok || !body.ok) {
         setError(body.error?.message || "现场订单没有读到。");
@@ -43,11 +45,12 @@ export default function TabletOrdersPage() {
   }
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/orders", { signal: controller.signal, cache: "no-store" });
+        const response = await fetch("/api/orders", { signal: controller.signal, cache: "no-store", headers });
         const body = (await response.json()) as { ok?: boolean; value?: OrderRow[]; error?: { message?: string } };
         if (!response.ok || !body.ok) {
           setError(body.error?.message || "现场订单没有读到。");
@@ -62,14 +65,15 @@ export default function TabletOrdersPage() {
       }
     })();
     return () => controller.abort();
-  }, [session.phase]);
+  }, [session.phase, session.studioId]);
 
   async function confirm(orderId: string) {
-    if (busyId) return;
+    if (busyId || !session.studioId || !session.canUse("counter")) return;
+    const headers = counterStudioHeaders(session.studioId);
     setBusyId(orderId);
     setError(null);
     try {
-      const response = await fetch(`/api/orders/${orderId}/confirm`, { method: "POST" });
+      const response = await fetch(`/api/tablet/counter/orders/${orderId}/confirm`, { method: "POST", headers });
       const body = (await response.json()) as { ok?: boolean; error?: { message?: string } };
       if (!response.ok || !body.ok) {
         setError(body.error?.message || "确认失败。订单状态没有改成已收款。");
@@ -107,7 +111,7 @@ export default function TabletOrdersPage() {
               </span>
               <span className="flex items-center gap-2">
                 <span>{orderStatusLabel(order.status)}</span>
-                {order.status === "draft" && canSettleCounter(session.role) ? (
+                {order.status === "draft" && canSettleCounter(session.role) && session.canUse("counter") ? (
                   <button
                     type="button"
                     className="min-h-11 border border-border px-3"

@@ -341,22 +341,62 @@ describe("merchant catalogue authorization", () => {
   });
 });
 
+describe("explicit QR storefront", () => {
+  const allowed = { MP_WECHAT_STOREFRONT_ID: storefront.id, MP_PUBLIC_STOREFRONT_IDS: "partner-store,qa-hidden" };
+
+  it("forwards only the allowed storefront on public catalogue, trace, and verified WeChat login", async () => {
+    const { request, fetcher } = setup({
+      "/rest/v1/rpc/mp_read_public_trace": { productName: "Coffee", lotCode: "PACK-PARTNER", events: [] },
+      "/sns/jscode2session": { openid: "wx_verified" },
+      "/rest/v1/rpc/mp_issue_wechat_session": [{ account_id: "partner-customer", expires_at: session.expires_at }],
+    }, { ...allowed, WECHAT_APPID: "wx_test", WECHAT_APPSECRET: "secret_fixture" });
+    for (const path of [
+      "/catalog/products?storefront=unknown",
+      "/catalog/products?storefront=qa-hidden",
+      "/catalog/products?storefront=partner-store&storefront=store-1",
+    ]) expect((await request(path, "")).status).toBe(404);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await request("/catalog/products?storefront=partner-store", "")).status).toBe(200);
+    expect((await request(`/trace/${"a".repeat(22)}?storefront=partner-store`, "")).status).toBe(200);
+    expect((await request("/auth/wx-login?storefront=partner-store", "", "POST", { code: "fixture" })).status).toBe(200);
+    const scopedCalls = fetcher.mock.calls.filter(([url]) => /\/(mp_read_public_catalog|mp_read_public_trace|mp_issue_wechat_session)$/.test(url.pathname));
+    expect(scopedCalls).toHaveLength(3);
+    for (const [, init] of scopedCalls) expect(JSON.parse(String(init?.body)).p_storefront_id).toBe("partner-store");
+  });
+
+  it("denies commerce and refresh with credentials from another storefront", async () => {
+    const { request, fetcher } = setup({
+      "/rest/v1/mp_customer_sessions": [session],
+    }, allowed);
+    const response = await request("/orders?storefront=partner-store", mps);
+    expect(response.status).toBe(401);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const refresh = await request("/auth/refresh?storefront=partner-store", "", "POST", {
+      refreshToken: `mpr_${"b".repeat(32)}`,
+    });
+    expect(fetcher.mock.calls[1][0].searchParams.get("storefront_id")).toBe("eq.partner-store");
+    // PostgREST enforces this filter. The mock's unfiltered row must also fail closed.
+    expect(refresh.status).toBe(401);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("public lot trace", () => {
   const trace = "a".repeat(22);
-  it("looks up only a hash through the anonymous trace route", async () => {
+  it("binds the anonymous trace hash to the deployment storefront", async () => {
     const { request, fetcher } = setup({
       "/rest/v1/rpc/mp_read_public_trace": { productName: "Coffee", lotCode: "PACK-QA", events: [] },
-    });
+    }, { MP_WECHAT_STOREFRONT_ID: "store-1" });
     const response = await request("/trace/" + trace, "");
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
-      p_code_hash: createHash("sha256").update(trace).digest("hex"),
+      p_code_hash: createHash("sha256").update(trace).digest("hex"), p_storefront_id: "store-1",
     });
   });
 
   it("reports missing and invalid codes without an internal lookup for invalid tokens", async () => {
-    const { request, fetcher } = setup({ "/rest/v1/rpc/mp_read_public_trace": Response.json(null) });
+    const { request, fetcher } = setup({ "/rest/v1/rpc/mp_read_public_trace": Response.json(null) }, { MP_WECHAT_STOREFRONT_ID: "store-1" });
     expect((await request("/trace/" + trace, "")).status).toBe(404);
     expect((await request("/trace/internal-id", "")).status).toBe(404);
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -440,7 +480,7 @@ describe("shared limits for expensive public operations", () => {
   const rate = "/rest/v1/rpc/mp_claim_public_rate_slot";
 
   it("returns Retry-After without looking up the code after the trace budget is exhausted", async () => {
-    const { request, fetcher } = setup({ [rate]: { allowed: false, retryAfter: 12 } });
+    const { request, fetcher } = setup({ [rate]: { allowed: false, retryAfter: 12 } }, { MP_WECHAT_STOREFRONT_ID: "store-1" });
     const response = await request("/trace/" + "a".repeat(22), "");
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("12");
@@ -460,7 +500,7 @@ describe("shared limits for expensive public operations", () => {
   });
 
   it("fails closed if the shared limiter is unavailable", async () => {
-    const { request, fetcher } = setup({ [rate]: new Response("unavailable", { status: 503 }) });
+    const { request, fetcher } = setup({ [rate]: new Response("unavailable", { status: 503 }) }, { MP_WECHAT_STOREFRONT_ID: "store-1" });
     expect((await request("/trace/" + "a".repeat(22), "")).status).toBe(503);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });

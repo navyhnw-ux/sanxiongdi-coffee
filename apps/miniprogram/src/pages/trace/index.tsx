@@ -33,9 +33,9 @@ export default function TracePage() {
   const [openId, setOpenId] = useState("");
   const requestId = useRef(0);
 
-  const lookup = useCallback(async (raw: string) => {
+  const lookup = useCallback(async (raw: string, routeStorefront?: string) => {
     const id = ++requestId.current;
-    const parsed = readSceneToken(raw);
+    const parsed = readSceneToken(raw, routeStorefront);
     setStages(null);
     setExtras([]);
     setHeading("");
@@ -45,11 +45,11 @@ export default function TracePage() {
       setError(parsed.reason);
       return;
     }
-    setInput(parsed.token);
+    setInput(raw);
     setLoading(true);
     setError("");
     try {
-      const result = await api<PublicTrace>(`/api/mp/v1/trace/${encodeURIComponent(parsed.token)}`, { auth: false });
+      const result = await api<PublicTrace>(`/api/mp/v1/trace/${encodeURIComponent(parsed.token)}`, { auth: false, storefront: parsed.storefront });
       if (id !== requestId.current) return;
       const timeline = buildTraceTimeline(result.events ?? []);
       setHeading(result.productName || "咖啡批次档案");
@@ -66,9 +66,9 @@ export default function TracePage() {
 
   useEffect(() => {
     const initial = router.params.code || router.params.scene;
-    if (initial) void lookup(initial);
+    if (initial) void lookup(initial, router.params.storefront);
     return () => { requestId.current += 1; };
-  }, [lookup, router.params.code, router.params.scene]);
+  }, [lookup, router.params.code, router.params.scene, router.params.storefront]);
 
   async function scan() {
     try {
@@ -88,7 +88,7 @@ export default function TracePage() {
         <Text className="trace-code-label">短追溯码</Text>
         <Input className="input" value={input} placeholder="输入包装上的追溯码" onInput={(event) => setInput(event.detail.value)} />
         <Button className="btn" loading={loading} disabled={loading} onClick={() => void scan()}>打开相机扫码</Button>
-        <Button className="btn-secondary" loading={loading} disabled={loading} onClick={() => void lookup(input)}>查询这份档案</Button>
+        <Button className="btn-secondary" loading={loading} disabled={loading} onClick={() => void lookup(input, router.params.storefront)}>查询这份档案</Button>
       </View>
       {error ? <Text className="error">{error}</Text> : null}
       {heading ? <Text className="section-title">{heading}</Text> : null}

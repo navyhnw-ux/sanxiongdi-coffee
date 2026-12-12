@@ -55,9 +55,9 @@ export async function manageTracePublication(
     const codeHash = await hash(token);
     const publishedAt = await api.rpc<string>("mp_publish_batch_trace", { ...args, p_code_hash: codeHash });
     const snapshot = await api.rpc<{ lotCode?: string; productName?: string } | null>(
-      "mp_read_public_trace", { p_code_hash: codeHash },
+      "mp_read_public_trace", { p_code_hash: codeHash, p_storefront_id: storeId },
     ).catch(() => null);
-    return ok({ code: token, publishedAt, lotCode: snapshot?.lotCode, productName: snapshot?.productName });
+    return ok({ code: token, storefront: storeId, publishedAt, lotCode: snapshot?.lotCode, productName: snapshot?.productName });
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "";
     if (Object.hasOwn(failures, code)) return fail(code);

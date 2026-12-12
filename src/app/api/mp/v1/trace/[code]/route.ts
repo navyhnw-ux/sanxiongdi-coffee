@@ -54,7 +54,7 @@ function publicTrace(payload: unknown): PublicTrace | null {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ code: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const missing = () => jsonError("NOT_FOUND", "找不到已发布的咖啡档案，请核对包装追溯码。", 404);
   const unavailable = () => jsonError("TRACE_UNAVAILABLE", "咖啡档案服务暂不可用，请稍后重试。", 503);
@@ -64,8 +64,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ code: s
   const base = readMpCloudGatewayUrl();
   if (!base) return unavailable();
 
+  const scoped = new URL(req.url).searchParams.getAll("storefront");
+  if (scoped.length > 1 || (scoped.length === 1 && !/^[A-Za-z0-9_-]{1,96}$/.test(scoped[0]))) return missing();
+  const query = scoped.length === 1 ? `?storefront=${encodeURIComponent(scoped[0])}` : "";
   try {
-    const upstream = await fetch(`${base}/trace/${code}`, {
+    const upstream = await fetch(`${base}/trace/${code}${query}`, {
       headers: qaPublicReadHeaders(),
       cache: "no-store",
       redirect: "error",

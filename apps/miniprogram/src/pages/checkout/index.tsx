@@ -8,6 +8,7 @@ import { describePayment } from "../../domain/payment-copy";
 import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue } from "../../services/api";
 import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
+import { storefrontStorageKey } from "../../services/storefront";
 
 type CheckoutAttempt = {
   storageKey: string;
@@ -21,7 +22,7 @@ type CheckoutAttempt = {
 };
 
 function attemptStorageKey(accountId: string) {
-  return `mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`;
+  return storefrontStorageKey(`mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`);
 }
 
 function cartItems() {

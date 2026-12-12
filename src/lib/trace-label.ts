@@ -1,6 +1,6 @@
 import { create } from "qrcode";
 
-type LabelInput = { code: string; batch: string; product?: string };
+type LabelInput = { code: string; storefront?: string; batch: string; product?: string };
 
 function escapeText(value: string) {
   return value.replace(/[&<>"']/g, (character) =>
@@ -12,9 +12,11 @@ function fittingText(value: string, max: number) {
   return escapeText(characters.length > max ? characters.slice(0, max - 1).join("") + "…" : characters.join(""));
 }
 
-export function makeTraceLabel({ code, batch, product }: LabelInput) {
+export function makeTraceLabel({ code, storefront, batch, product }: LabelInput) {
   if (!/^[A-Za-z0-9_-]{22,32}$/.test(code)) throw new Error("追溯码格式无效");
-  const { modules } = create(code, { errorCorrectionLevel: "M" });
+  if (storefront !== undefined && !/^[A-Za-z0-9_-]{1,96}$/.test(storefront)) throw new Error("店铺编号无效");
+  const qrText = storefront ? `v3.${storefront}.${code}` : code;
+  const { modules } = create(qrText, { errorCorrectionLevel: "M" });
   const modulesWithMargin = modules.size + 8;
   const squares: string[] = [];
   for (let row = 0; row < modules.size; row += 1) {
@@ -36,6 +38,7 @@ export function makeTraceLabel({ code, batch, product }: LabelInput) {
     <text x="193" y="148" font-size="16" font-weight="600">${fittingText(batch, 13)}</text>
     <text x="193" y="184" font-size="14">在小程序追溯页扫码</text>
     <text x="193" y="213" font-size="11" font-family="monospace">${code}</text>
+    ${storefront ? `<text x="193" y="237" font-size="11">店铺 ${fittingText(storefront, 21)}</text>` : ""}
   </g>
 </svg>`;
 }

@@ -15,7 +15,7 @@ export default function TabletScanPage() {
   const [code, setCode] = useState("");
   const [buffer, setBuffer] = useState("");
   const [lastKeyAt, setLastKeyAt] = useState(0);
-  const [trace, setTrace] = useState<(PublicTrace & { code: string }) | null>(null);
+  const [trace, setTrace] = useState<(PublicTrace & { code: string; storefront?: string }) | null>(null);
   const [message, setMessage] = useState("扫码或输入追溯短码。购买页在小程序，这里不生成。");
   const [busy, setBusy] = useState(false);
   const [qrKind, setQrKind] = useState<"trace" | "product" | "order">("trace");
@@ -36,7 +36,8 @@ export default function TabletScanPage() {
     }
     setBusy(true);
     try {
-      const response = await fetch(`/api/mp/v1/trace/${encodeURIComponent(event.code)}`, { cache: "no-store" });
+      const query = event.storefront ? `?storefront=${encodeURIComponent(event.storefront)}` : "";
+      const response = await fetch(`/api/mp/v1/trace/${encodeURIComponent(event.code)}${query}`, { cache: "no-store" });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; value?: PublicTrace } | null;
       if (!response.ok || !body?.ok || !body.value) {
         setTrace(null);
@@ -45,6 +46,7 @@ export default function TabletScanPage() {
       }
       setTrace({
         code: event.code,
+        storefront: event.storefront,
         productName: body.value.productName,
         lotCode: body.value.lotCode,
         events: Array.isArray(body.value.events) ? body.value.events : [],
@@ -71,7 +73,7 @@ export default function TabletScanPage() {
       return;
     }
     try {
-      await printTraceLabel(preview, { code: job.code, batch: trace.lotCode, product: trace.productName });
+      await printTraceLabel(preview, { code: job.code, storefront: trace.storefront, batch: trace.lotCode, product: trace.productName });
     } catch {
       preview.close();
       setMessage("标签没有打开，请重新查询后再试。");

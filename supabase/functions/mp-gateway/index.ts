@@ -89,12 +89,11 @@ function publicAccount(id: string, nickname: string | null, preview: boolean) {
 }
 
 async function exchangeIdentity(
-  env: Env, fetchImpl: typeof fetch, code: string, nickname: unknown,
+  env: Env, fetchImpl: typeof fetch, code: string, nickname: unknown, storeId: string | undefined,
   claim: () => Promise<Response | null>,
 ): Promise<{ args: Record<string, unknown> } | { response: Response }> {
   const appId = env("WECHAT_APPID")?.trim();
   const appSecret = env("WECHAT_APPSECRET")?.trim();
-  const storeId = env("MP_WECHAT_STOREFRONT_ID")?.trim();
   if (!appId || !appSecret || !storeId || !storefrontId.test(storeId)) {
     return { response: error(503, "WX_LOGIN_NOT_CONFIGURED", "Staging 微信登录尚未配置") };
   }
@@ -200,9 +199,19 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
     const consumerRead = path === "/me" || commerce;
     if (!identityRead && !identityWrite && !commerce && !catalogRead && !merchantOrders && !merchantCatalog && !publicTrace && !traceLotId) return error(404, "NOT_FOUND", "此云端功能尚不可用");
 
-    // QA storefronts never expose catalogue or trace reads directly. The protected
-    // preview BFF supplies its own server-side credential after access control.
-    if ((catalogRead || publicTrace) && env("MP_WECHAT_STOREFRONT_ID")?.trim().startsWith("qa-")) {
+    const defaultStore = env("MP_WECHAT_STOREFRONT_ID")?.trim();
+    const requestedStores = url.searchParams.getAll("storefront");
+    const requestedStore = requestedStores[0];
+    const publicStores = (env("MP_PUBLIC_STOREFRONT_IDS") ?? "").split(",").map((id) => id.trim());
+    if ((catalogRead || publicTrace || consumerRead || identityWrite) && requestedStores.length > 0 &&
+        (requestedStores.length !== 1 || !storefrontId.test(requestedStore) ||
+          (requestedStore !== defaultStore && (requestedStore.startsWith("qa-") || !publicStores.includes(requestedStore))))) {
+      return error(404, "NOT_FOUND", "未找到此店铺");
+    }
+    const selectedStore = requestedStore ?? defaultStore;
+
+    // A QA-only deployment cannot serve public reads through another requested store.
+    if ((catalogRead || publicTrace) && (defaultStore?.startsWith("qa-") || selectedStore?.startsWith("qa-"))) {
       const secret = env("MP_QA_PUBLIC_READ_KEY");
       if (!secret || !/^[a-f0-9]{64}$/.test(secret)) {
         return error(503, "QA_READ_UNAVAILABLE", "测试店铺访问尚未配置");
@@ -224,27 +233,36 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
 
     try {
       if (publicTrace) {
+        if (!selectedStore || !storefrontId.test(selectedStore)) {
+          return error(503, "TRACE_UNAVAILABLE", "店铺追溯尚未配置");
+        }
         const api = dataApi(env, fetchImpl);
         const limited = await claimPublicRequest(api, "trace_lookup");
         if (limited) return limited;
         const trace = await api.rpc<unknown>("mp_read_public_trace", {
-          p_code_hash: await hashToken(publicTrace[1]),
+          p_code_hash: await hashToken(publicTrace[1]), p_storefront_id: selectedStore,
         });
         return trace
           ? ok(trace)
           : error(404, "NOT_FOUND", "找不到已发布的咖啡档案，请核对包装追溯码");
       }
       if (catalogRead) {
-        const storeId = env("MP_WECHAT_STOREFRONT_ID")?.trim();
-        if (!storeId || !storefrontId.test(storeId)) {
+        if (!selectedStore || !storefrontId.test(selectedStore)) {
           return error(503, "CATALOG_UNAVAILABLE", "店铺目录尚未配置");
         }
-        return await readPublicCatalog(url, catalogRead[1], dataApi(env, fetchImpl), storeId);
+        return await readPublicCatalog(url, catalogRead[1], dataApi(env, fetchImpl), selectedStore);
       }
       if (identityWrite) {
+        const api = dataApi(env, fetchImpl);
         if (path === "/auth/logout") {
-          const api = dataApi(env, fetchImpl);
-          await api.rpc<boolean>("mp_revoke_customer_session", { p_token_hash: await hashToken(token!) });
+          const tokenHash = await hashToken(token!);
+          if (requestedStore) {
+            const scope = await api.row<Session>("mp_customer_sessions", "storefront_id", {
+              token_hash: `eq.${tokenHash}`, storefront_id: `eq.${requestedStore}`, revoked_at: "is.null",
+            });
+            if (scope?.storefront_id !== requestedStore) return unauthorized();
+          }
+          await api.rpc<boolean>("mp_revoke_customer_session", { p_token_hash: tokenHash });
           return ok({ revoked: true });
         }
         const body = await readBody(request);
@@ -254,14 +272,21 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
           if (typeof body?.refreshToken !== "string" || !refreshToken.test(body.refreshToken)) {
             return error(401, "SESSION_EXPIRED", "刷新令牌无效");
           }
+          const refreshHash = await hashToken(body.refreshToken);
+          if (requestedStore) {
+            const scope = await api.row<Session>("mp_customer_sessions", "storefront_id", {
+              refresh_hash: `eq.${refreshHash}`, storefront_id: `eq.${requestedStore}`, revoked_at: "is.null",
+            });
+            if (scope?.storefront_id !== requestedStore) return unauthorized();
+          }
           name = "mp_rotate_customer_session";
-          args = { p_old_refresh_hash: await hashToken(body.refreshToken) };
+          args = { p_old_refresh_hash: refreshHash };
         } else {
           const code = typeof body?.code === "string" ? body.code.trim() : "";
           if (!/^[A-Za-z0-9_-]{1,128}$/.test(code)) return error(401, "WX_LOGIN_FAILED", "微信 code 格式无效");
           const exchange = await exchangeIdentity(
-            env, fetchImpl, code, body?.nickname,
-            () => claimPublicRequest(dataApi(env, fetchImpl), "wechat_code_exchange"),
+            env, fetchImpl, code, body?.nickname, selectedStore,
+            () => claimPublicRequest(api, "wechat_code_exchange"),
           );
           if ("response" in exchange) return exchange.response;
           name = "mp_issue_wechat_session";
@@ -270,7 +295,6 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
         const session = makeToken("mps");
         const nextRefresh = makeToken("mpr");
         const hashes = await Promise.all([hashToken(session), hashToken(nextRefresh)]);
-        const api = dataApi(env, fetchImpl);
         const rows = await api.rpc<IssuedAccount[]>(name, {
           ...args,
           ...(path === "/auth/refresh"
@@ -305,7 +329,8 @@ export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: ()
         if (!Number.isFinite(expiry) || expiry <= now()) {
           return error(401, "SESSION_EXPIRED", "登录已过期，请重新登录");
         }
-        if (!storefrontId.test(session.storefront_id)) return unauthorized();
+        if (!storefrontId.test(session.storefront_id) ||
+            (selectedStore && session.storefront_id !== selectedStore)) return unauthorized();
         const store = await activeStore(session.storefront_id);
         if (!store || store.studio_id !== session.studio_id || store.owner_id !== session.owner_id) {
           return unauthorized();

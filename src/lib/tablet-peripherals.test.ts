@@ -23,6 +23,9 @@ describe("平板外设解析", () => {
   it("追溯码、规格码和未知码分开", () => {
     expect(classifyScan("abCDEfghijklmnopqrstuv").kind).toBe("trace");
     expect(classifyScan("rock_blend_1_227")).toEqual({ kind: "sku", code: "rock_blend_1_227" });
+    expect(classifyScan("v3.partner-store.abCDEfghijklmnopqrstuv")).toEqual({
+      kind: "trace", code: "abCDEfghijklmnopqrstuv", storefront: "partner-store",
+    });
     expect(classifyScan("你好").kind).toBe("unknown");
   });
 

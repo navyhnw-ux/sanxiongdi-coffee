@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Publication = { publishedAt: string | null; code?: string; lotCode?: string; productName?: string };
+type Publication = { publishedAt: string | null; code?: string; storefront?: string; lotCode?: string; productName?: string };
 
 async function call(path: string, method: "GET" | "POST" | "DELETE", signal?: AbortSignal) {
   const response = await fetch(path, {
@@ -45,7 +45,7 @@ export function BatchTracePublication({ lotId }: { lotId: string }) {
     if (preview) preview.opener = null;
     try {
       const { makeTraceLabel } = await import("@/lib/trace-label");
-      const svg = makeTraceLabel({ code, batch: record?.lotCode ?? "见包装", product: record?.productName });
+      const svg = makeTraceLabel({ code, storefront: record?.storefront, batch: record?.lotCode ?? "见包装", product: record?.productName });
       const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
       if (preview) {
         const doc = preview.document;

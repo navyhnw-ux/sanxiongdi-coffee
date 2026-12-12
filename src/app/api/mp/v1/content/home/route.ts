@@ -18,7 +18,9 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
+  const storefront = url.searchParams.getAll("storefront");
   url.search = "?limit=6";
+  for (const id of storefront) url.searchParams.append("storefront", id);
   const upstream = await forwardConsumerRequest(backend.baseUrl, "/catalog/products", new Request(url));
   if (!upstream.ok) return upstream;
   const body = await upstream.json().catch(() => null) as { ok?: boolean; value?: { items?: unknown[] } } | null;

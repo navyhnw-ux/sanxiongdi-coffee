@@ -44,12 +44,14 @@ export function parseScaleLine(line: string): ScaleReading | null {
 }
 
 export type ScannerEvent =
-  | { kind: "trace"; code: string }
+  | { kind: "trace"; code: string; storefront?: string }
   | { kind: "sku"; code: string }
   | { kind: "unknown"; code: string };
 
 export function classifyScan(code: string): ScannerEvent {
   const value = code.trim();
+  const scoped = /^v3\.([A-Za-z0-9_-]{1,96})\.([A-Za-z0-9_-]{22,32})$/.exec(value);
+  if (scoped) return { kind: "trace", code: scoped[2], storefront: scoped[1] };
   if (/^[A-Za-z0-9_-]{22,32}$/.test(value)) return { kind: "trace", code: value };
   if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(value)) return { kind: "sku", code: value };
   return { kind: "unknown", code: value };
@@ -122,7 +124,7 @@ export async function streamScaleReadings(
 /** Supplies a validated trace label to the system print dialog. */
 export async function printTraceLabel(
   target: Window,
-  label: { code: string; batch: string; product: string },
+  label: { code: string; storefront?: string; batch: string; product: string },
   print: () => void = () => target.print(),
 ) {
   const { makeTraceLabel } = await import("./trace-label");

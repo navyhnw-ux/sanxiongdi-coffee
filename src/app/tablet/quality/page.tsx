@@ -8,6 +8,7 @@ import type { QualityStatus } from "@/domain/types";
 import { TabletGate, useTabletSession } from "@/components/tablet/tablet-session";
 import { TabletAlert, TabletEmpty, TabletSkeleton } from "@/components/tablet/tablet-states";
 import { DemoBadge } from "@/components/ui/demo-badge";
+import { counterStudioHeaders } from "@/lib/tablet-counter";
 
 type Row = {
   session: {
@@ -38,11 +39,12 @@ export default function TabletQualityPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/cupping-sessions", { signal: controller.signal, cache: "no-store" });
+        const response = await fetch("/api/cupping-sessions", { signal: controller.signal, cache: "no-store", headers });
         const body = (await response.json()) as { ok?: boolean; value?: Row[]; error?: { message?: string } };
         if (!response.ok || !body.ok) {
           setError(body.error?.message || "杯测没有读到。");
@@ -57,7 +59,7 @@ export default function TabletQualityPage() {
       }
     })();
     return () => controller.abort();
-  }, [session.phase, reloadKey]);
+  }, [session.phase, session.studioId, reloadKey]);
 
   return (
     <TabletGate>

@@ -175,5 +175,10 @@ describe("scene token", () => {
     assert.equal(readSceneToken(`{"lot":"${token}"}`).ok, false);
     assert.equal(readSceneToken("a".repeat(40)).ok, false);
     assert.equal(readSceneToken("scene=short").ok, false);
+    assert.deepEqual(readSceneToken(`v3.partner-store.${token}`), { ok: true, token, storefront: "partner-store" });
+    assert.deepEqual(readSceneToken(`https://tbcoffeeos.com/t?code=${token}&storefront=partner-store`),
+      { ok: true, token, storefront: "partner-store" });
+    assert.equal(readSceneToken(`v3.partner-store.${token}`, "wrong").ok, false);
+    assert.equal(readSceneToken(`https://tbcoffeeos.com/t?code=${token}&storefront=one&storefront=two`).ok, false);
   });
 });
