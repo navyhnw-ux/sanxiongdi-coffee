@@ -89,6 +89,7 @@ function main() {
   const planned = (file) => file.includes("r82_") || [
     "20261208130428_authentication_v2.sql",
     "20261210073650_workspace_membership.sql",
+    "20261212134430_authentication_v3.sql",
   ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));
