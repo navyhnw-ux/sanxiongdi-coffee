@@ -12,6 +12,7 @@ export type MemberGuardCode =
   | "INVALID_INPUT"
   | "FORBIDDEN"
   | "OWNER_REQUIRED"
+  | "OWNER_TRANSFER_REQUIRED"
   | "NOT_FOUND"
   | "UPDATE_REJECTED";
 
@@ -127,6 +128,14 @@ export function decideMemberMutation(input: {
       message: "管理只能调整烘豆师和只读成员。",
     };
   }
+  if (grantingOwner && !touchingOwnerRow) {
+    return {
+      ok: false,
+      httpStatus: 403,
+      code: "OWNER_TRANSFER_REQUIRED",
+      message: "请使用工作室所有权转移。",
+    };
+  }
   return { ok: true };
 }
 
@@ -188,6 +197,9 @@ export function mapMemberWriteError(message: string): MemberGuardDenial {
   const raw = message.toUpperCase();
   if (raw.includes("LAST_OWNER")) {
     return { ok: false, httpStatus: 403, code: "OWNER_REQUIRED", message: "至少须保留一位有效 Owner。" };
+  }
+  if (raw.includes("OWNER_TRANSFER_REQUIRED")) {
+    return { ok: false, httpStatus: 403, code: "OWNER_TRANSFER_REQUIRED", message: "请使用工作室所有权转移。" };
   }
   if (raw.includes("OWNER_REQUIRED")) {
     return {

@@ -80,6 +80,7 @@ function AcceptInner() {
             {token && <button className="min-h-11 px-3 text-text-secondary" type="button"
               onClick={() => void respond("decline")}>拒绝邀请</button>}
             <Link
+              prefetch={false}
               href={token ? `/login?invite=${encodeURIComponent(token)}` : "/login"}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),

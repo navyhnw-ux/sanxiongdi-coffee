@@ -53,6 +53,11 @@ describe("H1 成员兼容纯函数（无数据库、无 HTTP）", () => {
     ).toBe(true);
   });
 
+  it("工作室 owner 只能通过所有权转移操作授予 owner", () => {
+    expect(decideMemberMutation({ actorRole: "owner", targetRole: "manager", nextRole: "owner" }))
+      .toMatchObject({ ok: false, code: "OWNER_TRANSFER_REQUIRED" });
+  });
+
   it("viewer、roaster、空成员和 staff 都不能改成员", () => {
     for (const actorRole of ["viewer", "roaster", null, "staff"]) {
       const decision = decideMemberMutation({
