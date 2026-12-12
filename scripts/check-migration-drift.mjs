@@ -40,6 +40,7 @@ const CANONICAL_FILES = [
   "20261207152720_studio_order_create_idempotency.sql",
   "20261208130428_authentication_v2.sql",
   "20261210073650_workspace_membership.sql",
+  "20261212134430_authentication_v3.sql",
 ];
 
 /**
