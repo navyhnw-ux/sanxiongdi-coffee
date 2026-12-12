@@ -66,6 +66,10 @@ export function MembersView() {
         setError(invitesResult.error?.message ?? "无法加载邀请。");
         return;
       }
+      if (invitesResult.value.studioId !== studio.id) {
+        setError("工作室已切换，请刷新页面后重试。");
+        return;
+      }
       setInvites((invitesResult.value.invites ?? []).filter(
         (invite: { accepted_at?: string; revoked_at?: string; declined_at?: string }) =>
           !invite.accepted_at && !invite.revoked_at && !invite.declined_at,
@@ -369,7 +373,7 @@ export function MembersView() {
                       复制链接
                     </button>
                   ) : null}
-                  {manage && mode !== "local" ? (
+                  {manage ? (
                     <button type="button" disabled={busy} className="min-h-10 px-2 text-sm"
                       onClick={() => void updateInvite(inv.id, true)}>重新发送</button>
                   ) : null}
