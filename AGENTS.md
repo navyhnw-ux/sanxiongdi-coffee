@@ -16,3 +16,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 改动前检查工作区和上游分支。通过独立分支和 PR 开发，保留 Web 工作台。生产数据库、旧官网 tbcoffee、正式域名及 main 合并需单独授权。
 - 已应用的迁移保留其版本名。运行 npm run check:migrations，应用迁移前单独核对目标项目及远程迁移历史。
 - 提交前运行相关 lint、typecheck、test 及构建。用 Staging 测试账号验证 iPad 业务和小程序云端流程。
+
+## 经营数据安全
+
+涉及工作室身份、权限、迁移、缓存或导出时，遵循 [多租户权限](/docs/architecture/multi-tenant-security.md)。使用已验证身份和实时成员关系检查 `studio_id`，在隔离环境验证数据库约束及跨工作室拒绝路径。
