@@ -20,6 +20,8 @@ import {
 } from "@/lib/tablet-follow";
 import { clearTabletStaticCaches, TabletPwaStatus } from "./tablet-pwa";
 import type { StudioRole } from "@/lib/studio-roles";
+import { loginHref } from "@/lib/login-flow";
+import { counterStudioHeaders } from "@/lib/tablet-counter";
 import { cn } from "@/lib/utils";
 import {
   TabletAlert,
@@ -28,6 +30,13 @@ import {
   TabletStatusBoard,
 } from "./tablet-states";
 import { ROLE_LABEL } from "@/lib/studio-roles";
+import {
+  canOpenAdmin,
+  defaultTabletScene,
+  isTabletScene,
+  tabletNav,
+  type TabletScene,
+} from "@/lib/tablet-scene";
 
 export type TabletMembership = {
   studioId: string;
@@ -53,6 +62,8 @@ type Phase =
   | "forbidden"
   | "ready";
 
+type TabletCapability = "coreWrite" | "counter";
+
 type SessionValue = {
   phase: Phase;
   role: StudioRole | null;
@@ -62,10 +73,13 @@ type SessionValue = {
   memberships: TabletMembership[];
   batches: TabletBatch[];
   online: boolean;
+  canUse: (capability: TabletCapability) => boolean;
   lastSuccessAt: string | null;
   lastDataAt: string | null;
   stale: boolean;
   errorMessage: string | null;
+  scene: TabletScene;
+  setScene: (scene: TabletScene) => void;
   switchStudio: (studioId: string) => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -76,9 +90,10 @@ type JsonResult =
   | { ok: true; value: unknown }
   | { ok: false; error?: { code?: string; message?: string } };
 
-async function getJson(url: string): Promise<{ status: number; body: JsonResult }> {
-  const response = await fetch(url, { method: "GET", cache: "no-store" });
-  const body = (await response.json()) as JsonResult;
+async function getJson(url: string, studioId?: string): Promise<{ status: number; body: JsonResult }> {
+  const headers = studioId ? counterStudioHeaders(studioId) : undefined;
+  const response = await fetch(url, { method: "GET", cache: "no-store", headers });
+  const body = (await response.json().catch(() => ({ ok: false }))) as JsonResult;
   return { status: response.status, body };
 }
 
@@ -112,23 +127,32 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
   const [memberships, setMemberships] = useState<TabletMembership[]>([]);
   const [batches, setBatches] = useState<TabletBatch[]>([]);
   const [online, setOnline] = useState(true);
+  const [entitlement, setEntitlement] = useState<{
+    studioId: string;
+    capabilities: Record<TabletCapability, boolean>;
+  } | null>(null);
   const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null);
   const [lastDataAt, setLastDataAt] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [scene, setSceneState] = useState<TabletScene>("roast");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const phaseRef = useRef(phase);
+  const contextVersion = useRef(0);
+  const switching = useRef(false);
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
 
-  const loadBatches = useCallback(async (keepPrevious = false) => {
+  const loadBatches = useCallback(async (expectedStudio: string, version: number, keepPrevious = false) => {
     let status = 0;
     let body: JsonResult;
     try {
-      const result = await getJson("/api/roast-batches");
+      const result = await getJson("/api/roast-batches", expectedStudio);
+      if (version !== contextVersion.current) return;
       status = result.status;
       body = result.body;
     } catch {
+      if (version !== contextVersion.current) return;
       if (!keepPrevious) {
         setPhase("error");
         setBatches([]);
@@ -139,6 +163,11 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     if (!body.ok) {
       if (isRevokedRead(status)) {
         setRole(null);
+        setStudioId(null);
+        setStudioName(null);
+        setEntitlement(null);
+        setLastSuccessAt(null);
+        setLastDataAt(null);
         setBatches([]);
         setPhase(status === 401 ? "unauthenticated" : status === 403 ? "forbidden" : "pick");
         setErrorMessage(body.error?.message ?? "当前身份不能再查看这些批次");
@@ -160,7 +189,14 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     setErrorMessage(null);
   }, []);
 
-  const loadContext = useCallback(async () => {
+  const canUse = useCallback(
+    (capability: TabletCapability) => Boolean(
+      studioId && entitlement?.studioId === studioId && entitlement.capabilities[capability] === true,
+    ),
+    [entitlement, studioId],
+  );
+
+  const loadContext = useCallback(async (version: number) => {
     setErrorMessage(null);
     const [membershipResult, syncResult, activeResult] = await Promise.all([
       getJson("/api/studio/memberships"),
@@ -168,6 +204,7 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       getJson("/api/studio/active"),
     ]);
 
+    if (version !== contextVersion.current) return;
     let listed: TabletMembership[] = [];
     if (membershipResult.body.ok) {
       const value = membershipResult.body.value as {
@@ -231,17 +268,35 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
     setRole(active.role);
     const named = listed.find((item) => item.studioId === active.studioId);
     setStudioName(named?.name ?? "当前工作室");
-    await loadBatches();
+    try {
+      const { body } = await getJson("/api/studio/membership");
+      if (version !== contextVersion.current) return;
+      if (!body.ok) {
+        setEntitlement(null);
+      } else {
+        const membership = body.value as { studioId?: string; capabilities?: Record<TabletCapability, boolean> };
+        setEntitlement(membership.studioId === active.studioId && membership.capabilities
+          ? { studioId: active.studioId, capabilities: membership.capabilities }
+          : null);
+      }
+    } catch {
+      if (version !== contextVersion.current) return;
+      setEntitlement(null);
+    }
+    await loadBatches(active.studioId, version);
   }, [loadBatches]);
 
   const refresh = useCallback(async () => {
+    if (switching.current) return;
+    const version = ++contextVersion.current;
     if (phaseRef.current !== "ready") {
       setPhase("loading");
       setErrorMessage(null);
     }
     try {
-      await loadContext();
+      await loadContext(version);
     } catch {
+      if (version !== contextVersion.current) return;
       setPhase("error");
       setErrorMessage("网络断开或服务无响应");
     }
@@ -271,35 +326,72 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== "ready") return;
+    if (phase !== "ready" || !studioId) return;
     const timer = window.setInterval(() => {
+      if (switching.current) return;
       setNowMs(Date.now());
-      void loadBatches(true);
+      void loadBatches(studioId, contextVersion.current, true);
     }, TABLET_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [phase, loadBatches]);
+  }, [phase, studioId, loadBatches]);
 
-  const switchStudio = useCallback(
-    async (nextStudioId: string) => {
-      setPhase("loading");
-      setErrorMessage(null);
+  const setScene = useCallback((next: TabletScene) => {
+    setSceneState(next);
+    try {
+      sessionStorage.setItem("tablet-scene", next);
+    } catch {
+      /* 无本地存储时只保留本次选择 */
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const stored = sessionStorage.getItem("tablet-scene");
+        if (isTabletScene(stored)) {
+          setSceneState(stored);
+          return;
+        }
+      } catch {
+        /* 读取失败时用角色默认场景 */
+      }
+      if (role) setSceneState(defaultTabletScene(role));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [role]);
+
+  const switchStudio = useCallback(async (nextStudioId: string) => {
+    if (switching.current || nextStudioId === studioId) return;
+    switching.current = true;
+    contextVersion.current += 1;
+    setPhase("loading");
+    setRole(null);
+    setStudioId(null);
+    setStudioName(null);
+    setEntitlement(null);
+    setBatches([]);
+    setLastSuccessAt(null);
+    setLastDataAt(null);
+    setErrorMessage(null);
+    try {
       await clearTabletStaticCaches();
       const response = await fetch("/api/studio/active", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ studioId: nextStudioId }),
       });
-      const body = (await response.json()) as JsonResult;
+      const body = (await response.json().catch(() => ({ ok: false }))) as JsonResult;
       if (!response.ok || !body.ok) {
-        setPhase("error");
-        setRole(null);
-        setErrorMessage(body.ok ? "切换失败" : body.error?.message ?? "切换失败");
-        return;
+        throw new Error(body.ok ? "切换失败" : body.error?.message ?? "切换失败");
       }
-      await refresh();
-    },
-    [refresh],
-  );
+      // A navigation rebuilds server props and releases peripheral connections.
+      window.location.assign("/tablet/home");
+    } catch (error) {
+      switching.current = false;
+      setPhase("error");
+      setErrorMessage(error instanceof Error ? error.message : "切换失败");
+    }
+  }, [studioId]);
 
   const stale = isStaleSnapshot(lastSuccessAt, nowMs);
   const value = useMemo<SessionValue>(
@@ -312,10 +404,13 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       memberships,
       batches,
       online,
+      canUse,
       lastSuccessAt,
       lastDataAt,
       stale,
       errorMessage,
+      scene,
+      setScene,
       switchStudio,
       refresh,
     }),
@@ -328,10 +423,13 @@ export function TabletSessionProvider({ children }: { children: React.ReactNode 
       memberships,
       batches,
       online,
+      canUse,
       lastSuccessAt,
       lastDataAt,
       stale,
       errorMessage,
+      scene,
+      setScene,
       switchStudio,
       refresh,
     ],
@@ -348,49 +446,75 @@ export function useTabletSession() {
   return value;
 }
 
-const LINKS = [
-  { href: "/tablet/home", label: "首页" },
-  { href: "/tablet/batches", label: "批次" },
-  { href: "/tablet/roast", label: "烘焙" },
-  { href: "/tablet/inventory", label: "库存" },
-  { href: "/tablet/packaging", label: "包装" },
-  { href: "/tablet/preorders", label: "预烘焙" },
-];
-
-export function TabletFrame({ children }: { children: React.ReactNode }) {
+function TabletChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const session = useTabletSession();
+  const links = tabletNav(session.scene, session.role);
   return (
-    <TabletSessionProvider>
-      <div className="tablet-shell flex min-h-dvh flex-col bg-background text-foreground">
-        <header className="tablet-topbar">
-          <div className="tablet-brand">
-            <span className="tablet-brand-mark">3B</span>
-            <div>
-              <p className="tablet-brand-name">THREE BROTHERS COFFEE</p>
-              <p className="tablet-brand-sub">ROASTERY WORKSPACE</p>
-            </div>
-          </div>
-          <div className="tablet-topbar-meta">
-            <span className="tablet-mode-label">iPad 工作台</span>
-            <TabletPwaStatus />
-          </div>
-        </header>
+    <div className="tablet-shell min-h-dvh bg-background text-foreground">
+      <header className="tablet-topbar">
+        <div className="tablet-brand">
+          <span className="tablet-brand-mark">3B</span>
+          <p className="tablet-brand-name">三兄弟咖啡</p>
+        </div>
+        <div className="tablet-scene" role="group" aria-label="工作场景">
+          <button
+            type="button"
+            className={session.scene === "roast" ? "is-active" : ""}
+            aria-pressed={session.scene === "roast"}
+            onClick={() => session.setScene("roast")}
+          >
+            烘焙师
+          </button>
+          <button
+            type="button"
+            className={session.scene === "floor" ? "is-active" : ""}
+            aria-pressed={session.scene === "floor"}
+            onClick={() => session.setScene("floor")}
+          >
+            店员
+          </button>
+          {canOpenAdmin(session.role) ? (
+            <button
+              type="button"
+              className={session.scene === "admin" ? "is-active" : ""}
+              aria-pressed={session.scene === "admin"}
+              onClick={() => session.setScene("admin")}
+            >
+              管理
+            </button>
+          ) : null}
+        </div>
+        <div className="tablet-topbar-meta">
+          {session.phase === "ready" && session.memberships.length > 1 ? (
+            <label className="flex items-center gap-2 text-sm">
+              <span>工作室</span>
+              <select
+                className="min-h-11 min-w-28 rounded-lg border border-border bg-bg-elevated px-2"
+                value={session.studioId ?? ""}
+                onChange={(event) => void session.switchStudio(event.target.value)}
+              >
+                {session.memberships.map((member) => (
+                  <option key={member.studioId} value={member.studioId}>{member.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <TabletPwaStatus />
+        </div>
+      </header>
+      <div className="tablet-body">
         <nav className="tablet-nav" aria-label="平板导航">
-          {LINKS.map((link) => {
+          {links.map((link) => {
             const active =
               link.href === "/tablet/home"
-                ? pathname === "/tablet" ||
-                  pathname === "/tablet/" ||
-                  pathname === "/tablet/home"
+                ? pathname === "/tablet" || pathname === "/tablet/" || pathname === "/tablet/home"
                 : pathname.startsWith(link.href);
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={cn(
-                  "tablet-nav-link",
-                  active ? "is-active" : "",
-                )}
+                className={cn("tablet-nav-link", active ? "is-active" : "")}
                 aria-current={active ? "page" : undefined}
               >
                 {link.label}
@@ -398,15 +522,22 @@ export function TabletFrame({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <main className="tablet-main">
-          {children}
-        </main>
+        <main className="tablet-main">{children}</main>
       </div>
+    </div>
+  );
+}
+
+export function TabletFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <TabletSessionProvider>
+      <TabletChrome>{children}</TabletChrome>
     </TabletSessionProvider>
   );
 }
 
 export function TabletGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const session = useTabletSession();
   const connection =
     session.phase === "unconfigured"
@@ -450,14 +581,14 @@ export function TabletGate({ children }: { children: React.ReactNode }) {
         <TabletAlert
           tone="info"
           title="未连接云端"
-          body="还没有云端会话。连接并登录后才能查看跟随数据。这里不会显示炉温。"
+          body="还没有云端会话。连接并登录后才能查看这个工作室的生产和库存。"
         />
       ) : null}
       {session.phase === "unauthenticated" ? (
         <section className="flex flex-col gap-3">
-          <TabletAlert tone="warning" title="未登录" body="请先登录后再查看跟随数据。" />
+          <TabletAlert tone="warning" title="未登录" body="请先登录后再使用工作台。" />
           <Link
-            href="/login?next=/tablet/home"
+            href={loginHref(pathname || "/tablet/home")}
             className="flex min-h-11 items-center justify-center rounded-lg bg-primary text-primary-foreground"
           >
             去登录
@@ -520,7 +651,7 @@ export function TabletGate({ children }: { children: React.ReactNode }) {
             <TabletAlert
               tone="warning"
               title="网络断开"
-              body="当前没有网络。已显示的数字不是最新炉温。"
+              body="当前没有网络。已显示的内容不是最新，未确认的写入不会记成成功。"
             />
           ) : null}
           {session.stale ? (

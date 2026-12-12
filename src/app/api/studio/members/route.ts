@@ -1,3 +1,4 @@
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
 import { isMiniProgramAuthorization } from "@/domain/mp/access";
 import { demoMembers, demoStudioMeta } from "@/data/studio-demo";
@@ -8,9 +9,10 @@ import {
   parseMemberPatchBody,
   rejectUnappliedUpdate,
 } from "@/lib/h1-member-compat";
-import { resolveActiveMembership } from "@/lib/active-studio-context";
+import { jsonError } from "@/lib/api";
+import { parseActiveStudioId } from "@/lib/active-studio";
+import { verifiedActiveStudio } from "@/lib/studio-auth-v3";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { StudioRole } from "@/lib/studio-roles";
 
 function rejectConsumerSession(request?: Request) {
@@ -27,7 +29,7 @@ function rejectConsumerSession(request?: Request) {
 export async function GET(request?: Request) {
   const rejected = rejectConsumerSession(request);
   if (rejected) return rejected;
-  if (!isSupabaseConfigured()) {
+  if (process.env.NODE_ENV !== "production" && !isSupabaseConfigured()) {
     return NextResponse.json({
       ok: true,
       value: {
@@ -38,24 +40,9 @@ export async function GET(request?: Request) {
     });
   }
 
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: { code: "UNAUTHENTICATED", message: "未登录" } },
-      { status: 401 },
-    );
-  }
-
-  const active = await resolveActiveMembership(supabase, user.id);
-  if (!active.ok) {
-    return NextResponse.json(
-      { ok: false, error: { code: active.code, message: active.message } },
-      { status: active.httpStatus },
-    );
-  }
+  const context = await verifiedActiveStudio();
+  if (!context.ok) return context.response;
+  const { supabase, active } = context;
 
   const { data: members, error } = await supabase
     .from("studio_members")
@@ -66,7 +53,7 @@ export async function GET(request?: Request) {
 
   if (error) {
     return NextResponse.json(
-      { ok: false, error: { code: "QUERY_FAILED", message: error.message } },
+      { ok: false, error: { code: "QUERY_FAILED", message: "暂时无法读取成员，请重试。" } },
       { status: 400 },
     );
   }
@@ -89,36 +76,20 @@ export async function GET(request?: Request) {
       })),
       mode: "cloud",
     },
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PATCH(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: { code: "FORBIDDEN", message: "请求来源无效。" } }, { status: 403 });
+  }
   const rejected = rejectConsumerSession(request);
   if (rejected) return rejected;
-  const body = (await request.json()) as {
-    memberId?: string;
-    role?: string;
-    status?: string;
-  };
-
-  if (!isSupabaseConfigured()) {
-    return NextResponse.json({
-      ok: true,
-      value: { ...body, mode: "local" },
-    });
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return jsonError("INVALID_INPUT", "成员变更内容无效。");
+  if (process.env.NODE_ENV !== "production" && !isSupabaseConfigured()) {
+    return NextResponse.json({ ok: true, value: { ...body, mode: "local" } });
   }
-
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: { code: "UNAUTHENTICATED", message: "未登录" } },
-      { status: 401 },
-    );
-  }
-
   const parsed = parseMemberPatchBody(body);
   if (!parsed.ok) {
     return NextResponse.json(memberErrorBody(parsed), {
@@ -126,16 +97,24 @@ export async function PATCH(request: Request) {
     });
   }
 
+  const context = await verifiedActiveStudio();
+  if (!context.ok) return context.response;
+  const { supabase, active } = context;
+  if (body.studioId != null &&
+    (typeof body.studioId !== "string" || parseActiveStudioId(body.studioId) !== active.studioId)) {
+    return jsonError("STUDIO_CHANGED", "当前工作室已切换，请刷新后重试。", 409);
+  }
   const { data: target, error: targetError } = await supabase
     .from("studio_members")
     .select("id, studio_id, role, status")
     .eq("id", parsed.memberId)
+    .eq("studio_id", active.studioId)
     .maybeSingle();
   if (targetError) {
     return NextResponse.json(
       {
         ok: false,
-        error: { code: "QUERY_FAILED", message: targetError.message },
+        error: { code: "QUERY_FAILED", message: "暂时无法读取成员，请重试。" },
       },
       { status: 400 },
     );
@@ -150,22 +129,8 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { data: actor, error: actorError } = await supabase
-    .from("studio_members")
-    .select("role")
-    .eq("studio_id", target.studio_id)
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .maybeSingle();
-  if (actorError) {
-    return NextResponse.json(
-      { ok: false, error: { code: "QUERY_FAILED", message: actorError.message } },
-      { status: 400 },
-    );
-  }
-
   const decision = decideMemberMutation({
-    actorRole: actor?.role,
+    actorRole: active.role,
     targetRole: String(target.role ?? ""),
     nextRole: parsed.role,
     nextStatus: parsed.status,
@@ -184,9 +149,13 @@ export async function PATCH(request: Request) {
     .from("studio_members")
     .update(patch)
     .eq("id", parsed.memberId)
+    .eq("studio_id", active.studioId)
     .select("id, role, status")
     .maybeSingle();
 
+  if (error?.message === "MEMBER_LIMIT") {
+    return jsonError("MEMBER_LIMIT", "该工作室成员额度已满。", 409);
+  }
   if (error) {
     const mapped = mapMemberWriteError(error.message);
     return NextResponse.json(memberErrorBody(mapped), {

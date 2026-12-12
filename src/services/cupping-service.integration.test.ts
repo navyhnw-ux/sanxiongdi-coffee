@@ -28,6 +28,13 @@ import {
 } from "./cupping-service";
 import { createExperiment } from "./experiment-service";
 
+import { LOCAL_OWNER_ID } from "@/lib/owner";
+import { releaseFinishedLotQuality } from "./commerce-service";
+import { ensureDemoRecipeCatalog } from "./recipe-service";
+import { runPackagingProduction } from "./production-service";
+import { traceFinishedLotLineage } from "./trace-service";
+import { RetailLedger } from "./mp/retail-ledger";
+
 function seedCompletedRoast(db = openMemoryDatabase(), suffix = "A") {
   const supplier = createSupplier(db, { name: `Cup Seed ${suffix}` });
   if (!supplier.ok) throw new Error("supplier");
@@ -222,4 +229,74 @@ describe("cupping + quality + experiment integration", () => {
     expect(exp.value.experiment.primaryVariableName).toBe("charge_temp");
     expect(exp.value.variables.filter((v) => v.isPrimary)).toHaveLength(1);
   });
+});
+
+it("reconciles one synthetic batch from green receipt through consumer sale and shipment", () => {
+  const { db, batchId, roastedLotId } = seedCompletedRoast();
+  try {
+    ensureDefaultCuppingTemplate(db);
+    const cup = createCuppingSession(db, { roastedLotId });
+    if (!cup.ok) throw Error(cup.error.message);
+    expect(saveCuppingDraft(db, {
+      sessionId: cup.value.id,
+      cupperName: "RC QA",
+      scores: [{ attributeKey: "flavor", score: 8 }],
+      observations: [],
+    }).ok).toBe(true);
+    expect(submitCuppingSession(db, {
+      sessionId: cup.value.id,
+      qualityDecision: "released",
+      confirmInventoryQualityChange: true,
+    }).ok).toBe(true);
+
+    ensureDemoRecipeCatalog(db);
+    const bom = db.prepare(`SELECT b.id, s.id AS sku_id, s.product_id
+      FROM packaging_boms b JOIN skus s ON s.id = b.sku_id WHERE s.code = 'SKU-DEMO-227'`)
+      .get() as { id: string; sku_id: string; product_id: string };
+    const pack = runPackagingProduction(db, {
+      packagingBomId: bom.id, roastedLotId, title: "RC QA", targetBags: 4, goodBags: 4,
+      roastedUnitCostPerGramMinor: 10, idempotencyKey: "rc-pack-01",
+    });
+    if (!pack.ok) throw Error(pack.error.message);
+    const finishedId = pack.value.outputs[0]?.finishedLotId;
+    if (!finishedId) throw Error("missing finished lot");
+    expect(pack.value.run.totalCostMinor).toBe(9400);
+    const ledger = new RetailLedger(db, {
+      studioId: "rc-local", ownerId: LOCAL_OWNER_ID, storefrontId: "rc-local", slug: "rc-local",
+    }, { rateLimit: false });
+    expect(ledger.bindCatalogSku({ mpSkuId: "rock_blend_1_227", productId: bom.product_id, skuId: bom.sku_id }).ok).toBe(true);
+    const buyer = ledger.loginPreview({ previewSubject: "rc-buyer" }, "127.0.0.1");
+    if (!buyer.ok) throw Error(buyer.error.message);
+    const auth = `Bearer ${buyer.value.session}`;
+    const address = ledger.createAddress(auth, {
+      name: "合成收件人", phone: "13800138000", province: "上海市", city: "上海市",
+      district: "徐汇区", detail: "合成地址", isDefault: true,
+    }, "rc-address-01");
+    if (!address.ok) throw Error(address.error.message);
+    const payload = {
+      items: [{ skuId: "rock_blend_1_227", quantity: 2 }],
+      addressId: address.value.address.id, expectedTotalMinor: 9160,
+    };
+    expect(ledger.createOrder(auth, payload, "rc-order-pending").ok).toBe(false);
+    expect(releaseFinishedLotQuality(db, finishedId).ok).toBe(true);
+    const order = ledger.createOrder(auth, payload, "rc-order-01");
+    if (!order.ok) throw Error(order.error.message);
+    const replay = ledger.createOrder(auth, payload, "rc-order-01");
+    expect(replay.ok && replay.value.order.id).toBe(order.value.order.id);
+    expect(order.value.order.paymentStatus).toBe("offline_pending");
+    expect(ledger.advance(order.value.order.id, "已接单").ok).toBe(true);
+    const ship = { carrierName: "合成承运商", trackingNumber: "RC-QA-01" };
+    expect(ledger.ship(order.value.order.id, ship, "rc-ship-01").ok).toBe(true);
+    const shipReplay = ledger.ship(order.value.order.id, ship, "rc-ship-01");
+    expect(shipReplay.ok && shipReplay.value.idempotent).toBe(true);
+    expect(db.prepare(`SELECT on_hand_bags, released_bags, reserved_bags, unit_cost_per_bag_minor
+      FROM finished_lots WHERE id = ?`).get(finishedId)).toEqual({
+      on_hand_bags: 2, released_bags: 2, reserved_bags: 0, unit_cost_per_bag_minor: 2350,
+    });
+    expect(traceFinishedLotLineage(db, finishedId)?.some((node) => node.id === batchId)).toBe(true);
+    const shipment = ledger.shipments(auth, order.value.order.id);
+    expect(shipment.ok && shipment.value.items).toHaveLength(1);
+  } finally {
+    db.close();
+  }
 });

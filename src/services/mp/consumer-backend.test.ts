@@ -50,6 +50,25 @@ describe("consumer backend selection", () => {
     expect(body.error.details.paymentStatus).toBe("offline_pending");
   });
 
+  it("forwards only a server-configured QA credential and only to catalogue reads", async () => {
+    const request = new Request("https://preview.example/api/mp/v1/catalog/products", {
+      headers: { "x-mp-qa-read-key": "f".repeat(64) },
+    });
+    for (const [value, path, expected] of [
+      [undefined, "/catalog/products", null],
+      ["a".repeat(64), "/catalog/products", "a".repeat(64)],
+      ["a".repeat(64), "/orders", null],
+    ] as const) {
+      if (value) env.MP_QA_PUBLIC_READ_KEY = value;
+      else delete env.MP_QA_PUBLIC_READ_KEY;
+      const response = await forwardConsumerRequest("https://gateway.example/mp", path, request, async (_, init) => {
+        expect(new Headers(init?.headers).get("x-mp-qa-read-key")).toBe(expected);
+        return Response.json({ ok: true });
+      });
+      expect(response.status).toBe(200);
+    }
+  });
+
   it("preserves query parameters when forwarding consumer reads to the cloud gateway", async () => {
     let target = "";
     const request = new Request("https://app.example/api/mp/v1/orders?status=shipping&limit=20", {
@@ -59,8 +78,11 @@ describe("consumer backend selection", () => {
       "https://gateway.example/mp",
       "/orders",
       request,
-      async (input) => {
+      async (input, options) => {
         target = String(input);
+        expect(options?.redirect).toBe("error");
+        expect(options?.cache).toBe("no-store");
+        expect(options?.signal).toBeInstanceOf(AbortSignal);
         return new Response(JSON.stringify({ ok: true, value: { items: [] } }), {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -68,6 +90,7 @@ describe("consumer backend selection", () => {
       },
     );
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(target).toBe("https://gateway.example/mp/orders?status=shipping&limit=20");
   });
 

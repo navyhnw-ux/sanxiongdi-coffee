@@ -1,0 +1,38 @@
+const APP_ORIGIN = "https://login.local";
+
+export function safeLoginDestination(value: string | null | undefined): string {
+  if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\") ||
+      Array.from(value).some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127)) return "/";
+  try {
+    const url = new URL(value, APP_ORIGIN);
+    const path = decodeURIComponent(url.pathname);
+    if (url.origin !== APP_ORIGIN || path.startsWith("//") || path.includes("\\") ||
+        /^\/(?:api|login|auth|reset-password)(?:\/|$)/i.test(path)) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
+}
+
+export function loginInviteDestination(invite: string | null, next?: string): string | null {
+  const target = new URL(safeLoginDestination(next), APP_ORIGIN);
+  const token = invite ?? (target.pathname === "/invite/accept" ? target.searchParams.get("token") : null);
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? `/invite/accept?token=${token}` : null;
+}
+
+export function loginHref(destination: string, mode?: "password" | "magic" | "forgot") {
+  const query = new URLSearchParams({ next: safeLoginDestination(destination) });
+  if (mode) query.set("mode", mode);
+  return `/login?${query}`;
+}
+
+export function authMessage(raw: string, fallback = "登录暂不可用，请稍后重试"): string {
+  const message = raw.toLowerCase();
+  if (/invalid login|invalid credentials/.test(message)) return "邮箱或密码不正确";
+  if (/email not confirmed|email_not_confirmed/.test(message)) return "邮箱尚未确认，请查收确认邮件";
+  if (/otp.expired|magic link|token has expired|flow state|session.*missing/.test(message)) return "链接已过期或无法使用，请重新发送";
+  if (/rate limit|too many|over_email_send_rate_limit/.test(message)) return "尝试过于频繁，请稍后再试";
+  if (/network|fetch|timeout/.test(message)) return "网络连接异常，请检查连接后重试";
+  if (/password should be|weak.password/.test(message)) return "新密码不符合要求，请尝试更长且不易猜到的密码";
+  return fallback;
+}

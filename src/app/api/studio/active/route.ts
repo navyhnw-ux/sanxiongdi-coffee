@@ -1,100 +1,43 @@
-import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/same-origin";
 import { parseActiveStudioId } from "@/lib/active-studio";
-import {
-  readStudioMembership,
-  resolveActiveMembership,
-  writeActiveStudioCookie,
-} from "@/lib/active-studio-context";
+import { readStudioMembership, writeActiveStudioCookie } from "@/lib/active-studio-context";
+import { jsonError, jsonOk } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { verifiedActiveStudio, verifiedStudioUser } from "@/lib/studio-auth-v3";
+import type { StudioRole } from "@/lib/studio-roles";
+
+function workspace(studioId: string, role: StudioRole) {
+  const response = jsonOk({ studioId, role });
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
 
 export async function GET() {
-  if (!isSupabaseConfigured()) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: { code: "NO_ACTIVE_STUDIO", message: "离线预览没有云端工作室上下文" },
-      },
-      { status: 409 },
-    );
+  if (process.env.NODE_ENV !== "production" && !isSupabaseConfigured()) {
+    return jsonError("NO_ACTIVE_STUDIO", "离线预览没有云端工作室上下文", 409);
   }
-
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: { code: "UNAUTHENTICATED", message: "未登录" } },
-      { status: 401 },
-    );
-  }
-
-  const active = await resolveActiveMembership(supabase, user.id);
-  if (!active.ok) {
-    return NextResponse.json(
-      { ok: false, error: { code: active.code, message: active.message } },
-      { status: active.httpStatus },
-    );
-  }
-
-  return NextResponse.json({
-    ok: true,
-    value: { studioId: active.studioId, role: active.role },
-  });
+  const context = await verifiedActiveStudio();
+  if (!context.ok) return context.response;
+  return workspace(context.active.studioId, context.active.role);
 }
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: { code: "NO_ACTIVE_STUDIO", message: "离线预览不能切换云端工作室" },
-      },
-      { status: 409 },
-    );
+  if (!isSameOriginMutation(request)) return jsonError("FORBIDDEN", "请求来源无效。", 403);
+  if (process.env.NODE_ENV !== "production" && !isSupabaseConfigured()) {
+    return jsonError("NO_ACTIVE_STUDIO", "离线预览不能切换云端工作室", 409);
   }
+  const body = await request.json().catch(() => null);
+  const studioId = typeof body?.studioId === "string" ? parseActiveStudioId(body.studioId) : null;
+  if (!studioId) return jsonError("INVALID_INPUT", "工作室 id 无效。");
 
-  const body = (await request.json()) as { studioId?: string; role?: string };
-  const studioId = parseActiveStudioId(body.studioId);
-  if (!studioId) {
-    return NextResponse.json(
-      { ok: false, error: { code: "INVALID_INPUT", message: "工作室 id 无效" } },
-      { status: 400 },
-    );
-  }
-
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: { code: "UNAUTHENTICATED", message: "未登录" } },
-      { status: 401 },
-    );
-  }
-
-  const membership = await readStudioMembership(supabase, user.id, studioId);
+  const context = await verifiedStudioUser();
+  if (!context.ok) return context.response;
+  const membership = await readStudioMembership(context.supabase, context.user.id, studioId);
   if (!membership.ok) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: membership.code === "QUERY_FAILED" ? "QUERY_FAILED" : "FORBIDDEN",
-          message:
-            membership.code === "QUERY_FAILED"
-              ? membership.message
-              : "你不是该工作室的有效成员",
-        },
-      },
-      { status: membership.httpStatus === 400 ? 400 : 403 },
-    );
+    return membership.code === "QUERY_FAILED"
+      ? jsonError("QUERY_FAILED", "暂时无法读取工作室，请重试。", 503)
+      : jsonError("FORBIDDEN", "你不是该工作室的有效成员。", 403);
   }
-
   await writeActiveStudioCookie(membership.studioId);
-  return NextResponse.json({
-    ok: true,
-    value: { studioId: membership.studioId, role: membership.role },
-  });
+  return workspace(membership.studioId, membership.role);
 }

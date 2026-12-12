@@ -15,7 +15,7 @@ type ScriptResult = {
 const state = vi.hoisted(() => ({
   configured: true,
   cookie: null as string | null,
-  user: { id: "user-a" } as { id: string } | null,
+  user: { id: "user-a", email_confirmed_at: "2026-01-01" } as { id: string; email_confirmed_at?: string } | null,
   queues: new Map<string, ScriptResult[]>(),
   filters: [] as Array<{ table: string; column: string; value: string }>,
   ops: [] as Array<{ table: string; op: string; payload?: unknown }>,
@@ -103,7 +103,7 @@ function enqueue(table: string, result: ScriptResult) {
 }
 
 import { GET as getActive, POST as switchStudio } from "./active/route";
-import { POST as createInvite } from "./invites/route";
+import { GET as listInvites, POST as createInvite } from "./invites/route";
 import { GET as listMembers } from "./members/route";
 import { GET as syncGet, POST as syncPost } from "./sync/route";
 import { assertTrustedCancel } from "@/lib/trusted-write";
@@ -111,7 +111,7 @@ import { assertTrustedCancel } from "@/lib/trusted-write";
 function jsonRequest(url: string, method: string, body?: unknown) {
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", origin: new URL(url).origin },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -119,7 +119,7 @@ function jsonRequest(url: string, method: string, body?: unknown) {
 beforeEach(() => {
   state.configured = true;
   state.cookie = null;
-  state.user = { id: "user-a" };
+  state.user = { id: "user-a", email_confirmed_at: "2026-01-01" };
   state.queues = new Map();
   state.filters = [];
   state.ops = [];
@@ -224,7 +224,7 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
       }),
     );
     expect(response.status).toBe(409);
-    expect(state.ops.some((op) => op.op === "insert")).toBe(false);
+    expect(state.ops.some((op) => op.op === "rpc")).toBe(false);
   });
 
   it("未带工作室 id 的邀请使用已校验的当前工作室，而不是另一工作室", async () => {
@@ -237,10 +237,10 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
       },
       error: null,
     });
-    enqueue("studio_members", { data: { role: "manager" }, error: null });
-    enqueue("studio_invites", {
+    enqueue("create_studio_invite_v3", {
       data: {
         id: "inv-b",
+        studio_id: STUDIO_B,
         email: "person@example.com",
         role: "roaster",
         expires_at: "2026-12-01T00:00:00.000Z",
@@ -256,14 +256,14 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
     const json = await response.json();
     expect(response.status).toBe(200);
     expect(json.value.studioId).toBe(STUDIO_B);
-    const insert = state.ops.find((op) => op.op === "insert");
-    expect(insert?.payload).toMatchObject({ studio_id: STUDIO_B });
+    const invocation = state.ops.find((op) => op.op === "rpc");
+    expect(invocation?.payload).toMatchObject({ p_studio_id: STUDIO_B });
     expect(state.filters.some((filter) => filter.value === STUDIO_A)).toBe(false);
   });
 
   it("显式指定的工作室不会改用 Cookie 里另一个工作室的角色", async () => {
     state.cookie = STUDIO_B;
-    enqueue("studio_members", { data: { role: "viewer" }, error: null });
+    enqueue("studio_members", { data: { role: "owner", studio_id: STUDIO_B }, error: null });
     const response = await createInvite(
       jsonRequest("http://fixture.local/api/studio/invites", "POST", {
         email: "person@example.com",
@@ -271,10 +271,33 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
         studioId: STUDIO_A,
       }),
     );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("STUDIO_CHANGED");
+    expect(state.ops.some((op) => op.op === "rpc")).toBe(false);
+    expect(state.filters.some((filter) => filter.value === STUDIO_B)).toBe(true);
+    expect(state.filters.some((filter) => filter.value === STUDIO_A)).toBe(false);
+  });
+
+  it("邀请列表即使属于多个工作室，也只查询当前工作室", async () => {
+    state.cookie = STUDIO_B;
+    enqueue("studio_members", { data: { studio_id: STUDIO_B, role: "manager" }, error: null });
+    enqueue("studio_invites", { data: [], error: null });
+    const response = await listInvites();
+    expect(response.status).toBe(200);
+    expect((await response.json()).value.studioId).toBe(STUDIO_B);
+    expect(state.filters).toContainEqual({ table: "studio_invites", column: "studio_id", value: STUDIO_B });
+    expect(state.filters.some((filter) => filter.value === STUDIO_A)).toBe(false);
+  });
+
+  it("邮箱未验证时不切换工作室、也不查询成员", async () => {
+    state.user = { id: "user-a" };
+    const response = await switchStudio(jsonRequest("http://fixture.local/api/studio/active", "POST", {
+      studioId: STUDIO_A,
+    }));
     expect(response.status).toBe(403);
-    expect(state.ops.some((op) => op.op === "insert")).toBe(false);
-    expect(state.filters.some((filter) => filter.value === STUDIO_B)).toBe(false);
-    expect(state.filters.some((filter) => filter.value === STUDIO_A)).toBe(true);
+    expect((await response.json()).error.code).toBe("EMAIL_UNVERIFIED");
+    expect(state.filters).toHaveLength(0);
+    expect(state.sets).toHaveLength(0);
   });
 
   it("同步状态在没有上下文时不返回角色", async () => {
@@ -296,10 +319,10 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
       },
       error: null,
     });
-    enqueue("studio_members", { data: null, error: null });
+    enqueue("touch_studio_membership_v2", { data: null, error: null });
     const response = await syncPost();
     expect(response.status).toBe(200);
-    expect(state.ops.some((op) => op.op === "update")).toBe(true);
+    expect(state.ops).toContainEqual({ table: "touch_studio_membership_v2", op: "rpc", payload: { p_studio_id: STUDIO_B } });
     expect(
       state.filters.filter(
         (filter) => filter.column === "studio_id" && filter.value === STUDIO_B,

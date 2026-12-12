@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { assertStudioCapability, StudioMembershipError } from "@/lib/studio-membership";
 import type { DatabaseSync } from "node:sqlite";
 import { getDb, openCloudScratchDatabase } from "@/db/client";
 import { LOCAL_OWNER_ID } from "@/lib/owner";
@@ -5,6 +7,7 @@ import { jsonError, jsonResult } from "@/lib/api";
 import {
   assertNoServiceRoleInEnv,
   isSupabaseConfigured,
+  productionRequiresAuth,
 } from "@/lib/supabase/env";
 import {
   createServerSupabaseClient,
@@ -36,6 +39,10 @@ export class UnauthorizedError extends Error {
     this.name = "UnauthorizedError";
   }
 }
+
+export class StudioContextQueryError extends Error {}
+
+class AuthUnavailableError extends Error {}
 
 export class ForbiddenError extends Error {
   constructor(message = "无权限") {
@@ -82,9 +89,14 @@ async function resolveStudioAccess(
   const active = await resolveActiveMembership(supabase, userId);
   if (!active.ok) {
     if (active.code === "QUERY_FAILED") {
-      throw new Error(`读取工作室成员失败: ${active.message}`);
+      throw new StudioContextQueryError(`读取工作室成员失败: ${active.message}`);
     }
     throw new ForbiddenError(active.message);
+  }
+
+  const expectedStudioId = (await headers()).get("x-expected-studio-id");
+  if (expectedStudioId !== null && expectedStudioId !== active.studioId) {
+    throw new ForbiddenError("工作室已切换，请回到原工作室后重试。");
   }
 
   const { data: members, error } = await supabase
@@ -92,10 +104,10 @@ async function resolveStudioAccess(
     .select("user_id,role,status")
     .eq("studio_id", active.studioId);
   if (error) {
-    throw new Error(`读取工作室成员失败: ${error.message}`);
+    throw new StudioContextQueryError(`读取工作室成员失败: ${error.message}`);
   }
 
-  const dataOwnerId = pickDataOwnerId(
+  const dataOwnerId = active.dataOwnerId ?? pickDataOwnerId(
     (members ?? []) as StudioMemberRow[],
     active.createdBy,
   );
@@ -122,6 +134,7 @@ export async function withStudioDb<T>(
   const requireRecipeRead = options.requireRecipeRead ?? false;
 
   if (!isSupabaseConfigured()) {
+    if (productionRequiresAuth()) throw new AuthUnavailableError("认证服务尚未配置。");
     return await fn(getDb(), LOCAL_OWNER_ID);
   }
 
@@ -140,6 +153,8 @@ export async function withStudioDb<T>(
   if (requireRecipeRead && !canReadRecipeDetails(access.role)) {
     throw new ForbiddenError("只读角色不可查看配方明细");
   }
+
+  if (write) await assertStudioCapability(supabase, access.studioId, "coreWrite");
 
   const db = openCloudScratchDatabase(user.id);
   await pullStudioData(
@@ -176,8 +191,12 @@ export async function studioApi(
   options: StudioDbOptions = { write: true },
 ): Promise<Response> {
   try {
-    return await withStudioDb(handler, { write: options.write ?? true });
+    return await withStudioDb(handler, { ...options, write: options.write ?? true });
   } catch (error) {
+    if (error instanceof AuthUnavailableError) return jsonError("AUTH_UNAVAILABLE", error.message, 503);
+    if (error instanceof StudioMembershipError) {
+      return jsonError(error.code, error.message, error.code === "MEMBERSHIP_UNAVAILABLE" ? 503 : 403);
+    }
     if (isUnauthorized(error)) {
       return jsonError("UNAUTHENTICATED", error.message, 401);
     }
@@ -244,6 +263,7 @@ export async function studioLedgerWrite(
     if (!shouldPushAfterRequest({ write: true, role: access.role })) {
       return jsonError("FORBIDDEN", "当前角色为只读，无法改写业务数据", 403);
     }
+    await assertStudioCapability(supabase, access.studioId, "coreWrite");
     const payload = {
       ownerId: access.dataOwnerId,
       ...buildPayload({
@@ -258,8 +278,14 @@ export async function studioLedgerWrite(
       op,
       payload,
     );
+    if (!result.ok && result.error.code === "ENTITLEMENT_REQUIRED") {
+      return jsonError(result.error.code, result.error.message, 403);
+    }
     return jsonResult(result, successStatus);
   } catch (error) {
+    if (error instanceof StudioMembershipError) {
+      return jsonError(error.code, error.message, error.code === "MEMBERSHIP_UNAVAILABLE" ? 503 : 403);
+    }
     if (isUnauthorized(error)) {
       return jsonError("UNAUTHENTICATED", error.message, 401);
     }

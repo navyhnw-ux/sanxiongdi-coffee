@@ -12,6 +12,7 @@ export type DomainErrorCode =
   | "CONFLICT"
   | "NOT_FOUND"
   | "UNAUTHENTICATED"
+  | "ENTITLEMENT_REQUIRED"
   | "FORBIDDEN"
   | "COST_UNAVAILABLE"
   | "RPC_FAILED";

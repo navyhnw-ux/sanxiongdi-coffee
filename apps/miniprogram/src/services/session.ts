@@ -1,4 +1,5 @@
 import Taro from "@tarojs/taro";
+import { currentStorefront, storefrontStorageKey } from "./storefront";
 
 const KEY = "mp-session-v1";
 
@@ -7,6 +8,7 @@ export type MpAccount = {
   kind: "consumer";
   nickname: string | null;
   preview: boolean;
+  b2bStatus?: string;
 };
 
 export type MpSession = {
@@ -16,22 +18,24 @@ export type MpSession = {
   account: MpAccount;
 };
 
-export function loadSession(): MpSession | null {
+export function loadSession(storefront = currentStorefront()): MpSession | null {
   try {
-    const raw = Taro.getStorageSync(KEY) as string;
+    const raw = Taro.getStorageSync(storefrontStorageKey(KEY, storefront)) as string;
     if (!raw) return null;
     const parsed = JSON.parse(raw) as MpSession;
-    if (!parsed.session?.startsWith("mps_")) return null;
+    if (!parsed || typeof parsed.session !== "string" || !parsed.session.startsWith("mps_") ||
+        typeof parsed.account?.id !== "string" || !parsed.account.id ||
+        typeof parsed.refreshToken !== "string" || !parsed.refreshToken.startsWith("mpr_")) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
-export function saveSession(session: MpSession): void {
-  Taro.setStorageSync(KEY, JSON.stringify(session));
+export function saveSession(session: MpSession, storefront = currentStorefront()): void {
+  Taro.setStorageSync(storefrontStorageKey(KEY, storefront), JSON.stringify(session));
 }
 
-export function clearSession(): void {
-  Taro.removeStorageSync(KEY);
+export function clearSession(storefront = currentStorefront()): void {
+  Taro.removeStorageSync(storefrontStorageKey(KEY, storefront));
 }

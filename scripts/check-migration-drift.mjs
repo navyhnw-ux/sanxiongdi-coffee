@@ -28,6 +28,19 @@ const CANONICAL_FILES = [
   "20261115_studios_members.sql",
   "20261116_r82_accept_studio_invite.sql",
   "20261116_r82_inventory_rpc.sql",
+  "20261204022344_mp_consumer_retail_schema.sql",
+  "20261204070152_mp_gateway_consumer_sessions.sql",
+  "20261204071115_mp_gateway_consumer_orders.sql",
+  "20261204071629_mp_gateway_public_catalog.sql",
+  "20261204072053_mp_gateway_merchant_fulfillment.sql",
+  "20261204072402_mp_gateway_merchant_catalog.sql",
+  "20261204090028_mp_gateway_published_trace.sql",
+  "20261204090409_mp_gateway_trace_publication.sql",
+  "20261204094554_mp_gateway_public_rate_limits.sql",
+  "20261207152720_studio_order_create_idempotency.sql",
+  "20261208130428_authentication_v2.sql",
+  "20261210073650_workspace_membership.sql",
+  "20261212134430_authentication_v3.sql",
 ];
 
 /**
@@ -48,7 +61,7 @@ const REMOTE_SPLIT_ALIASES = {
   ],
 };
 
-const NAME_RE = /^\d{8}_[a-z0-9_]+\.sql$/;
+const NAME_RE = /^\d{8}(?:\d{6})?_[a-z0-9_]+\.sql$/;
 
 function fail(msg) {
   console.error(`migration-drift: FAIL — ${msg}`);
@@ -67,7 +80,7 @@ function main() {
 
   for (const file of onDisk) {
     if (!NAME_RE.test(file)) {
-      fail(`非法文件名: ${file}（期望 YYYYMMDD_name.sql）`);
+      fail(`非法文件名: ${file}（期望 YYYYMMDD_name.sql 或 YYYYMMDDHHMMSS_name.sql）`);
     }
   }
 

@@ -1,5 +1,7 @@
 import Taro from "@tarojs/taro";
+import { explainFailure } from "../domain/failure";
 import { clearSession, loadSession, saveSession, type MpSession } from "./session";
+import { currentStorefront, storefrontPath } from "./storefront";
 
 export type Availability = "in_stock" | "out_of_stock";
 
@@ -11,6 +13,8 @@ export type CatalogItem = {
   bakeLevel?: string;
   priceFromText: string;
   priceLabel?: string;
+  priceKind?: string;
+  availability?: Availability;
 };
 
 export type SkuItem = {
@@ -120,26 +124,42 @@ function apiBase(): string {
   return TARO_APP_API_BASE.replace(/\/$/, "");
 }
 
-async function refreshSession(): Promise<boolean> {
-  const current = loadSession();
-  if (!current?.refreshToken) return false;
+const pendingRefreshes = new Map<string, Promise<boolean>>();
+
+async function rotateSession(current: MpSession, storefront: string | null): Promise<boolean> {
   try {
     const response = await Taro.request({
-      url: `${apiBase()}/api/mp/v1/auth/refresh`,
+      url: `${apiBase()}${storefrontPath("/api/mp/v1/auth/refresh", storefront)}`,
       method: "POST",
       data: { refreshToken: current.refreshToken },
       header: { "content-type": "application/json" },
     });
-    const body = response.data as { ok?: boolean; value?: MpSession };
-    if (response.statusCode >= 400 || !body.ok || !body.value) {
-      clearSession();
+    const body = response.data as { ok?: boolean; value?: MpSession } | null;
+    if (loadSession(storefront)?.session !== current.session) return false;
+    if (response.statusCode === 401) {
+      clearSession(storefront);
       return false;
     }
-    saveSession(body.value);
+    if (response.statusCode >= 400 || !body?.ok || !body.value ||
+        body.value.account?.id !== current.account.id) return false;
+    saveSession(body.value, storefront);
     return true;
   } catch {
     return false;
   }
+}
+
+function refreshSession(sent: MpSession, storefront: string | null): Promise<boolean> {
+  const current = loadSession(storefront);
+  if (!current || current.account.id !== sent.account.id || !current.refreshToken) {
+    return Promise.resolve(false);
+  }
+  if (current.session !== sent.session) return Promise.resolve(true);
+  const pending = pendingRefreshes.get(current.session);
+  if (pending) return pending;
+  const rotation = rotateSession(current, storefront).finally(() => pendingRefreshes.delete(current.session));
+  pendingRefreshes.set(current.session, rotation);
+  return rotation;
 }
 
 export async function api<T>(
@@ -150,40 +170,54 @@ export async function api<T>(
     auth?: boolean;
     idempotencyKey?: string;
     retried?: boolean;
+    storefront?: string | null;
   } = {},
 ): Promise<T> {
+  const activeStorefront = currentStorefront();
+  const storefront = options.storefront === undefined ? activeStorefront : options.storefront;
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (options.auth !== false) {
-    const session = loadSession();
-    if (session) headers.authorization = `Bearer ${session.session}`;
-  }
+  const session = options.auth === false ? null : loadSession(storefront);
+  if (session) headers.authorization = `Bearer ${session.session}`;
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   let response: Taro.request.SuccessCallbackResult<unknown>;
   try {
     response = await Taro.request({
-      url: `${apiBase()}${path}`,
+      url: `${apiBase()}${storefrontPath(path, storefront)}`,
       method: options.method ?? "GET",
       data: options.data,
       header: headers,
+      timeout: 8000,
     });
-  } catch {
-    throw new ApiError("NETWORK", "网络异常，请重试");
+  } catch (cause) {
+    const text = cause instanceof Error
+      ? cause.message
+      : cause && typeof cause === "object" && "errMsg" in cause && typeof cause.errMsg === "string"
+        ? cause.errMsg
+        : "";
+    const code = /timeout/i.test(text) ? "TIMEOUT" : "NETWORK";
+    throw new ApiError(code, explainFailure(code).message);
   }
-  const body = response.data as { ok?: boolean; value?: T; error?: ErrorBody };
+  if (activeStorefront !== currentStorefront()) {
+    throw new ApiError("STOREFRONT_CHANGED", "当前店铺已切换，请返回豆单后重试。");
+  }
+  const body = response.data as { ok?: boolean; value?: T; error?: ErrorBody } | null;
+  if (response.statusCode === 503) {
+    const code = body?.error?.code ?? "SERVICE_UNAVAILABLE";
+    throw new ApiError(code, explainFailure(code, body?.error?.message).message, body?.error?.details);
+  }
   if (
     !options.retried &&
-    (body.error?.code === "SESSION_EXPIRED" || response.statusCode === 401) &&
-    options.auth !== false
+    session &&
+    (body?.error?.code === "SESSION_EXPIRED" || response.statusCode === 401)
   ) {
-    const refreshed = await refreshSession();
-    if (refreshed) return api<T>(path, { ...options, retried: true });
+    const refreshed = await refreshSession(session, storefront);
+    if (refreshed && activeStorefront === currentStorefront() && loadSession(storefront)?.account.id === session.account.id) {
+      return api<T>(path, { ...options, retried: true });
+    }
   }
-  if (!body.ok || body.value === undefined) {
-    throw new ApiError(
-      body.error?.code ?? "REQUEST_FAILED",
-      body.error?.message ?? "请求失败",
-      body.error?.details,
-    );
+  if (!body?.ok || body.value === undefined) {
+    const code = body?.error?.code ?? "REQUEST_FAILED";
+    throw new ApiError(code, explainFailure(code, body?.error?.message).message, body?.error?.details);
   }
   return body.value;
 }

@@ -13,7 +13,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   const selected = selectConsumerBackend();
   const { id } = await ctx.params;
   if (selected.mode === "blocked") return cloudStorageBlockedResponse();
-  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/addresses/${id}`, req);
+  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/addresses/${encodeURIComponent(id)}`, req);
   return mpResponse(
     getRetailLedger().updateAddress(
       req.headers.get("authorization"),
@@ -28,6 +28,6 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   const selected = selectConsumerBackend();
   const { id } = await ctx.params;
   if (selected.mode === "blocked") return cloudStorageBlockedResponse();
-  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/addresses/${id}`, req);
+  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/addresses/${encodeURIComponent(id)}`, req);
   return mpResponse(getRetailLedger().deleteAddress(req.headers.get("authorization"), id));
 }

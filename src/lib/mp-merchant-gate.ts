@@ -1,3 +1,4 @@
+import { forwardConsumerRequest, cloudMerchantGatewayUnavailableResponse } from "@/services/mp/consumer-backend";
 import { resolveActiveMembership } from "@/lib/active-studio-context";
 import {
   ForbiddenError,
@@ -7,6 +8,8 @@ import {
 } from "@/db/runtime";
 import { jsonError } from "@/lib/api";
 import { canWriteBusiness, type StudioRole } from "@/lib/studio-roles";
+import { assertStudioCapability, StudioMembershipError } from "@/lib/studio-membership";
+import { EXPECTED_STUDIO_HEADER } from "@/lib/tablet-counter";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   createServerSupabaseClient,
@@ -106,4 +109,45 @@ export function merchantWriteErrorResponse(error: unknown) {
     return jsonError("FORBIDDEN", error.message, 403);
   }
   return null;
+}
+
+/** The cookie selects a Workspace. The gateway verifies the user and that Workspace on every call. */
+export async function relayMerchantOrder(
+  baseUrl: string,
+  path: string,
+  request: Request,
+): Promise<Response> {
+  if (!isSupabaseConfigured()) return cloudMerchantGatewayUnavailableResponse();
+
+  const supabase = await createServerSupabaseClient();
+  const user = await getAuthUser();
+  if (!user) return jsonError("UNAUTHENTICATED", "请先登录后再访问订单", 401);
+  const active = await resolveActiveMembership(supabase, user.id);
+  if (!active.ok) return jsonError("FORBIDDEN", "请先选择当前工作室", 403);
+  const expected = request.headers.get(EXPECTED_STUDIO_HEADER);
+  if (expected !== null && expected !== active.studioId) {
+    return jsonError("FORBIDDEN", "工作室已切换，请回到原工作室后重试。", 403);
+  }
+  if (request.method !== "GET") {
+    if (!canWriteBusiness(active.role)) return jsonError("FORBIDDEN", "当前工作室角色不可修改店铺数据。", 403);
+    try {
+      await assertStudioCapability(supabase, active.studioId, "storefront");
+    } catch (error) {
+      if (!(error instanceof StudioMembershipError)) throw error;
+      return jsonError(error.code, error.message, error.code === "MEMBERSHIP_UNAVAILABLE" ? 503 : 403);
+    }
+  }
+
+  // The token is transported to a second independent identity check at the gateway.
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return jsonError("UNAUTHENTICATED", "请先登录后再访问订单", 401);
+
+  const url = new URL(request.url);
+  url.search = new URLSearchParams({ workspace: active.studioId }).toString();
+  const headers = new Headers({ authorization: `Bearer ${token}` });
+  const key = request.headers.get("idempotency-key");
+  if (key) headers.set("idempotency-key", key);
+  const body = request.method === "GET" ? undefined : await request.text();
+  return forwardConsumerRequest(baseUrl, path, new Request(url, { method: request.method, headers, body }));
 }

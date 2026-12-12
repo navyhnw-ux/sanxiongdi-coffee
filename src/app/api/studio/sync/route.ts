@@ -48,11 +48,11 @@ export async function GET() {
       role: active.ok ? active.role : null,
       activeStudio: active.ok,
       reason: active.ok ? null : active.message,
-      lastPullAt: new Date().toISOString(),
-      lastPushAt: new Date().toISOString(),
+      lastPullAt: null,
+      lastPushAt: null,
       pendingChanges: 0,
       online: true,
-      devices: demoSyncState.devices,
+      devices: [],
       conflicts: [],
     },
   });
@@ -89,12 +89,10 @@ export async function POST() {
     );
   }
 
-  await supabase
-    .from("studio_members")
-    .update({ last_active_at: new Date().toISOString() })
-    .eq("user_id", user.id)
-    .eq("studio_id", active.studioId)
-    .eq("status", "active");
+  const { error } = await supabase.rpc("touch_studio_membership_v2", { p_studio_id: active.studioId });
+  if (error) {
+    return NextResponse.json({ ok: false, error: { code: "SYNC_FAILED", message: "同步失败，请重试。" } }, { status: 503 });
+  }
 
   return NextResponse.json({
     ok: true,

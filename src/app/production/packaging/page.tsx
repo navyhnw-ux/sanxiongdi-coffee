@@ -132,9 +132,12 @@ export default async function PackagingPage() {
                   className="flex flex-col gap-1 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium tabular-nums text-foreground">
+                    <Link
+                      className="inline-flex min-h-11 items-center font-medium tabular-nums underline"
+                      href={`/production/packaging/${encodeURIComponent(f.id)}`}
+                    >
                       {f.lotCode}
-                    </span>
+                    </Link>
                     <StatusBadge
                       label={
                         QUALITY_STATUS_LABEL[f.qualityStatus as QualityStatus] ??

@@ -86,12 +86,13 @@ function main() {
   }
 
   const missingOnRemote = canonical.filter((f) => !remoteCanonical.has(f));
-  const pendingApply = missingOnRemote.filter((f) =>
-    f.includes("r82_"),
-  );
-  const unexplainedMissing = missingOnRemote.filter(
-    (f) => !f.includes("r82_"),
-  );
+  const planned = (file) => file.includes("r82_") || [
+    "20261208130428_authentication_v2.sql",
+    "20261210073650_workspace_membership.sql",
+    "20261212134430_authentication_v3.sql",
+  ].includes(file);
+  const pendingApply = missingOnRemote.filter(planned);
+  const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));
 
   console.log("migration-align: 只读对比结果");
   console.log(`  仓库文件: ${canonical.length}`);
@@ -101,7 +102,7 @@ function main() {
   }
   if (unexplainedMissing.length) {
     console.error(
-      `  远程缺少且非 R8.2 待 apply: ${unexplainedMissing.join(", ")}`,
+      `  远程缺少且不在待发布清单中: ${unexplainedMissing.join(", ")}`,
     );
     process.exitCode = 1;
   }
@@ -111,7 +112,7 @@ function main() {
   }
 
   if (!process.exitCode) {
-    console.log("migration-align: OK（可解释一致或仅待 apply R8.2）");
+    console.log("migration-align: OK（可解释一致或仅缺待发布迁移）");
   }
 }
 

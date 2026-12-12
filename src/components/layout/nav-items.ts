@@ -21,6 +21,7 @@ import {
   RotateCcw,
   type LucideIcon,
 } from "lucide-react";
+import { STUDIO_MEMBERSHIP_PATH } from "@/lib/studio-membership-client";
 import {
   isNavLeafActive,
   resolvePrimaryNavId,
@@ -118,6 +119,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { href: "/settings/studio", label: "工作室", icon: Settings },
       { href: "/settings/studio/members", label: "成员", icon: Settings },
+      { href: STUDIO_MEMBERSHIP_PATH, label: "会员与升级", icon: Settings },
       { href: "/settings/sync", label: "数据同步", icon: Settings },
       // 账号入口仅保留顶栏「账号」，避免重复
     ],

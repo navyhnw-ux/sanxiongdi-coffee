@@ -1,22 +1,45 @@
 # 三兄弟咖啡 · 微信小程序消费者端预览
 
-这是 P3 消费者端的技术预览，不是正式上架包。目录商品都标成「演示数据」，不是在售库存。当前已包含首页、商城、商品详情、购物袋、地址、预订单、订单、物流、个人中心和扫码追溯入口。
+这是消费者端的验收候选。包含首页、商城、商品详情、购物袋、地址、预订单、订单、物流、个人中心和扫码追溯。云端验收包与正式上架分别审核。
 
 2026-12-02 的界面是在已定方向（暖米白、森林绿、咖啡棕，精品咖啡、移动端优先）里的一次视觉刷新，不是 ChatGPT 正式设计稿的签字。
 
-销售目录只用《产品售价清单》的 6 支豆子和 18g×4 随机风味盲盒。预烘焙订单和豆单开关写在本机 `.data/mp-sales-preview.json`，不写托管库。这份文件只适合本机开发：部署到 Vercel 后，serverless 磁盘是临时的，多个实例也不共享，订单和豆单开关不会可靠保留。
+销售目录允许《产品售价清单》中有明确库存映射、已上架的规格。未定价的 10 支豆款仅展示。开发模式使用与 Web 和 iPad 共用的本地工作室 SQLite 账本。已托管的工作室由 HTTPS BFF 转发到配置的云网关，缺少网关时目录和订单会返回服务不可用。
 
 小程序只调用本仓库的 `/api/mp/v1`。它不连接 Supabase，客户端也不保存 AppSecret。生产构建必须显式提供 `TARO_APP_API_BASE`，不能再把 `127.0.0.1` 编进发布包；微信小程序构建必须使用 HTTPS API 域名。H5 本地预览可以显式使用 localhost。 `project.config.json` 里的 `touristappid` 是微信开发者工具的游客占位，不是三兄弟的 AppID。
 
-## 当前追溯入口状态
+## 豆款、库存和追溯契约
+
+官网保留 V3 slug。图片以相同 slug 的 packaging / beans / cupping 三件套打包，豆单通过下表的稳定 productId 与目录合并，改展示名称不会改变绑定。盲盒 `blind_box` 为小程序专属。
+
+| 官网 slug | 小程序 productId |
+| --- | --- |
+| sidamo | ethiopia_sidama |
+| yirgacheffe | ethiopia_yirgacheffe |
+| nyeri | kenya_nyeri |
+| nyamasheke | rwanda_nyamasheke |
+| huila | colombia_huila |
+| antigua | guatemala_antigua |
+| tarrazu | costarica_tarrazu |
+| cerrado | brazil_cerrado |
+| sumatra | indonesia_sumatra |
+| baoshan | china_baoshan |
+| rock-blend-1 | rock_blend_1 |
+| rock-blend-2 | rock_blend_2 |
+| spark-blend | spark_blend |
+| northfield-blend | kitano_blend |
+| morning-blend | morning_blend |
+| deep-lane-blend | deep_alley_blend |
+
+`GET /api/mp/v1/catalog/products` 的 `availability` 汇总该商品的可售规格。详情返回每个 SKU 的状态，购物袋只接受有正数服务端报价且明确有库存的 SKU，结算与建单仍由服务端按实际数量复查。店铺明确绑定 `mpSkuId → internalProductId + internalSkuId`，仅把已放行且未预留完的成品库存计入待售。订单保留真实分配的批次及履约记录。消费者以包装上的公开短码查询已发布档案。
 
 - `pages/trace/index` 已提供相机扫码、手动输入追溯码和履历展示界面，可从首页 Bean Journey 区域进入，也可由小程序码携带 `scene` 参数进入。
-- 页面请求 `GET /api/mp/v1/trace/:code`。该消费者匿名接口目前尚未实现，追溯码签发/撤销/发布数据库表也尚未落地；因此目前只能完成界面与扫码入口，不能展示真实咖啡履历。
-- 在匿名 API、追溯码哈希存储、审核发布、限流、防枚举和字段 allowlist 完成前，不要生成正式包装二维码或将此页面作为已上线追溯功能宣传。
+- 页面请求 `GET /api/mp/v1/trace/:code`。接口只从配置的云网关读取已发布档案，并筛选消费者可见字段。网关尚未配置时，页面会显示服务暂不可用。
+- Web 和 iPad 的包装页面可点击成品批次查看内部生产记录。公开档案需要网关侧正式签发、发布及限流，包装标签仍待接入。
 
 ## 临时默认
 
-- 下单后状态是「待商家确认」，没有微信支付；当前预览订单存储在本机文件，不适合 Vercel 多实例正式营业。
+- 测试订单进入「待商家确认」，支付状态是 `offline_pending`。微信支付尚未联调。
 - 游客可看首页、商城、详情；购物车结算和订单需要登录。
 - 购物车存在本机。
 - H5 使用「预览登录」。生产环境默认关闭，除非显式设置 `MP_PREVIEW_AUTH=1`。
@@ -58,3 +81,10 @@ TARO_APP_API_BASE=https://你的已备案API域名 npm run build:weapp
 ## 还需要用户提供
 
 真实 AppID / AppSecret、ICP 备案域名、食品类目资质，以及由人录入的真实商品、价格和图片。草稿表结构在 `supabase/drafts/`，不要对托管库执行。
+
+### V3 店铺扫码
+
+- 店铺码落地 `pages/home/index?storefront=<公开店铺 ID>`。微信带参码的 scene 可使用 `store:<公开店铺 ID>`，须符合微信场景值长度限制。消费者会话、购物袋和未确认结算按店铺分开，老入口继续走部署默认店铺。切换不会自动重提原店铺的订单。
+- 云端默认店铺由 `MP_WECHAT_STOREFRONT_ID` 配置。额外公开店铺要逐一加入云端 Edge 的 `MP_PUBLIC_STOREFRONT_IDS`（逗号分隔），并与对应启用工作室和同一微信 AppID 绑定。额外列表不开放 `qa-` 店铺。携带未知或重复店铺参数的请求返回未找到。
+- 网关里的店铺参数用于选择已公开店铺。订单与库存仍由消费者会话的工作室、店铺和账号绑定决定。沙箱和正式支付尚未激活。
+- V3 包装标签是 `v3.<公开店铺 ID>.<短追溯码>`，也支持可扫码的带 `storefront` 和 `code` 的 HTTPS 链接。已有裸短码继续按当前或默认店铺查找。先发布迁移再发布网关，确保两参数追溯 RPC 已生效。

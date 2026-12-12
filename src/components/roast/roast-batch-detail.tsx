@@ -167,7 +167,7 @@ export function RoastBatchDetailView({
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 scroll-mb-[calc(4.5rem+1.75rem+env(safe-area-inset-bottom,0px))] md:scroll-mb-0">
-      <Toolbar title={batch.batchCode} description={description || undefined}>
+      <Toolbar sectionLabel={tabletMode ? undefined : "烘焙生产"} title={batch.batchCode} description={description || undefined}>
         <StatusBadge
           label={ROAST_STATUS_LABEL[batch.status]}
           tone={roastStatusTone(batch.status)}
@@ -228,11 +228,11 @@ export function RoastBatchDetailView({
       ) : null}
       {access.ready && !access.canWrite ? (
         <FormAlert tone="info" title="只读">
-          当前角色不能领料、记事件、改重量或结束批次。本地接口仍不校验角色，云端权限这次没有验证。
+          领料、记录事件、修改重量和结束批次需要有效的工作室角色及套餐权限。
         </FormAlert>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4", !tabletMode && "os-workspace-metrics border border-border p-3")}>
         <div className="flex flex-col gap-0.5 border-b border-border pb-2">
           <span className="text-xs text-text-tertiary">净领料</span>
           <MetricValue>{formatWeightGrams(netIssuedGrams)}</MetricValue>

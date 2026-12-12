@@ -1,16 +1,27 @@
-import { Text, View } from "@tarojs/components";
+import { Image, Text, View } from "@tarojs/components";
 import type { ReactNode } from "react";
+import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
+import { productFrames, type ProductFrame } from "../domain/product-media";
 import type { Availability } from "../services/api";
 
+export function PageHeading({ kicker, title, body }: { kicker: string; title: string; body?: string }) {
+  return (
+    <View>
+      <Text className="eyebrow">{kicker}</Text>
+      <Text className="page-title">{title}</Text>
+      {body ? <Text className="muted">{body}</Text> : null}
+    </View>
+  );
+}
+
 export function DemoBadge({ label }: { label?: string }) {
-  return <Text className="badge"><Text className="badge-dot">●</Text> {label || "三兄弟咖啡 · 自家烘焙"}</Text>;
+  return <Text className="badge">{label || "三兄弟咖啡"}</Text>;
 }
 
 export function PhotoFrame({
   tall = false,
   title,
   subtitle,
-  tone = "origin",
 }: {
   tall?: boolean;
   title?: string;
@@ -18,18 +29,25 @@ export function PhotoFrame({
   tone?: "origin" | "roast" | "blend";
 }) {
   return (
-    <View className={`frame frame-${tone}${tall ? " frame-tall" : ""}`}>
-      <View className="frame-art">
-        <View className="frame-orbit frame-orbit-one" />
-        <View className="frame-orbit frame-orbit-two" />
-        <View className="frame-bean"><View className="bean-cut" /></View>
-        <Text className="frame-index">THREE BROTHERS · COFFEE</Text>
-      </View>
-      <View className="frame-caption">
-        <Text className="frame-label">{title || "小批次 · 新鲜烘焙"}</Text>
-        {subtitle ? <Text className="frame-subtitle">{subtitle}</Text> : null}
-      </View>
-      <Text className="frame-note">品牌视觉示意 · 实物图待补</Text>
+    <View className={`visual${tall ? " visual-hero" : ""}`}>
+      <Text className="visual-caption">{title || "三兄弟咖啡"}</Text>
+      {subtitle ? <Text className="visual-note">{subtitle}</Text> : null}
+      <Text className="visual-note">品牌视觉示意 · 非实拍 · 非真实豆色</Text>
+    </View>
+  );
+}
+
+export function VisualSet({ productKey = "" }: { productKey?: string }) {
+  const frames: ProductFrame[] = productFrames(productKey);
+  return (
+    <View className="visual-set">
+      {frames.map((frame) => (
+        <View className="visual" key={frame.slot}>
+          {frame.src ? <Image className="visual-detail-photo" mode="aspectFit" src={frame.src} /> : null}
+          <Text className="visual-caption">{frame.label}</Text>
+          <Text className="visual-note">示意 · 非实拍</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -40,17 +58,16 @@ export function ServerPrice({ text, large = false }: { text?: string; large?: bo
 }
 
 export function Stock({ value }: { value?: Availability }) {
-  if (value === "in_stock") return <Text className="stock">有货</Text>;
-  if (value === "out_of_stock") return <Text className="stock no">缺货</Text>;
-  return null;
+  if (value === "in_stock") return <Text className="muted">有可售库存</Text>;
+  if (value === "out_of_stock") return <Text className="warning">暂时没有可售库存</Text>;
+  return <Text className="muted">可售库存待确认</Text>;
 }
 
 export function Field({ label, value }: { label: string; value?: string | null }) {
-  if (!value) return null;
   return (
     <View className="field">
       <Text className="field-label">{label}</Text>
-      <Text className="field-value">{value}</Text>
+      <Text className="field-value">{value?.trim() ? value : "待确认"}</Text>
     </View>
   );
 }
@@ -58,7 +75,6 @@ export function Field({ label, value }: { label: string; value?: string | null }
 export function Empty({ title, body }: { title: string; body?: string }) {
   return (
     <View className="empty">
-      <Text className="empty-mark">—</Text>
       <Text className="empty-title">{title}</Text>
       {body ? <Text className="muted">{body}</Text> : null}
     </View>
@@ -75,4 +91,43 @@ export function originText(origin?: { country?: string; region?: string }): stri
     return `${origin.country} · ${origin.region}`;
   }
   return origin.country || origin.region;
+}
+
+export function shelfPrice(row: ShelfRow): { amount: string; note?: string } {
+  if (row.hidePrice) return { amount: "专属价格不对应当前账号" };
+  if (row.serverPriceText) return { amount: row.serverPriceText, note: "以服务端报价为准" };
+  if (row.officialPrices.length === 1) return { amount: officialPriceText(row.officialPrices[0]), note: "官方菜单 · 未开售" };
+  if (row.officialPrices.length > 1) return { amount: `${officialPriceText(row.officialPrices[0])} 起`, note: "官方菜单 · 未开售" };
+  return { amount: "未定价" };
+}
+
+export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void }) {
+  const kind = row.kind === "blend" ? "拼配" : row.kind === "single" ? "单品" : row.kind === "blind_box" ? "盲盒" : "店铺";
+  const price = shelfPrice(row);
+  const cover = productFrames(row.id)[0]?.src;
+  return (
+    <View className="shelf-line" onClick={onClick}>
+      <View className="visual visual-mini">
+        {cover ? <Image className="visual-photo" mode="aspectFit" src={cover} lazyLoad /> : <Text className="visual-caption">{kind}</Text>}
+        <Text className="visual-note visual-cover-note">示意</Text>
+      </View>
+      <View className="shelf-copy">
+        <Text className="eyebrow">{offerLabel(row.offer)}</Text>
+        <Text className="shelf-name">{row.name}</Text>
+        <Text className="muted">{row.roastLabel || "烘焙度待确认"}</Text>
+        <Text className="price">{price.amount}</Text>
+        {price.note ? <Text className="muted">{price.note}</Text> : null}
+        {row.purchaseBlock ? <Text className="muted">{row.purchaseBlock}</Text> : null}
+      </View>
+      <Text className="chev">›</Text>
+    </View>
+  );
+}
+
+export function openShelf(row: ShelfRow): string {
+  const shelf = encodeURIComponent(row.id);
+  if (row.serverProductId && !row.hidePrice && (row.offer === "sellable" || row.offer === "server_extra")) {
+    return `/pages/product/index?id=${encodeURIComponent(row.serverProductId)}&shelf=${shelf}`;
+  }
+  return `/pages/product/index?shelf=${shelf}`;
 }

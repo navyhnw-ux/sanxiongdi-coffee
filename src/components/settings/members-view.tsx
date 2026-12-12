@@ -6,13 +6,7 @@ import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Toolbar } from "@/components/ui/toolbar";
-import {
-  demoInvites,
-  demoMembers,
-  demoStudioMeta,
-  type DemoInvite,
-  type DemoMember,
-} from "@/data/studio-demo";
+import type { DemoInvite, DemoMember } from "@/data/studio-demo";
 import {
   INVITEABLE_ROLES,
   ROLE_BLURB,
@@ -24,59 +18,69 @@ import {
 import { formatTimeZh } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+type Member = Omit<DemoMember, "status"> & { status: DemoMember["status"] | "suspended" };
+const MEMBER_STATUS: Record<Member["status"], string> = {
+  active: "在职", invited: "已邀请", suspended: "已暂停", removed: "已移除",
+};
+
 export function MembersView() {
-  const [members, setMembers] = useState<DemoMember[]>(demoMembers);
-  const [invites, setInvites] = useState<DemoInvite[]>(demoInvites);
-  const [studioName, setStudioName] = useState(demoStudioMeta.name);
-  const [role, setRole] = useState<StudioRole>(demoStudioMeta.role);
-  const [mode, setMode] = useState<"local" | "cloud">("local");
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<DemoInvite[]>([]);
+  const [studioId, setStudioId] = useState<string | null>(null);
+  const [studioName, setStudioName] = useState("工作室");
+  const [role, setRole] = useState<StudioRole>("viewer");
+  const [mode, setMode] = useState<"local" | "cloud" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<StudioRole>("roaster");
-  const [lastLink, setLastLink] = useState<string | null>(null);
+  const [lastInvite, setLastInvite] = useState<{ link: string; delivery: string } | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
-  const [sheetMember, setSheetMember] = useState<DemoMember | null>(null);
+  const [sheetMember, setSheetMember] = useState<Member | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [mRes, iRes] = await Promise.all([
-        fetch("/api/studio/members"),
-        fetch("/api/studio/invites"),
-      ]);
-      const mJson = await mRes.json();
-      const iJson = await iRes.json();
-      if (!mJson.ok) {
-        setError(mJson.error?.message ?? "无法加载成员");
+      const response = await fetch("/api/studio/members", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        setMembers([]);
+        setInvites([]);
+        setStudioId(null);
+        setError(result.error?.message ?? "无法加载成员");
         return;
       }
-      setMembers(mJson.value.members);
-      setStudioName(mJson.value.studio?.name ?? "工作室");
-      setRole(mJson.value.studio?.role ?? "owner");
-      setMode(mJson.value.mode);
-      if (iJson.ok) {
-        const list = (iJson.value.invites ?? []).map(
-          (inv: {
-            id: string;
-            email: string;
-            role: StudioRole;
-            expires_at?: string;
-            expiresAt?: string;
-            link?: string;
-            revoked?: boolean;
-          }) => ({
-            id: inv.id,
-            email: inv.email,
-            role: inv.role,
-            expiresAt: inv.expiresAt ?? inv.expires_at ?? "",
-            link: inv.link ?? "",
-            revoked: Boolean(inv.revoked),
-          }),
-        );
-        setInvites(list);
+      const studio = result.value.studio;
+      setMembers(result.value.members);
+      setStudioId(studio?.id ?? null);
+      setStudioName(studio?.name ?? "工作室");
+      setRole(studio?.role ?? "viewer");
+      setMode(result.value.mode);
+      setInvites([]);
+      if (!canManageMembers(studio?.role) || result.value.mode !== "cloud" || !studio?.id) return;
+      const inviteResponse = await fetch(`/api/studio/invites?studioId=${encodeURIComponent(studio.id)}`, { cache: "no-store" });
+      const invitesResult = await inviteResponse.json();
+      if (!inviteResponse.ok || !invitesResult.ok) {
+        setError(invitesResult.error?.message ?? "无法加载邀请。");
+        return;
       }
+      if (invitesResult.value.studioId !== studio.id) {
+        setError("工作室已切换，请刷新页面后重试。");
+        return;
+      }
+      setInvites((invitesResult.value.invites ?? []).filter(
+        (invite: { accepted_at?: string; revoked_at?: string; declined_at?: string }) =>
+          !invite.accepted_at && !invite.revoked_at && !invite.declined_at,
+      ).map((invite: { id: string; email: string; role: StudioRole; expires_at: string }) => ({
+        id: invite.id,
+        email: invite.email,
+        role: invite.role,
+        expiresAt: invite.expires_at,
+        link: "",
+        revoked: false,
+      })));
     } catch {
       setError("网络不可用");
     }
@@ -96,15 +100,17 @@ export function MembersView() {
       const res = await fetch("/api/studio/invites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, role: inviteRole }),
+        body: JSON.stringify({ studioId, email, role: inviteRole }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
         setError(json.error?.message ?? "邀请失败");
         return;
       }
-      setLastLink(json.value.link);
+      setLastInvite({ link: json.value.link, delivery: json.value.delivery });
+      setCopyStatus("");
       setEmail("");
+      setInviteOpen(false);
       await load();
     } catch {
       setError("网络不可用");
@@ -116,42 +122,79 @@ export function MembersView() {
   async function changeRole(memberId: string, next: StudioRole) {
     setBusy(true);
     try {
-      await fetch("/api/studio/members", {
+      const response = await fetch("/api/studio/members", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId, role: next }),
+        body: JSON.stringify({ studioId, memberId, role: next }),
       });
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.error?.message ?? "无法修改角色。");
       await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "成员操作未完成。");
     } finally {
       setBusy(false);
       setSheetMember(null);
     }
   }
 
-  async function removeMember(memberId: string) {
+  async function changeStatus(memberId: string, status: "active" | "suspended" | "removed") {
     setBusy(true);
     try {
-      await fetch("/api/studio/members", {
+      const response = await fetch("/api/studio/members", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId, status: "removed" }),
+        body: JSON.stringify({ studioId, memberId, status }),
       });
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.error?.message ?? "无法修改成员状态。");
       setConfirmRemove(null);
       setSheetMember(null);
       await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "成员操作未完成。");
     } finally {
       setBusy(false);
     }
   }
 
-  async function revokeInvite(id: string) {
-    await fetch(`/api/studio/invites?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    await load();
+  async function updateInvite(id: string, resend: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      const query = new URLSearchParams({ id, studioId: studioId ?? "" });
+      const response = await fetch(resend ? "/api/studio/invites" : `/api/studio/invites?${query}`,
+        resend ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, studioId }) }
+          : { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error?.message ?? "邀请操作失败。");
+      if (resend) {
+        setLastInvite({ link: result.value.link, delivery: result.value.delivery });
+        setCopyStatus("");
+      } else {
+        setLastInvite(null);
+      }
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "邀请操作失败。");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const manage = canManageMembers(role);
+  const manage = mode === "cloud" && Boolean(studioId) && canManageMembers(role);
+  const availableRoles = INVITEABLE_ROLES.filter((candidate) => role === "owner" || candidate !== "manager");
+  const canManage = (member: Member) => manage && member.role !== "owner" && (role === "owner" || member.role !== "manager");
+
+  async function copyLastInvite() {
+    if (!lastInvite) return;
+    try {
+      await navigator.clipboard.writeText(lastInvite.link);
+      setCopyStatus("邀请链接已复制。");
+    } catch {
+      setCopyStatus("无法访问剪贴板，可从输入框中手动复制。");
+    }
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
@@ -179,6 +222,16 @@ export function MembersView() {
           {error}
         </p>
       ) : null}
+
+      {lastInvite && <section aria-label="最新邀请链接" className="grid gap-2 border bg-bg-elevated p-3 text-sm">
+        <p role="status">{lastInvite.delivery === "sent" ? "邀请邮件已发送。" : "邀请已创建，邮件未发送。请复制链接，或从邀请列表重新发送。"}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input aria-label="邀请链接" readOnly value={lastInvite.link} className="min-h-10 w-full max-w-lg rounded border bg-background px-2" />
+          <button type="button" className={buttonVariants({ variant: "outline", size: "sm" })} onClick={() => void copyLastInvite()}>复制链接</button>
+          <button type="button" className="underline" onClick={() => setLastInvite(null)}>关闭</button>
+        </div>
+        {copyStatus && <p role="status">{copyStatus}</p>}
+      </section>}
 
       <aside
         className="border border-border bg-bg-elevated px-4 py-3 text-sm text-text-secondary"
@@ -220,7 +273,7 @@ export function MembersView() {
                 </td>
                 <td className="px-3">
                   <StatusChip
-                    label={m.status === "active" ? "在职" : m.status}
+                    label={MEMBER_STATUS[m.status]}
                     tone={m.status === "active" ? "pass" : "warn"}
                   />
                 </td>
@@ -228,7 +281,7 @@ export function MembersView() {
                   {m.lastActiveAt ? formatTimeZh(m.lastActiveAt) : "—"}
                 </td>
                 <td className="px-3">
-                  {manage && m.role !== "owner" ? (
+                  {canManage(m) ? (
                     <div className="flex gap-2">
                       <select
                         className="min-h-9 rounded-md border border-border bg-bg-elevated px-2 text-xs"
@@ -238,7 +291,7 @@ export function MembersView() {
                           void changeRole(m.id, e.target.value as StudioRole)
                         }
                       >
-                        {(["manager", "roaster", "viewer"] as StudioRole[]).map(
+                        {availableRoles.map(
                           (r) => (
                             <option key={r} value={r}>
                               {ROLE_LABEL[r]}
@@ -246,6 +299,11 @@ export function MembersView() {
                           ),
                         )}
                       </select>
+                      {(m.status === "active" || m.status === "suspended") && <button type="button" disabled={busy}
+                        className="text-xs hover:underline"
+                        onClick={() => void changeStatus(m.id, m.status === "suspended" ? "active" : "suspended")}>
+                        {m.status === "suspended" ? "恢复" : "暂停"}
+                      </button>}
                       <button
                         type="button"
                         className="text-xs text-status-hold hover:underline"
@@ -316,10 +374,15 @@ export function MembersView() {
                     </button>
                   ) : null}
                   {manage ? (
+                    <button type="button" disabled={busy} className="min-h-10 px-2 text-sm"
+                      onClick={() => void updateInvite(inv.id, true)}>重新发送</button>
+                  ) : null}
+                  {manage ? (
                     <button
                       type="button"
                       className="min-h-10 px-2 text-sm text-status-hold"
-                      onClick={() => void revokeInvite(inv.id)}
+                      disabled={busy}
+                      onClick={() => void updateInvite(inv.id, false)}
                     >
                       撤销
                     </button>
@@ -346,7 +409,7 @@ export function MembersView() {
           >
             <h3 className="text-base font-semibold text-foreground">邀请成员</h3>
             <p className="mt-1 text-xs text-text-tertiary">
-              邮件发送未接入，生成后请复制链接自行分享。
+              邮件发送后仍可复制链接。投递失败时可重新发送。
             </p>
             <label className="mt-4 flex flex-col gap-1.5 text-sm font-semibold">
               邮箱
@@ -364,25 +427,13 @@ export function MembersView() {
                 onChange={(e) => setInviteRole(e.target.value as StudioRole)}
                 className="min-h-11 rounded-md border border-border px-3"
               >
-                {INVITEABLE_ROLES.map((r) => (
+                {availableRoles.map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABEL[r]}
                   </option>
                 ))}
               </select>
             </label>
-            {lastLink ? (
-              <div className="mt-3 rounded-md bg-status-pass-bg p-3 text-sm text-status-pass">
-                <p>邀请链接已生成</p>
-                <button
-                  type="button"
-                  className="mt-2 w-full break-all rounded-md border border-border bg-bg-elevated px-2 py-2 text-left text-xs text-foreground"
-                  onClick={() => void navigator.clipboard.writeText(lastLink)}
-                >
-                  {lastLink}
-                </button>
-              </div>
-            ) : null}
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
@@ -421,7 +472,8 @@ export function MembersView() {
                   buttonVariants({ size: "lg" }),
                   "min-h-11 flex-1 rounded-md bg-status-hold text-text-on-primary",
                 )}
-                onClick={() => void removeMember(confirmRemove)}
+                disabled={busy}
+                onClick={() => void changeStatus(confirmRemove, "removed")}
               >
                 移除
               </button>
@@ -451,9 +503,14 @@ export function MembersView() {
           >
             <p className="font-semibold text-foreground">{sheetMember.name}</p>
             <p className="text-sm text-text-secondary">{sheetMember.email}</p>
-            {manage && sheetMember.role !== "owner" ? (
+            {canManage(sheetMember) ? (
               <div className="mt-3 flex flex-col gap-2">
-                {(["manager", "roaster", "viewer"] as StudioRole[]).map((r) => (
+                {(sheetMember.status === "active" || sheetMember.status === "suspended") && <button type="button" disabled={busy}
+                  className="min-h-11 rounded-md border border-border px-3 text-left text-sm"
+                  onClick={() => void changeStatus(sheetMember.id, sheetMember.status === "suspended" ? "active" : "suspended")}>
+                  {sheetMember.status === "suspended" ? "恢复成员" : "暂停成员"}
+                </button>}
+                {availableRoles.map((r) => (
                   <button
                     key={r}
                     type="button"

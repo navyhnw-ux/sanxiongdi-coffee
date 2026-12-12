@@ -6,6 +6,7 @@ export default defineAppConfig({
     "pages/orders/index",
     "pages/mine/index",
     "pages/product/index",
+    "pages/compare/index",
     "pages/cart/index",
     "pages/address/index",
     "pages/address-edit/index",
@@ -13,19 +14,20 @@ export default defineAppConfig({
     "pages/order-detail/index",
     "pages/shipments/index",
     "pages/service/index",
+    "pages/roast-note/index",
     "pages/privacy/index",
   ],
   window: {
     backgroundTextStyle: "light",
-    navigationBarBackgroundColor: "#f8f7f1",
+    navigationBarBackgroundColor: "#F7F5EF",
     navigationBarTitleText: "三兄弟咖啡",
     navigationBarTextStyle: "black",
-    backgroundColor: "#f8f7f1",
+    backgroundColor: "#F7F5EF",
   },
   tabBar: {
-    color: "#534b43",
-    selectedColor: "#314235",
-    backgroundColor: "#f8f7f1",
+    color: "#795548",
+    selectedColor: "#173F35",
+    backgroundColor: "#F7F5EF",
     borderStyle: "white",
     list: [
       {

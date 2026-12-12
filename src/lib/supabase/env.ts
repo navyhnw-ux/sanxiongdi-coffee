@@ -1,6 +1,6 @@
 /**
  * Supabase 环境探测：仅 URL + 可发布密钥。
- * 无凭据 → 本地 SQLite；有凭据 → 云端 Postgres + Auth + RLS。
+ * 开发与隔离预览可使用本地 SQLite；生产依赖云端 Postgres、Auth 和 RLS。
  */
 
 export function getSupabaseUrl(): string | undefined {
@@ -18,6 +18,11 @@ export function getSupabasePublishableKey(): string | undefined {
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabasePublishableKey());
+}
+
+export function productionRequiresAuth(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.VERCEL_ENV === "production" || env.COFFEE_RUNTIME_MODE === "production") return true;
+  return env.NODE_ENV === "production" && env.COFFEE_RUNTIME_MODE !== "isolated-preview";
 }
 
 export function assertNoServiceRoleInEnv(): void {
