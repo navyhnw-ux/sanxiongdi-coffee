@@ -86,7 +86,10 @@ function main() {
   }
 
   const missingOnRemote = canonical.filter((f) => !remoteCanonical.has(f));
-  const planned = (file) => file.includes("r82_") || file === "20261208130428_authentication_v2.sql";
+  const planned = (file) => file.includes("r82_") || [
+    "20261208130428_authentication_v2.sql",
+    "20261210073650_workspace_membership.sql",
+  ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));
 

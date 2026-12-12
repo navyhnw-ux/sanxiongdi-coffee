@@ -69,7 +69,11 @@ describe("平板只读路径不会把快照写回云端", () => {
 
     const saleSource = sale.map((file) => readFileSync(file, "utf8")).join("\n");
     expect(saleSource).toMatch(/\/api\/orders/);
-    expect(saleSource).toMatch(/\/api\/shipments/);
+    expect(saleSource).toMatch(/\/api\/tablet\/counter\/shipments/);
+    expect(saleSource).not.toMatch(/["'`]\/api\/shipments/);
+    const counterRoute = readRepo("src/app/api/tablet/counter/[...operation]/route.ts");
+    expect(counterRoute).toContain('assertStudioCapability(supabase, active.studioId, "counter")');
+    expect(counterRoute).toContain('if (resource === "shipments") return shipOrder(req);');
     expect(saleSource).toMatch(/\/api\/cupping-sessions/);
     expect(saleSource).not.toMatch(/\/api\/roast-batches/);
     const opsSource = ops.map((file) => readFileSync(file, "utf8")).join("\n");
