@@ -7,6 +7,7 @@ import { jsonError, jsonResult } from "@/lib/api";
 import {
   assertNoServiceRoleInEnv,
   isSupabaseConfigured,
+  productionRequiresAuth,
 } from "@/lib/supabase/env";
 import {
   createServerSupabaseClient,
@@ -40,6 +41,8 @@ export class UnauthorizedError extends Error {
 }
 
 export class StudioContextQueryError extends Error {}
+
+class AuthUnavailableError extends Error {}
 
 export class ForbiddenError extends Error {
   constructor(message = "无权限") {
@@ -131,6 +134,7 @@ export async function withStudioDb<T>(
   const requireRecipeRead = options.requireRecipeRead ?? false;
 
   if (!isSupabaseConfigured()) {
+    if (productionRequiresAuth()) throw new AuthUnavailableError("认证服务尚未配置。");
     return await fn(getDb(), LOCAL_OWNER_ID);
   }
 
@@ -189,6 +193,7 @@ export async function studioApi(
   try {
     return await withStudioDb(handler, { ...options, write: options.write ?? true });
   } catch (error) {
+    if (error instanceof AuthUnavailableError) return jsonError("AUTH_UNAVAILABLE", error.message, 503);
     if (error instanceof StudioMembershipError) {
       return jsonError(error.code, error.message, error.code === "MEMBERSHIP_UNAVAILABLE" ? 503 : 403);
     }

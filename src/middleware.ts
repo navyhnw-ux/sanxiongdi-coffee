@@ -9,6 +9,7 @@ import {
   getSupabasePublishableKey,
   getSupabaseUrl,
   isSupabaseConfigured,
+  productionRequiresAuth,
 } from "@/lib/supabase/env";
 
 const PUBLIC_PATHS = [
@@ -80,8 +81,13 @@ export async function middleware(request: NextRequest) {
     });
   }
 
-  // 无云端凭据：整站走本地 SQLite，不强制登录
   if (!isSupabaseConfigured()) {
+    if (productionRequiresAuth() && !isPublicPath(pathname)) {
+      return NextResponse.json(
+        { ok: false, error: { code: "AUTH_UNAVAILABLE", message: "认证服务尚未配置。" } },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     return NextResponse.next({
       request: { headers: requestHeaders },
     });
@@ -157,7 +163,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/api/mp/:path*",
+    "/api/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
