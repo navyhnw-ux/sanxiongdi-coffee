@@ -2,8 +2,14 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import {
   listSqliteColumns,
+  pushStudioData,
   studioPullFilterColumn,
 } from "./cloud-bridge";
+import { openMemoryDatabase } from "@/db/client";
+import { LOCAL_OWNER_ID } from "@/lib/owner";
+import { createLotBundle, getDefaultLocation } from "@/services/catalog-service";
+import { createGoodsReceiptDraft, postInventoryDocument } from "@/services/inventory-service";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { pickExistingColumns } from "@/lib/studio-access";
 
 describe("cloud-bridge / studio_id 拉取边界", () => {
@@ -67,4 +73,35 @@ describe("cloud-bridge / studio_id 拉取边界", () => {
     expect(row.name).toBe("供应商甲");
     expect(row).not.toHaveProperty("studio_id");
   });
+});
+
+it("pushes a receipt line before the inventory movement that references it", async () => {
+  const db = openMemoryDatabase();
+  try {
+    const lot = createLotBundle(db, {
+      supplierName: "Synthetic supplier",
+      profileName: "Synthetic receipt",
+      originCountry: "Ethiopia",
+      supplierLotCode: "BRIDGE-RECEIPT",
+    });
+    if (!lot.ok) throw new Error(lot.error.message);
+    const location = getDefaultLocation(db);
+    if (!location) throw new Error("missing location");
+    const draft = createGoodsReceiptDraft(db, {
+      idempotencyKey: "bridge-receipt-01",
+      lines: [{ greenBeanLotId: lot.value.lot.id, locationId: location.id, quantityGrams: 1000, qualityStatus: "pending" }],
+    });
+    if (!draft.ok) throw new Error(draft.error.message);
+    expect(postInventoryDocument(db, { documentId: draft.value.document.id }).ok).toBe(true);
+
+    const writes: string[] = [];
+    const supabase = {
+      from: (table: string) => ({ upsert: async () => { writes.push(table); return { error: null }; } }),
+    } as unknown as SupabaseClient;
+    await pushStudioData(supabase, db, "studio-a", LOCAL_OWNER_ID);
+    expect(writes.filter((table) => ["inventory_documents", "inventory_document_lines", "inventory_movements"].includes(table)))
+      .toEqual(["inventory_documents", "inventory_document_lines", "inventory_movements"]);
+  } finally {
+    db.close();
+  }
 });

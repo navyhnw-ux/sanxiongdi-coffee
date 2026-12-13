@@ -466,6 +466,23 @@ export async function pushStudioData(
   studioId: string,
   dataOwnerId: string,
 ): Promise<void> {
+  async function pushChildren(parent: string) {
+    for (const child of CHILD_TABLES.filter((table) => table.parentTable === parent)) {
+      const parentIds = parentIdsForChild(db, parent, dataOwnerId);
+      if (!parentIds.size) continue;
+      const rows = readSqliteTable(db, child.name).filter((row) =>
+        parentIds.has(String(row[child.fk])),
+      );
+      await upsertRows(
+        supabase, child.name, stampStudioIdOnRows(rows, studioId),
+        child.booleanCols ?? [], Boolean(child.appendOnly),
+      );
+      await pushChildren(child.name);
+    }
+  }
+
+  // A later top-level table can reference an earlier table's child (for example,
+  // inventory movements reference receipt lines). Persist each parent hierarchy first.
   for (const table of OWNER_TABLES) {
     let rows = readSqliteByOwner(db, table.name, table.ownerCol, dataOwnerId);
     if (table.studioScoped !== false && table.name !== "profiles") {
@@ -478,22 +495,7 @@ export async function pushStudioData(
       table.booleanCols ?? [],
       Boolean(table.appendOnly),
     );
-  }
-
-  for (const child of CHILD_TABLES) {
-    const parentIds = parentIdsForChild(db, child.parentTable, dataOwnerId);
-    if (!parentIds.size) continue;
-    let rows = readSqliteTable(db, child.name).filter((r) =>
-      parentIds.has(String(r[child.fk])),
-    );
-    rows = stampStudioIdOnRows(rows, studioId);
-    await upsertRows(
-      supabase,
-      child.name,
-      rows,
-      child.booleanCols ?? [],
-      Boolean(child.appendOnly),
-    );
+    await pushChildren(table.name);
   }
 }
 
