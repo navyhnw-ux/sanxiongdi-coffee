@@ -6,7 +6,7 @@
 
 - 使用审批时从生产 Auth 再次只读核对的指定邮箱和 UUID。先确认邮箱已验证、未封禁和账号唯一，再确认该账号仍是既有“三兄弟工作室”的在任 Owner。核对工作室原 UUID 和账本所有者。
 - 复用该 UUID，显示名改为“三兄弟咖啡工作室”。平台超级管理员、工作室 Owner、内部 Business 授权及默认工作室分别核对和记录。审批工单的受限附件须记录两个完整 UUID。公开仓库仅保存流程和遮蔽标识（账号尾号 49cb，工作室尾号 c04a）。
-- 用 [Bootstrap](../../../supabase/templates/bootstrap-studio-owner-v3.sql) 先跑默认的只读预演。比对原名称、账本所有者、平台角色、成员状态、内部授权和默认工作室。经批准后分别设置 apply_platform 或 apply_owner。再次预演应显示目标已满足。名称冲突、Owner 变化或数据归属不明均暂停；保留原行和历史经营归属。
+- 用 [Bootstrap](../../../supabase/templates/bootstrap-studio-owner-v3.sql) 先跑默认的只读预演。生产必须保持 `require_existing_owner=true`（默认值）；若目标已不是 active Owner，预演和执行均须中止，不得以关闭该保护绕过审批。仅隔离新建 Owner 测试夹具可显式使用 `require_existing_owner=false`。比对原名称、账本所有者、平台角色、成员状态、内部授权和默认工作室。经批准后分别设置 apply_platform 或 apply_owner。再次预演应显示目标已满足。名称冲突、Owner 变化或数据归属不明均暂停；保留原行和历史经营归属。
 - 把生产前后状态放入私有审批工单。本文件不承载密码、服务密钥、账户令牌或真实客户资料。
 
 ## 备份、部署及回滚

@@ -1,6 +1,7 @@
 -- Run with psql using an explicitly selected database. Default mode is read-only.
 -- Supply target_user_id, target_studio_id, expected_studio_name, expected_data_owner_id.
 -- Opt in separately with -v apply_platform=true and/or -v apply_owner=true.
+-- Existing active Owner is required by default. Only isolated new-owner fixtures may explicitly opt out.
 -- Supply desired_studio_name only for an explicitly approved rename of the selected UUID.
 \set ON_ERROR_STOP on
 \if :{?apply_platform}
@@ -15,6 +16,10 @@
 \else
   \set desired_studio_name :expected_studio_name
 \endif
+\if :{?require_existing_owner}
+\else
+  \set require_existing_owner true
+\endif
 \if :{?target_email}
 \else
   \set target_email navyhnw@gmail.com
@@ -25,7 +30,8 @@ create temporary table bootstrap_v3_input on commit drop as
 select :'target_user_id'::uuid as user_id, :'target_studio_id'::uuid as studio_id,
   :'target_email'::text as email, :'expected_studio_name'::text as old_name,
   :'desired_studio_name'::text as new_name, :'expected_data_owner_id'::uuid as data_owner_id,
-  :'apply_platform'::boolean as apply_platform, :'apply_owner'::boolean as apply_owner;
+  :'apply_platform'::boolean as apply_platform, :'apply_owner'::boolean as apply_owner,
+  :'require_existing_owner'::boolean as require_existing_owner;
 
 do $$
 declare
@@ -44,6 +50,18 @@ begin
     select 1 from auth.users where id = p.user_id and lower(btrim(email)) = lower(btrim(p.email))
       and email_confirmed_at is not null and (banned_until is null or banned_until <= now())
   ) then raise exception 'BOOTSTRAP_AUTH_IDENTITY_MISMATCH'; end if;
+  -- Lock and recheck membership before granting any production privileges.
+  if p.require_existing_owner then
+    if p.apply_platform or p.apply_owner then
+      perform 1 from public.studio_members
+        where studio_id = p.studio_id and user_id = p.user_id for update;
+    end if;
+    if not exists (select 1 from public.studio_members
+      where studio_id = p.studio_id and user_id = p.user_id
+        and role = 'owner' and status = 'active') then
+      raise exception 'BOOTSTRAP_EXISTING_OWNER_REQUIRED';
+    end if;
+  end if;
   select * into strict v_studio from public.studios where id = p.studio_id;
   if v_studio.name not in (p.old_name, p.new_name) or v_studio.data_owner_id is distinct from p.data_owner_id
     or v_studio.archived_at is not null or v_studio.suspended_at is not null
