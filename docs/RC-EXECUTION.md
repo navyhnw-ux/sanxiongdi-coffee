@@ -48,3 +48,9 @@
 
 - [Web 登录](https://c2e8079dafe08191b956d72e9e677a45--3000--preview.chatgpt.site/login)（Cloud 所有者入口；本地 Auth / 邮件验收脚本使用环回地址）。
 - [小程序 H5](https://c2e8079dafe08191b956d72e9e677a45--3000--preview.chatgpt.site/wechat/)（只读合成订单演示）。直接连真实隔离处理器的 H5 截图另作验收证据。
+
+## V1.0 Production RC 最终复测
+
+- d026efa 替换柜台预留、取消、出库及确认的兼容写桥路径；在 PostgreSQL 中与微信零售共用成品行锁。真实浏览器/HTTP/Edge 的末袋竞争只产生一个有效预留。检查不足、同键重放、两边取消、预留释放及流水，末袋最终为在库 1 / 可售 1 / 预留 0。见[复测日志](release/v1/evidence/last-bag.log)。
+- 认证及安全复测记录见 [Security Review](release/v1/SECURITY-REVIEW.md)。旧的现场设备与外设阻塞分别记录在真机指引。Storage 和 Realtime 正式配置检查仍属于上线前置审核。
+- [上线审批与回滚](release/v1/PRODUCTION-APPROVAL.md) · [真机与体验版](release/v1/DEVICE-ACCEPTANCE.md) · [GitHub 验收证据](release/v1/evidence/README.md)。

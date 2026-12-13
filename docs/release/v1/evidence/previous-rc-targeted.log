@@ -1,0 +1,15 @@
+
+ RUN  v3.2.4 /workspace/sanxiongdi-coffee
+
+ ✓ src/services/cupping-service.integration.test.ts (4 tests) 135ms
+ ✓ src/db/cloud-bridge.test.ts (3 tests) 27ms
+ ✓ src/app/api/billing/sandbox/webhook/route.test.ts (2 tests) 40ms
+ ✓ src/lib/tablet-counter-api.test.ts (5 tests) 13ms
+ ✓ src/app/api/platform/billing/route.test.ts (3 tests) 18ms
+ ✓ src/lib/tablet-counter.test.ts (7 tests) 5ms
+
+ Test Files  6 passed (6)
+      Tests  24 passed (24)
+   Start at  01:10:54
+   Duration  3.48s (transform 1.16s, setup 0ms, collect 1.77s, tests 238ms, environment 1ms, prepare 488ms)
+
