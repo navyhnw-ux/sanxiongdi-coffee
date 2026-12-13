@@ -1,0 +1,452 @@
+[
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/home",
+    "status": 200,
+    "current": "/tablet/home",
+    "domMs": 2206,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/",
+    "status": 200,
+    "current": "/",
+    "domMs": 10387,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/counter",
+    "status": 200,
+    "current": "/tablet/counter",
+    "domMs": 8057,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/orders",
+    "status": 200,
+    "current": "/tablet/orders",
+    "domMs": 2319,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/inventory",
+    "status": 200,
+    "current": "/inventory",
+    "domMs": 4651,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/stock",
+    "status": 200,
+    "current": "/tablet/stock",
+    "domMs": 2255,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/inventory",
+    "status": 200,
+    "current": "/tablet/inventory",
+    "domMs": 9965,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/inventory/receipts/new",
+    "status": 200,
+    "current": "/inventory/receipts/new",
+    "domMs": 14754,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/batches",
+    "status": 200,
+    "current": "/tablet/batches",
+    "domMs": 13688,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/roast",
+    "status": 200,
+    "current": "/tablet/roast",
+    "domMs": 15216,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/inventory/movements",
+    "status": 200,
+    "current": "/inventory/movements",
+    "domMs": 24914,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/roast/new",
+    "status": 200,
+    "current": "/tablet/roast/new",
+    "domMs": 31194,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/inventory/reconciliation",
+    "status": 200,
+    "current": "/inventory/reconciliation",
+    "domMs": 30609,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/quality",
+    "status": 200,
+    "current": "/tablet/quality",
+    "domMs": 685,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production",
+    "status": 200,
+    "current": "/production",
+    "domMs": 7898,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/packaging",
+    "status": 500,
+    "current": "/tablet/packaging",
+    "domMs": 13360,
+    "horizontalOverflow": false,
+    "visibleBody": false,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/roasts",
+    "status": 200,
+    "current": "/production/roasts",
+    "domMs": 11209,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/review",
+    "status": 200,
+    "current": "/tablet/review",
+    "domMs": 5047,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/preorders",
+    "status": 200,
+    "current": "/tablet/preorders",
+    "domMs": 6680,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/roasts/new",
+    "status": 200,
+    "current": "/production/roasts/new",
+    "domMs": 9882,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "iPad Chromium",
+    "route": "/tablet/scan",
+    "status": 200,
+    "current": "/tablet/scan",
+    "domMs": 3765,
+    "horizontalOverflow": true,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/live",
+    "status": 200,
+    "current": "/production/live",
+    "domMs": 6092,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/flow",
+    "status": 200,
+    "current": "/production/flow",
+    "domMs": 5644,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/cupping",
+    "status": 200,
+    "current": "/production/cupping",
+    "domMs": 3722,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/recipes",
+    "status": 200,
+    "current": "/production/recipes",
+    "domMs": 5726,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/blends",
+    "status": 200,
+    "current": "/production/blends",
+    "domMs": 3519,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/packaging",
+    "status": 200,
+    "current": "/production/packaging",
+    "domMs": 3101,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/production/machines",
+    "status": 200,
+    "current": "/production/machines",
+    "domMs": 32882,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce",
+    "status": 200,
+    "current": "/commerce",
+    "domMs": 2766,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/orders",
+    "status": 200,
+    "current": "/commerce/orders",
+    "domMs": 1323,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/orders/new",
+    "status": 200,
+    "current": "/commerce/orders/new",
+    "domMs": 4865,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/shipments",
+    "status": 200,
+    "current": "/commerce/shipments",
+    "domMs": 3123,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/returns",
+    "status": 200,
+    "current": "/commerce/returns",
+    "domMs": 2266,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/stocktakes",
+    "status": 200,
+    "current": "/commerce/stocktakes",
+    "domMs": 2445,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/trace",
+    "status": 200,
+    "current": "/commerce/trace",
+    "domMs": 2283,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/commerce/preorders",
+    "status": 200,
+    "current": "/commerce/preorders",
+    "domMs": 1526,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/settings/account",
+    "status": 200,
+    "current": "/settings/account",
+    "domMs": 1735,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/settings/studio",
+    "status": 200,
+    "current": "/settings/studio",
+    "domMs": 6517,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/settings/studio/members",
+    "status": 200,
+    "current": "/settings/studio/members",
+    "domMs": 3799,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/settings/studio/membership",
+    "status": 200,
+    "current": "/settings/studio/membership",
+    "domMs": 3615,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/settings/sync",
+    "status": 200,
+    "current": "/settings/sync",
+    "domMs": 3793,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/platform",
+    "status": 200,
+    "current": "/platform",
+    "domMs": 4225,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/platform/applications",
+    "status": 200,
+    "current": "/platform/applications",
+    "domMs": 3195,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/platform/membership",
+    "status": 200,
+    "current": "/platform/membership",
+    "domMs": 5784,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  },
+  {
+    "category": "Web",
+    "route": "/platform/billing",
+    "status": 200,
+    "current": "/platform/billing",
+    "domMs": 6700,
+    "horizontalOverflow": false,
+    "visibleBody": true,
+    "errors": []
+  }
+]

@@ -1,0 +1,4 @@
+PASS real PostgREST catalog scopes one SKU and different stock to two storefronts
+PASS real PostgreSQL binds the published snapshot to its shop and denies direct anon RPC
+PASS real PostgREST denies cross-shop order and refresh without invalidating the original session
+PASS duplicate storefront guards stop before querying the database

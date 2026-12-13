@@ -1,0 +1,122 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "domMs": 1247,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/commerce/orders",
+    "status": 200,
+    "domMs": 3055,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/home",
+    "status": 200,
+    "domMs": 426,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/counter",
+    "status": 200,
+    "domMs": 3062,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/orders",
+    "status": 200,
+    "domMs": 871,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/stock",
+    "status": 200,
+    "domMs": 794,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/inventory",
+    "status": 200,
+    "domMs": 1428,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/batches",
+    "status": 200,
+    "domMs": 980,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/roast",
+    "status": 200,
+    "domMs": 1207,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/roast/new",
+    "status": 200,
+    "domMs": 2666,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/quality",
+    "status": 200,
+    "domMs": 1034,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/packaging",
+    "status": 200,
+    "domMs": 2080,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/review",
+    "status": 200,
+    "domMs": 823,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/preorders",
+    "status": 200,
+    "domMs": 1480,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  },
+  {
+    "path": "/tablet/scan",
+    "status": 200,
+    "domMs": 1793,
+    "view": 1194,
+    "document": 1194,
+    "visible": true
+  }
+]
