@@ -86,7 +86,8 @@ vi.mock("@/components/dev/hide-next-dev-badge", () => ({
 
 vi.mock("./globals.css", () => ({}));
 
-import { isBareShellPath, default as RootLayout } from "./layout";
+import RootLayout from "./layout";
+import { isBareShellPath } from "@/lib/bare-shell-path";
 
 function shellAfter(pathname: string): "bare" | "app" {
   return isBareShellPath(pathname) ? "bare" : "app";

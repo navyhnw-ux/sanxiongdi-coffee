@@ -15,8 +15,8 @@ import { verifiedActiveStudio } from "@/lib/studio-auth-v3";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { StudioRole } from "@/lib/studio-roles";
 
-function rejectConsumerSession(request?: Request) {
-  if (!isMiniProgramAuthorization(request?.headers.get("authorization"))) return null;
+function rejectConsumerSession(request: Request) {
+  if (!isMiniProgramAuthorization(request.headers.get("authorization"))) return null;
   return NextResponse.json(
     {
       ok: false,
@@ -26,7 +26,7 @@ function rejectConsumerSession(request?: Request) {
   );
 }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const rejected = rejectConsumerSession(request);
   if (rejected) return rejected;
   if (process.env.NODE_ENV !== "production" && !isSupabaseConfigured()) {

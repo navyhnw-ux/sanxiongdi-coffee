@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import {
+  captureStudioSnapshot,
   listSqliteColumns,
   pushStudioData,
   studioPullFilterColumn,
@@ -87,6 +88,7 @@ it("pushes a receipt line before the inventory movement that references it", asy
     if (!lot.ok) throw new Error(lot.error.message);
     const location = getDefaultLocation(db);
     if (!location) throw new Error("missing location");
+    const before = captureStudioSnapshot(db);
     const draft = createGoodsReceiptDraft(db, {
       idempotencyKey: "bridge-receipt-01",
       lines: [{ greenBeanLotId: lot.value.lot.id, locationId: location.id, quantityGrams: 1000, qualityStatus: "pending" }],
@@ -98,7 +100,9 @@ it("pushes a receipt line before the inventory movement that references it", asy
     const supabase = {
       from: (table: string) => ({ upsert: async () => { writes.push(table); return { error: null }; } }),
     } as unknown as SupabaseClient;
-    await pushStudioData(supabase, db, "studio-a", LOCAL_OWNER_ID);
+    await pushStudioData(supabase, db, "studio-a", LOCAL_OWNER_ID, before);
+    expect(writes).not.toContain("suppliers");
+    expect(writes).not.toContain("green_bean_lots");
     expect(writes.filter((table) => ["inventory_documents", "inventory_document_lines", "inventory_movements"].includes(table)))
       .toEqual(["inventory_documents", "inventory_document_lines", "inventory_movements"]);
   } finally {

@@ -457,6 +457,12 @@ function parentIdsForChild(
   );
 }
 
+export function captureStudioSnapshot(db: DatabaseSync): Map<string, Map<string, string>> {
+  return new Map([...OWNER_TABLES, ...CHILD_TABLES].map(({ name }) => [
+    name, new Map(readSqliteTable(db, name).map((row) => [String(row.id), JSON.stringify(row)])),
+  ]));
+}
+
 /**
  * 按工作室写回：业务行盖上 studio_id，本地仍以 dataOwnerId 作为 owner_id 过滤。
  */
@@ -465,7 +471,12 @@ export async function pushStudioData(
   db: DatabaseSync,
   studioId: string,
   dataOwnerId: string,
+  before?: ReturnType<typeof captureStudioSnapshot>,
 ): Promise<void> {
+  const changed = (table: string, rows: Record<string, unknown>[]) => {
+    const previous = before?.get(table);
+    return previous ? rows.filter((row) => previous.get(String(row.id)) !== JSON.stringify(row)) : rows;
+  };
   async function pushChildren(parent: string) {
     for (const child of CHILD_TABLES.filter((table) => table.parentTable === parent)) {
       const parentIds = parentIdsForChild(db, parent, dataOwnerId);
@@ -474,7 +485,7 @@ export async function pushStudioData(
         parentIds.has(String(row[child.fk])),
       );
       await upsertRows(
-        supabase, child.name, stampStudioIdOnRows(rows, studioId),
+        supabase, child.name, stampStudioIdOnRows(changed(child.name, rows), studioId),
         child.booleanCols ?? [], Boolean(child.appendOnly),
       );
       await pushChildren(child.name);
@@ -484,7 +495,7 @@ export async function pushStudioData(
   // A later top-level table can reference an earlier table's child (for example,
   // inventory movements reference receipt lines). Persist each parent hierarchy first.
   for (const table of OWNER_TABLES) {
-    let rows = readSqliteByOwner(db, table.name, table.ownerCol, dataOwnerId);
+    let rows = changed(table.name, readSqliteByOwner(db, table.name, table.ownerCol, dataOwnerId));
     if (table.studioScoped !== false && table.name !== "profiles") {
       rows = stampStudioIdOnRows(rows, studioId);
     }

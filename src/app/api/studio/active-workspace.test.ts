@@ -128,7 +128,7 @@ beforeEach(() => {
 
 describe("多 Workspace 上下文（mock，非真实后端）", () => {
   it("没有 Cookie 时成员列表 fail-closed，且不查询成员", async () => {
-    const response = await listMembers();
+    const response = await listMembers(new Request("https://example.test/api/studio/members"));
     const json = await response.json();
     expect(response.status).toBe(409);
     expect(json.error.code).toBe("NO_ACTIVE_STUDIO");
@@ -137,7 +137,7 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
 
   it("被篡改的 Cookie 不落到另一个工作室", async () => {
     state.cookie = "owner";
-    const response = await listMembers();
+    const response = await listMembers(new Request("https://example.test/api/studio/members"));
     expect(response.status).toBe(409);
     expect(state.filters).toHaveLength(0);
   });
@@ -154,7 +154,7 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
     });
     enqueue("studio_members", { data: [], error: null });
 
-    const response = await listMembers();
+    const response = await listMembers(new Request("https://example.test/api/studio/members"));
     const json = await response.json();
     expect(response.status).toBe(200);
     expect(json.value.studio.id).toBe(STUDIO_B);
@@ -170,7 +170,7 @@ describe("多 Workspace 上下文（mock，非真实后端）", () => {
   it("Cookie 指向的工作室没有成员行时，不借用别处的老板角色", async () => {
     state.cookie = STUDIO_B;
     enqueue("studio_members", { data: null, error: null });
-    const response = await listMembers();
+    const response = await listMembers(new Request("https://example.test/api/studio/members"));
     const json = await response.json();
     expect(response.status).toBe(409);
     expect(json.error.code).toBe("NO_ACTIVE_STUDIO");

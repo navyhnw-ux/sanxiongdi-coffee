@@ -13,7 +13,7 @@ import {
   createServerSupabaseClient,
   getAuthUser,
 } from "@/lib/supabase/server";
-import { pullStudioData, pushStudioData } from "@/db/cloud-bridge";
+import { captureStudioSnapshot, pullStudioData, pushStudioData } from "@/db/cloud-bridge";
 import { resolveActiveMembership } from "@/lib/active-studio-context";
 import {
   pickDataOwnerId,
@@ -157,28 +157,17 @@ export async function withStudioDb<T>(
   if (write) await assertStudioCapability(supabase, access.studioId, "coreWrite");
 
   const db = openCloudScratchDatabase(user.id);
-  await pullStudioData(
-    supabase,
-    db,
-    access.studioId,
-    user.id,
-    access.dataOwnerId,
-  );
-
   try {
+    await pullStudioData(supabase, db, access.studioId, user.id, access.dataOwnerId);
+    const before = write ? captureStudioSnapshot(db) : undefined;
     const result = await fn(db, access.dataOwnerId);
-    if (shouldPushAfterRequest({ write, role: access.role })) {
-      await pushStudioData(
-        supabase,
-        db,
-        access.studioId,
-        access.dataOwnerId,
-      );
+    if (before && shouldPushAfterRequest({ write, role: access.role }) &&
+        (!(result instanceof Response) || result.ok)) {
+      await pushStudioData(supabase, db, access.studioId, access.dataOwnerId, before);
     }
     return result;
-  } catch (error) {
-    // 业务失败不写回，避免半成品污染云端
-    throw error;
+  } finally {
+    db.close();
   }
 }
 
