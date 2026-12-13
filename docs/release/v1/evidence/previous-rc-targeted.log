@@ -12,4 +12,3 @@
       Tests  24 passed (24)
    Start at  01:10:54
    Duration  3.48s (transform 1.16s, setup 0ms, collect 1.77s, tests 238ms, environment 1ms, prepare 488ms)
-
