@@ -379,6 +379,10 @@ function readSqliteByOwner(
     .all(ownerId) as Record<string, unknown>[];
 }
 
+const greenInventoryTables = new Set([
+  "suppliers", "green_bean_profiles", "green_bean_lots", "inventory_balances",
+]);
+
 /**
  * 按工作室 studio_id 拉取共享业务数据；profiles 仍按当前用户 id。
  */
@@ -388,10 +392,14 @@ export async function pullStudioData(
   studioId: string,
   userId: string,
   dataOwnerId: string,
+  scope?: "greenInventory",
 ): Promise<void> {
   db.exec("PRAGMA foreign_keys = OFF;");
   try {
-    for (const table of OWNER_TABLES) {
+    const tables = scope === "greenInventory"
+      ? OWNER_TABLES.filter(({ name }) => greenInventoryTables.has(name))
+      : OWNER_TABLES;
+    for (const table of tables) {
       const column = studioPullFilterColumn(table);
       const value = column === "id" ? userId : studioId;
       const rows = await fetchAll(supabase, table.name, {
@@ -401,7 +409,7 @@ export async function pullStudioData(
       insertRows(db, table.name, rows, table.booleanCols);
     }
 
-    for (const child of CHILD_TABLES) {
+    for (const child of scope === "greenInventory" ? [] : CHILD_TABLES) {
       const parentIds = (
         db
           .prepare(`SELECT id FROM ${quoteIdent(child.parentTable)}`)

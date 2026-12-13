@@ -80,6 +80,7 @@ export type StudioDbOptions = {
   write?: boolean;
   /** 配方明细读取：viewer 拒绝（与 RLS 一致） */
   requireRecipeRead?: boolean;
+  readScope?: "greenInventory";
 };
 
 async function resolveStudioAccess(
@@ -132,6 +133,8 @@ export async function withStudioDb<T>(
 ): Promise<T> {
   const write = options.write ?? false;
   const requireRecipeRead = options.requireRecipeRead ?? false;
+  const scope = write ? undefined : options.readScope;
+  const started = performance.now();
 
   if (!isSupabaseConfigured()) {
     if (productionRequiresAuth()) throw new AuthUnavailableError("认证服务尚未配置。");
@@ -156,11 +159,23 @@ export async function withStudioDb<T>(
 
   if (write) await assertStudioCapability(supabase, access.studioId, "coreWrite");
 
+  const authorized = performance.now();
   const db = openCloudScratchDatabase(user.id);
   try {
-    await pullStudioData(supabase, db, access.studioId, user.id, access.dataOwnerId);
+    const initialized = performance.now();
+    await pullStudioData(supabase, db, access.studioId, user.id, access.dataOwnerId, scope);
+    const loaded = performance.now();
     const before = write ? captureStudioSnapshot(db) : undefined;
     const result = await fn(db, access.dataOwnerId);
+    if (scope && process.env.VERCEL_ENV === "preview") {
+      const phases = {
+        authMs: Math.round(authorized - started),
+        sqliteMs: Math.round(initialized - authorized),
+        loadMs: Math.round(loaded - initialized),
+        handlerMs: Math.round(performance.now() - loaded),
+      };
+      console.info(JSON.stringify({ event: "inventory.read", surface: result instanceof Response ? "api" : "ssr", ...phases }));
+    }
     if (before && shouldPushAfterRequest({ write, role: access.role }) &&
         (!(result instanceof Response) || result.ok)) {
       await pushStudioData(supabase, db, access.studioId, access.dataOwnerId, before);

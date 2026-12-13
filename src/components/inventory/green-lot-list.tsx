@@ -201,5 +201,5 @@ export async function GreenLotList() {
   return withStudioDb(async (db, ownerId) => {
     const lots = listGreenLotsWithBalances(db, ownerId);
     return <GreenLotListView lots={lots} />;
-  });
+  }, { readScope: "greenInventory" });
 }

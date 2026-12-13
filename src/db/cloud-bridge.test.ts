@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   captureStudioSnapshot,
   listSqliteColumns,
+  pullStudioData,
   pushStudioData,
   studioPullFilterColumn,
 } from "./cloud-bridge";
@@ -74,6 +75,33 @@ describe("cloud-bridge / studio_id 拉取边界", () => {
     expect(row.name).toBe("供应商甲");
     expect(row).not.toHaveProperty("studio_id");
   });
+});
+
+it("loads only the four inventory tables using the authorized studio filter", async () => {
+  const db = openMemoryDatabase();
+  const reads: string[][] = [];
+  const supabase = {
+    from: (table: string) => ({
+      select: () => ({
+        range: () => ({
+          eq: async (column: string, value: string) => {
+            reads.push([table, column, value]);
+            return { data: [], error: null };
+          },
+        }),
+      }),
+    }),
+  } as unknown as SupabaseClient;
+
+  try {
+    await pullStudioData(supabase, db, "studio-a", "user-a", LOCAL_OWNER_ID, "greenInventory");
+    expect(reads).toEqual(
+      ["suppliers", "green_bean_profiles", "green_bean_lots", "inventory_balances"]
+        .map((table) => [table, "studio_id", "studio-a"]),
+    );
+  } finally {
+    db.close();
+  }
 });
 
 it("pushes a receipt line before the inventory movement that references it", async () => {
