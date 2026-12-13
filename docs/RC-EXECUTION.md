@@ -15,3 +15,15 @@
 本地闭环由 `src/services/cupping-service.integration.test.ts` 的同批次用例覆盖，使用合成数据。预期包装 4 袋，单袋成本 2350 分，发货 2 袋后余 2 袋、预留 0，支付保持 offline_pending。测试关库即清理。带键建单、角色与事务专项见 `src/db/order-create-rpc.test.ts`。
 
 集成需单独获准。#21 与 #22 的后续提交各基于原 PR，等 #23 获接受后才进入集成候选。先确认 #23 的正向请求和双租户隔离，再获准创建测试库存。正式合并、数据库写入、域名切换和上线审批分别处理。
+
+## V1.0 冲刺验收
+
+| 层级 | 实测结果 | 证据 |
+| --- | --- | --- |
+| 统一 RC 基线 | `bb5e247` 完整 CI 通过；本地 Vitest 105 文件、474 用例通过 | [CI 48982292632](https://github.com/navyhnw-ux/sanxiongdi-coffee/actions/runs/48982292632) |
+| Auth V3 迁移 | 隔离 PostgreSQL 16 空应用模式按序执行 25 个迁移，重新核对租户及生命周期 | [数据库验收脚本](../scripts/check-auth-v3-postgres.sql) |
+| Auth V3 注册和审批 | Chromium、GoTrue、PostgREST、Mailpit 实测注册和验证邮件、拒绝后再提交、并发审批、相同邀请并发接受、跨工作室及平台角色隔离 | [浏览器验收脚本](../scripts/verify-auth-v3-browser.mjs) |
+| 权限、席位和会话 | 两个数据库连接各自执行审批和邀请重试，仅产生一次审计；真实 PostgREST 验证跨工作室读、写和删除、成员额度竞争及已停用成员旧令牌拒绝 | [PostgreSQL 验收](../scripts/check-auth-v3-postgres.sql) · [PostgREST 验收](../scripts/check-auth-v3-postgrest.mjs) |
+| 所有者初始化 | 在隔离既有工作室执行只读预演和重复绑定。生产已做只读核对，目标为现有已验证 Owner 与原工作室 UUID | [Bootstrap 与回滚](authentication/v3-database.md) |
+
+生产审批须核对实际迁移历史、原成员及内部授权快照、工作室展示名变更、回滚路径及现场设备验收。真实收费保持关闭，正式数据库变更、正式域名切换及主分支合并另行审批。
