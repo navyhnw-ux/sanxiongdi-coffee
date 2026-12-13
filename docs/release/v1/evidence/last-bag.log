@@ -1,0 +1,8 @@
+PASS Web HTTP green lot, receipt 10000 g and quality release
+PASS iPad HTTP issue 5000 g, roasting events and 4200 g output
+PASS iPad cupping opens, scores and releases same roasted lot in actual PostgreSQL
+PASS real packaging wrote four pending bags, UI quality release posted four bags
+PASS iPad scoped POS idempotent order and shipment, Web order ledger, three bags remain
+PASS actual WeChat Edge handler with local PostgreSQL, shortage, order/fulfillment replay, one bag remains. Consumer identity seeded; no real WeChat or payment.
+PASS actual iPad HTTP vs WeChat Edge: WeChat won the last bag, one reservation and no oversell.
+PASS duplicates and both cancellations: the original reservation IDs are reused, stock returns to 1:1:0, movements and active reservations reconcile.

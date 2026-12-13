@@ -35,11 +35,12 @@ describe("inventory-rpc 约定", () => {
       "utf8",
     );
     const releaseSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261213010200_release_finished_lot.sql"), "utf8");
+    const counterSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261213012704_atomic_counter_stock.sql"), "utf8");
     expect(sql + releaseSql).toMatch(/security definer/i);
     expect(sql).toMatch(/private\.has_studio_role/);
     for (const op of INVENTORY_RPC_OPS) {
       const fn = inventoryRpcFunctionName(op);
-      expect(sql + releaseSql, `缺少 ${fn}`).toMatch(
+      expect(sql + releaseSql + counterSql, `缺少 ${fn}`).toMatch(
         new RegExp(`create or replace function public\\.${fn}`, "i"),
       );
     }

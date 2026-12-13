@@ -1,5 +1,5 @@
-import { studioApi, studioApiRead } from "@/db/runtime";
-import { jsonError, jsonResult } from "@/lib/api";
+import { studioLedgerWrite } from "@/db/runtime";
+import { jsonError } from "@/lib/api";
 import { reserveFinishedGoods } from "@/services/commerce-service";
 
 export const runtime = "nodejs";
@@ -27,6 +27,9 @@ export async function POST(
     idempotencyKey: body.idempotencyKey,
     replayOnly: body.replayOnly === true,
   };
-  const run = input.replayOnly ? studioApiRead : studioApi;
-  return run((db, ownerId) => jsonResult(reserveFinishedGoods(db, input, ownerId)));
+  return studioLedgerWrite(
+    "counter_reserve",
+    () => input,
+    (db, ownerId) => reserveFinishedGoods(db, input, ownerId),
+  );
 }

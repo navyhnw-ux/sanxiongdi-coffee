@@ -708,7 +708,7 @@ export function postShipment(
         .get(line.finishedLotId, ownerId) as Record<string, unknown> | undefined;
       if (!lot) return err("NOT_FOUND", "找不到成品 Lot");
       const layers = layersFromFinishedLotRow(lot);
-      if (layers.releasedBags - layers.reservedBags < line.quantityBags) {
+      if (Math.min(layers.releasedBags, layers.reservedBags) < line.quantityBags) {
         return err("INSUFFICIENT_STOCK", "已放行可用袋数不足");
       }
       if (Number(lot.on_hand_bags) < line.quantityBags) {

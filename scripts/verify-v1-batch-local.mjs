@@ -190,6 +190,71 @@ try {
  assert.equal(sql(`select on_hand_bags||':'||released_bags||':'||reserved_bags from public.finished_lots where studio_id='${studio}' and id='${finished}'`),'1:1:0');
  console.log('PASS actual WeChat Edge handler with local PostgreSQL, shortage, order/fulfillment replay, one bag remains. Consumer identity seeded; no real WeChat or payment.');
 
+ if (process.env.RC_TEST_LAST_BAG === '1') {
+  const lastOrder = (await api(counter+'/orders',input,{headers:{...tablet.headers,'idempotency-key':`last-${key}`}})).order;
+  await api(counter+'/orders/'+lastOrder.id+'/confirm',{},tablet);
+  const lastLine=(await api('/api/orders/'+lastOrder.id,null,tablet)).items[0];
+  const reservePath=counter+'/orders/'+lastOrder.id+'/reserve';
+  const reserveInput={orderItemId:lastLine.id,finishedLotId:finished,quantityBags:1,idempotencyKey:`last-res-${key}`};
+  const oneBag={...cart,items:[{skuId:menu,quantity:1}],expectedTotalMinor:4580};
+  async function reserve() {
+   const response=await context.request.post(origin+reservePath,{
+    headers:{origin,...tablet.headers},data:reserveInput,
+   });
+   const body=await response.json();
+   return {status:response.status(),body};
+  }
+  const balance=()=>sql(`select on_hand_bags||':'||released_bags||':'||reserved_bags from public.finished_lots where studio_id='${studio}' and id='${finished}'`);
+  const available=()=>assert.equal(balance(),'1:1:0');
+  const reserved=()=>assert.equal(balance(),'1:1:1');
+  async function assertConsistent() {
+   assert.equal(sql(`
+    select l.reserved_bags = coalesce((select sum(quantity_bags-fulfilled_bags)
+      from public.finished_lot_reservations where studio_id=l.studio_id and finished_lot_id=l.id and status='active'),0)
+      + coalesce((select sum(quantity_bags-fulfilled_bags) from public.mp_order_reservations
+      where studio_id=l.studio_id and finished_lot_id=l.id and status in ('active','partially_fulfilled')),0)
+      from public.finished_lots l where l.studio_id='${studio}' and l.id='${finished}'
+   `),'t');
+   assert.equal(sql(`select balance_after_on_hand||':'||balance_after_reserved from public.finished_lot_movements
+     where studio_id='${studio}' and finished_lot_id='${finished}' order by created_at desc limit 1`),
+     balance().split(':').filter((_,i)=>i!==1).join(':'));
+  }
+
+  available();
+  const mpKey=`last-mp-${key}`;
+  const [ipad, wechat]=await Promise.all([reserve(),mp(mpOrderPath,oneBag,mpKey,session,true)]);
+  assert.equal(Number(ipad.body.ok)+Number(wechat.status===201),1);
+  assert.equal(ipad.body.ok ? wechat.code : ipad.body.error.code,'INSUFFICIENT_STOCK');
+  reserved();
+  await assertConsistent();
+  console.log(`PASS actual iPad HTTP vs WeChat Edge: ${ipad.body.ok?'iPad':'WeChat'} won the last bag, one reservation and no oversell.`);
+
+  async function cancelMp(id, suffix) {
+   const path='/orders/'+id+'/cancel?storefront='+store;
+   await mp(path,{},'cancel-'+suffix+'-'+key);
+   await mp(path,{},'cancel-'+suffix+'-'+key);
+   available();
+   await assertConsistent();
+  }
+  if (!ipad.body.ok) {
+   const winner=await mp(mpOrderPath,oneBag,mpKey);
+   await cancelMp(winner.order.id,'race');
+  }
+  const stored=await reserve();
+  assert.equal(stored.body.ok,true);
+  assert.equal((await reserve()).body.value.reservationId,stored.body.value.reservationId);
+  reserved();
+  await api('/api/orders/'+lastOrder.id+'/cancel',{},tablet);
+  const duplicateCancel=await context.request.post(origin+'/api/orders/'+lastOrder.id+'/cancel',{headers:{origin,...tablet.headers},data:{}});
+  assert.equal((await duplicateCancel.json()).error.code,'CONFLICT');
+  available();
+  await assertConsistent();
+  const buyerOrder=await mp(mpOrderPath,oneBag,'after-pos-'+key);
+  reserved();
+  await cancelMp(buyerOrder.order.id,'after-pos');
+  console.log('PASS duplicates and both cancellations: the original reservation IDs are reused, stock returns to 1:1:0, movements and active reservations reconcile.');
+ }
+
 } finally {
  await chromiumInstance.close();
 }
