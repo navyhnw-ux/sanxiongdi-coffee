@@ -106,3 +106,35 @@ successful(await request(member, owner.token, { status: "suspended" }, "PATCH"),
 assert.deepEqual(successful(await request("/rest/v1/studios?id=eq." + studio, first.token), "old token cannot enter"), []);
 assert.equal((await accept(first, latestHash)).data.message, "USED");
 console.log("PASS paused member loses access immediately with original Auth token; accepted invitation cannot reactivate them.");
+
+const readMembership = async () => successful(
+  await rpc(owner, "studio_membership_v1", { p_studio_id: studio }), "read membership",
+);
+assert.equal((await readMembership()).status, "free");
+assert.equal((await readMembership()).capabilities.counter, false);
+const startTrial = () => rpc(owner, "studio_trial_start_v1", { p_studio_id: studio });
+const trial = successful(await startTrial(), "start trial");
+assert.equal(trial.status, "trial");
+assert.equal(trial.capabilities.counter, true);
+assert.equal(successful(await startTrial(), "retry trial").endsAt, trial.endsAt);
+assert.match(studio, /^[a-f0-9-]{36}$/);
+execFileSync("docker", ["exec", container, "psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
+  "-c", `update private.studio_trials set starts_at=now()-interval '16 days', ends_at=now()-interval '2 days' where studio_id='${studio}'`]);
+const expired = await readMembership();
+assert.equal(expired.status, "expired");
+assert.equal(expired.capabilities.historyRead, true);
+assert.equal(expired.capabilities.basicExport, true);
+assert.equal(expired.capabilities.counter, false);
+assert.equal((await startTrial()).ok, false);
+assert.equal((await rpc(owner, "r82_create_order_draft", { p_studio_id: studio, p_payload: {} })).data?.message, "ENTITLEMENT_REQUIRED");
+
+const applyInternal = (who) => rpc(who, "platform_membership_v1", {
+  p_action: "grant", p_payload: { studioId: studio, source: "internal", plan: "business" },
+});
+assert.equal((await applyInternal(owner)).ok, false);
+successful(await applyInternal(admin), "grant internal plan separately from workspace ownership");
+const internal = await readMembership();
+assert.equal(internal.status, "internal");
+assert.equal(internal.capabilities.storefront, true);
+assert.equal(internal.role, "owner");
+console.log("PASS actual Free → one-time trial → expired read/export and write denial → authorized internal Business.");
