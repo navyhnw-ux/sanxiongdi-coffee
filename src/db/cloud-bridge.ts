@@ -391,20 +391,14 @@ export async function pullStudioData(
 ): Promise<void> {
   db.exec("PRAGMA foreign_keys = OFF;");
   try {
-    // These reads are independent. Bound concurrency and retain the original
-    // SQLite insertion order before resolving child-table parents.
-    const readBatchSize = 6;
-    for (let offset = 0; offset < OWNER_TABLES.length; offset += readBatchSize) {
-      const tables = OWNER_TABLES.slice(offset, offset + readBatchSize);
-      const snapshots = await Promise.all(tables.map(async (table) => {
-        const column = studioPullFilterColumn(table);
-        const value = column === "id" ? userId : studioId;
-        const rows = await fetchAll(supabase, table.name, { column, value });
-        return { table, rows };
-      }));
-      for (const { table, rows } of snapshots) {
-        insertRows(db, table.name, rows, table.booleanCols);
-      }
+    for (const table of OWNER_TABLES) {
+      const column = studioPullFilterColumn(table);
+      const value = column === "id" ? userId : studioId;
+      const rows = await fetchAll(supabase, table.name, {
+        column,
+        value,
+      });
+      insertRows(db, table.name, rows, table.booleanCols);
     }
 
     for (const child of CHILD_TABLES) {

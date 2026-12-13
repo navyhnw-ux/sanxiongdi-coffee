@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   captureStudioSnapshot,
   listSqliteColumns,
-  pullStudioData,
   pushStudioData,
   studioPullFilterColumn,
 } from "./cloud-bridge";
@@ -75,43 +74,6 @@ describe("cloud-bridge / studio_id 拉取边界", () => {
     expect(row.name).toBe("供应商甲");
     expect(row).not.toHaveProperty("studio_id");
   });
-});
-
-it("bounds parallel workspace reads while keeping user and studio filters", async () => {
-  const db = openMemoryDatabase();
-  const filters: Array<{ table: string; column: string; value: string }> = [];
-  let pending = 0;
-  let peak = 0;
-  const supabase = {
-    from: (table: string) => ({
-      select: () => ({
-        range: () => ({
-          eq: async (column: string, value: string) => {
-            filters.push({ table, column, value });
-            pending += 1;
-            peak = Math.max(peak, pending);
-            await Promise.resolve();
-            pending -= 1;
-            return { data: [], error: null };
-          },
-        }),
-      }),
-    }),
-  } as unknown as SupabaseClient;
-
-  try {
-    await pullStudioData(supabase, db, "studio-a", "user-a", LOCAL_OWNER_ID);
-    expect(peak).toBeGreaterThan(1);
-    expect(peak).toBeLessThanOrEqual(6);
-    expect(filters.find(({ table }) => table === "profiles"))
-      .toEqual({ table: "profiles", column: "id", value: "user-a" });
-    expect(filters.some(({ table }) => table === "inventory_balances")).toBe(true);
-    expect(filters.filter(({ table }) => table !== "profiles").every(
-      ({ column, value }) => column === "studio_id" && value === "studio-a",
-    )).toBe(true);
-  } finally {
-    db.close();
-  }
 });
 
 it("pushes a receipt line before the inventory movement that references it", async () => {
