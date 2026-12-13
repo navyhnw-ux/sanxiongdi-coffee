@@ -73,8 +73,10 @@ function main() {
 
   const remoteCanonical = new Set();
   const unknownRemote = [];
+  const seenNames = new Set();
   for (const row of remoteRaw) {
     const name = row.name ?? row.version ?? "";
+    seenNames.add(String(name).trim().replace(/\.sql$/, ""));
     const mapped = normalizeRemoteName(name);
     if (!mapped) continue;
     if (canonical.includes(mapped)) remoteCanonical.add(mapped);
@@ -82,6 +84,16 @@ function main() {
       remoteCanonical.add(mapped);
     } else {
       unknownRemote.push(String(name));
+    }
+  }
+
+  // A single historical part must never count as the complete migration.
+  for (const [prefix, count] of [["rls_initplan_and_fk_indexes", 3], ["studios_members", 4]]) {
+    const parts = Array.from({ length: count }, (_, i) => `${prefix}_part${i + 1}`);
+    const present = parts.filter((part) => seenNames.has(part));
+    if (present.length && present.length !== count) {
+      console.error(`migration-align: incomplete split migration ${prefix}: ${present.length}/${count}`);
+      process.exitCode = 1;
     }
   }
 
