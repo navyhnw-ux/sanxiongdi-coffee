@@ -224,6 +224,7 @@ export function traceFinishedLotLineage(
       netWeightGrams: Number(lot.net_weight_grams),
       quality: String(lot.quality_status),
       bags: Number(lot.on_hand_bags),
+      pendingBags: Number(lot.pending_bags ?? 0),
     },
   }];
 

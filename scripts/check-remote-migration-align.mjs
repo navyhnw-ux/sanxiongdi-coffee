@@ -91,6 +91,7 @@ function main() {
     "20261210073650_workspace_membership.sql",
     "20261212134430_authentication_v3.sql",
     "20261213005900_roast_analysis_entity_key.sql",
+    "20261213010200_release_finished_lot.sql",
   ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));
