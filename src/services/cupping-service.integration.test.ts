@@ -29,7 +29,11 @@ import {
 import { createExperiment } from "./experiment-service";
 
 import { LOCAL_OWNER_ID } from "@/lib/owner";
-import { releaseFinishedLotQuality } from "./commerce-service";
+import {
+  confirmOrder, createCustomer, createOrderDraft, getOrderDetail, listOrders,
+  listShipments, postShipment, releaseFinishedLotQuality, reserveFinishedGoods,
+} from "./commerce-service";
+import { assessBagWeight, counterOrderNotes } from "@/lib/tablet-counter";
 import { ensureDemoRecipeCatalog } from "./recipe-service";
 import { runPackagingProduction } from "./production-service";
 import { traceFinishedLotLineage } from "./trace-service";
@@ -231,7 +235,7 @@ describe("cupping + quality + experiment integration", () => {
   });
 });
 
-it("reconciles one synthetic batch from green receipt through consumer sale and shipment", () => {
+it("reconciles one synthetic batch from green receipt through weighed counter sale and consumer shipment", () => {
   const { db, batchId, roastedLotId } = seedCompletedRoast();
   try {
     ensureDefaultCuppingTemplate(db);
@@ -279,6 +283,39 @@ it("reconciles one synthetic batch from green receipt through consumer sale and 
     };
     expect(ledger.createOrder(auth, payload, "rc-order-pending").ok).toBe(false);
     expect(releaseFinishedLotQuality(db, finishedId).ok).toBe(true);
+    const customer = createCustomer(db, { code: "RC-POS", name: "现场验收顾客" });
+    if (!customer.ok) throw Error(customer.error.message);
+    expect(assessBagWeight({ netWeightGrams: 227, readingGrams: 227, source: "manual", stable: true }).ok).toBe(true);
+    const counterInput = {
+      customerId: customer.value.id,
+      items: [{ skuId: bom.sku_id, quantityBags: 1, unitPriceMinor: 4580 }],
+      idempotencyKey: "rc-pos-order",
+      notes: counterOrderNotes({ productName: "合成咖啡", skuName: "227g", quantityBags: 1,
+        readingGrams: 227, source: "manual", lotCode: "RC-QA", clientKey: "rc-pos-order" }),
+    };
+    const counter = createOrderDraft(db, counterInput);
+    if (!counter.ok) throw Error(counter.error.message);
+    const duplicateCounter = createOrderDraft(db, counterInput);
+    expect(duplicateCounter.ok && duplicateCounter.value.order.id).toBe(counter.value.order.id);
+    expect(confirmOrder(db, counter.value.order.id).ok).toBe(true);
+    const detail = getOrderDetail(db, counter.value.order.id);
+    if (!detail?.items[0]) throw Error("missing counter order line");
+    const line = { orderItemId: detail.items[0].id, finishedLotId: finishedId, quantityBags: 1 };
+    const reservation = reserveFinishedGoods(db, { ...line, orderId: counter.value.order.id, idempotencyKey: "rc-pos-reserve" });
+    if (!reservation.ok) throw Error(reservation.error.message);
+    const counterShipment = {
+      orderId: counter.value.order.id,
+      idempotencyKey: "rc-pos-ship",
+      lines: [{ ...line, reservationId: reservation.value.reservationId }],
+    };
+    const posted = postShipment(db, counterShipment);
+    if (!posted.ok) throw Error(posted.error.message);
+    const retried = postShipment(db, counterShipment);
+    expect(retried.ok && retried.value.shipmentId).toBe(posted.value.shipmentId);
+    expect(ledger.createOrder(auth, {
+      ...payload, items: [{ skuId: "rock_blend_1_227", quantity: 4 }], expectedTotalMinor: 18320,
+    }, "rc-order-shortage").ok).toBe(false);
+
     const order = ledger.createOrder(auth, payload, "rc-order-01");
     if (!order.ok) throw Error(order.error.message);
     const replay = ledger.createOrder(auth, payload, "rc-order-01");
@@ -291,9 +328,11 @@ it("reconciles one synthetic batch from green receipt through consumer sale and 
     expect(shipReplay.ok && shipReplay.value.idempotent).toBe(true);
     expect(db.prepare(`SELECT on_hand_bags, released_bags, reserved_bags, unit_cost_per_bag_minor
       FROM finished_lots WHERE id = ?`).get(finishedId)).toEqual({
-      on_hand_bags: 2, released_bags: 2, reserved_bags: 0, unit_cost_per_bag_minor: 2350,
+      on_hand_bags: 1, released_bags: 1, reserved_bags: 0, unit_cost_per_bag_minor: 2350,
     });
     expect(traceFinishedLotLineage(db, finishedId)?.some((node) => node.id === batchId)).toBe(true);
+    expect(listOrders(db)).toContainEqual(expect.objectContaining({ id: counter.value.order.id, status: "completed" }));
+    expect(listShipments(db)).toContainEqual(expect.objectContaining({ id: posted.value.shipmentId }));
     const shipment = ledger.shipments(auth, order.value.order.id);
     expect(shipment.ok && shipment.value.items).toHaveLength(1);
   } finally {
