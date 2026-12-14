@@ -104,7 +104,7 @@ export function TabletPwaStatus() {
     setBusy(true);
     try {
       await clearTabletStaticCaches();
-      setNote("已清除本机静态缓存。没有删除云端批次，也没有留下身份数据。");
+      setNote("已清除本机静态缓存。");
     } finally {
       setBusy(false);
     }
@@ -112,12 +112,8 @@ export function TabletPwaStatus() {
 
   return (
     <div className="flex flex-col gap-2 border-b border-border px-[var(--tablet-pad)] py-3">
-      <p className="text-xs text-text-tertiary">
-        壳版本 <span className="font-num tabular-nums">{TABLET_PWA_VERSION}</span>
-        。只缓存图标和清单，不缓存登录和业务数据。
-      </p>
       {updateReady ? (
-        <p className="text-sm text-foreground">平板壳有新版本。刷新后才会换成这一版。</p>
+        <p className="text-sm text-foreground">有可用更新。</p>
       ) : null}
       {note ? <p className="text-sm text-text-secondary">{note}</p> : null}
       <div className="flex flex-wrap gap-2">
@@ -128,9 +124,12 @@ export function TabletPwaStatus() {
             disabled={busy}
             onClick={() => void refreshShell()}
           >
-            {busy ? "正在刷新壳" : "刷新壳"}
+            {busy ? "正在更新…" : "应用更新"}
           </button>
         ) : null}
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm">设备维护</summary>
+          <p className="text-xs text-text-tertiary">应用版本 {TABLET_PWA_VERSION}</p>
         <button
           type="button"
           className="min-h-11 rounded-lg border border-border bg-bg-elevated px-4 text-sm"
@@ -139,6 +138,7 @@ export function TabletPwaStatus() {
         >
           清除静态缓存
         </button>
+        </details>
       </div>
     </div>
   );

@@ -10,7 +10,6 @@ import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { createStableIdempotencyKey } from "@/lib/idempotency-key";
 import {
   COUNTER_PAYMENT_LABEL,
-  COUNTER_PAYMENT_STATUS,
   reconcileUnconfirmedCreate,
   assessBagWeight,
   blockNewSale,
@@ -413,7 +412,7 @@ export function TabletCounterDesk({
     }
     if (step === "done") {
       remember({ ...current, phase: "settled" });
-      setReceipt(`${productName} 已出库。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`);
+      setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
       router.refresh();
       return;
     }
@@ -483,7 +482,7 @@ export function TabletCounterDesk({
       }
     }
     remember({ ...current, phase: "settled" });
-    setReceipt(`${productName} 已出库。收款 ${COUNTER_PAYMENT_STATUS}，${COUNTER_PAYMENT_LABEL}。`);
+    setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
     router.refresh();
   }
 
@@ -514,7 +513,7 @@ export function TabletCounterDesk({
               </span>
               <span className="font-num tabular-nums">
                 {formatCnyMinor(sku.priceMinor)}
-                {bound ? "" : " · 未绑定"}
+                {bound ? "" : " · 待关联库存"}
               </span>
             </button>
           );
@@ -587,7 +586,7 @@ export function TabletCounterDesk({
         </label>
         {customers.find((item) => item.id === customerId)?.isDemo ? <DemoBadge /> : null}
         <p>
-          收款 {COUNTER_PAYMENT_STATUS} · {COUNTER_PAYMENT_LABEL}
+          收款：{COUNTER_PAYMENT_LABEL}
         </p>
         {error ? <TabletAlert tone="danger" title="结算没有完成" body={error} /> : null}
         {blocked ? <TabletAlert tone="warning" title="不能再开一单" body={blocked} /> : null}
