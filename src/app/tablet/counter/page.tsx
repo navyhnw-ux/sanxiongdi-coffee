@@ -13,7 +13,7 @@ export default async function TabletCounterPage({
 }) {
   const { sku } = await searchParams;
   return withStudioDb(async (db, ownerId) => {
-    const customers = listCustomers(db, ownerId).map((customer) => ({
+    const customers = listCustomers(db, ownerId).filter((customer) => !customer.isDemo).map((customer) => ({
       id: customer.id,
       name: customer.name,
       isDemo: customer.isDemo,
@@ -23,7 +23,7 @@ export default async function TabletCounterPage({
         .prepare(
           `SELECT id, lot_code, sku_id, on_hand_bags, reserved_bags, is_demo
            FROM finished_lots
-           WHERE owner_id = ? AND quality_status = 'released' AND on_hand_bags > reserved_bags
+           WHERE owner_id = ? AND is_demo = 0 AND quality_status = 'released' AND on_hand_bags > reserved_bags
            ORDER BY created_at ASC`,
         )
         .all(ownerId) as Array<{

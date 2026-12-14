@@ -1,7 +1,6 @@
 import { withStudioDb } from "@/db/runtime";
 import { getMachineCatalog } from "@/domain/machine-registry";
 import { HbConsole } from "@/components/machine/hb-console";
-import { DemoBadge } from "@/components/ui/demo-badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import {
@@ -25,10 +24,9 @@ export default async function MachinesPage() {
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <Toolbar
           title="设备"
-          description="HB 直连读取与曲线文件导入。机边只读，不发送控制指令；无真机时用模拟器。"
+          description="HB 直连读取与曲线文件导入。机边只读，不发送控制指令。"
         >
           <StatusBadge label="只读适配层" tone="ok" />
-          <DemoBadge />
         </Toolbar>
 
         <section className="flex flex-col gap-3" aria-label="机型目录">

@@ -188,7 +188,7 @@ function LoginForm() {
           <div className="mt-5 flex flex-col gap-3" role="status">
             <p className="text-sm font-semibold text-foreground">离线预览</p>
             <p className="text-sm leading-relaxed text-text-secondary">
-              未连接云端时无需登录，可直接进入工作台查看演示数据。
+              当前未连接云端。只有本机运行的离线台账可用。
             </p>
             <Link
               href={next}

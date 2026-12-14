@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 export const runtime = "nodejs";
 
 import fs from "node:fs";
@@ -6,6 +7,7 @@ import { jsonOk } from "@/lib/api";
 
 /** 演示用 Artisan fixture，明确标注 isDemo */
 export async function GET() {
+  if (process.env.NODE_ENV !== "development") notFound();
   const filename = "artisan-ethiopia-sidama-demo.tsv";
   const filePath = path.join(process.cwd(), "fixtures/curves", filename);
   const text = fs.readFileSync(filePath, "utf8");

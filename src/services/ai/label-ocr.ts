@@ -1,3 +1,4 @@
+import { productionRequiresAuth } from "@/lib/supabase/env";
 import { err, ok, type Result } from "@/domain/result";
 import { allowDemoLabelOcr, getAiGatewayConfig } from "@/services/ai/env";
 import type { LabelOcrDraft } from "@/services/ai/types";
@@ -158,7 +159,7 @@ export async function ocrBagLabel(input: {
   }
 
   const wantDemo = input.preferDemo ?? allowDemoLabelOcr();
-  if (wantDemo) {
+  if (wantDemo && !productionRequiresAuth()) {
     return ok(demoLabelOcrDraft(), [
       "未配置 AI_BASE_URL / AI_API_KEY：已返回演示袋标草稿，请逐项核对后再入库。",
     ]);
@@ -166,6 +167,6 @@ export async function ocrBagLabel(input: {
 
   return err(
     "INVALID_INPUT",
-    "未配置 AI：请设置 AI_BASE_URL 与 AI_API_KEY，或开启 AI_OCR_ALLOW_DEMO 使用演示草稿。",
+    "袋标识别暂不可用，请手动填写入库信息。",
   );
 }

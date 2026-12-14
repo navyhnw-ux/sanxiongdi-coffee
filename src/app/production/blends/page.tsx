@@ -12,7 +12,7 @@ import {
   productionRunStatusTone,
   type ProductionRunStatus,
 } from "@/lib/recipe-labels";
-import { ensureDemoRecipeCatalog, listRecipes } from "@/services/recipe-service";
+import { listRecipes } from "@/services/recipe-service";
 import { listProductionRuns } from "@/services/production-service";
 import { getRecipeDetail } from "@/services/recipe-service";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,6 @@ export const runtime = "nodejs";
 
 export default async function BlendsPage() {
   return withStudioDb(async (db, ownerId) => {
-    ensureDemoRecipeCatalog(db, ownerId);
 
     const versions = listRecipes(db, ownerId)
       .filter((r) => r.recipe.productionMode === "post_roast_blend")

@@ -119,15 +119,10 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
 
       {model.mode === "ledger" && model.offline ? (
         <FormAlert tone="info" title="离线台账">
-          未连接云端。下面的数字来自本机记录，不是演示填充。
+          当前显示本机台账。
         </FormAlert>
       ) : null}
 
-      {model.demoExcluded > 0 ? (
-        <FormAlert tone="info" title="演示记录已排除">
-          有 {model.demoExcluded} 条已标演示的杯测或订单，未计入待办和统计。
-        </FormAlert>
-      ) : null}
 
       {model.counts ? (
         <dl className="os-workspace-metrics grid min-w-0 grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x [&>*]:min-w-0">
@@ -197,7 +192,7 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
         <ItemList
           items={model.recent}
           emptyTitle="还没有库存流水或批次更新"
-          emptyDetail="入库、领料、退料过账后会出现在库存流水。此处不编造操作记录。"
+          emptyDetail="入库、领料、退料过账后会出现在库存流水。"
         />
       </section>
     </div>

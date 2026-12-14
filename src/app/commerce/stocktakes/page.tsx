@@ -9,14 +9,12 @@ import {
   stocktakeStatusTone,
 } from "@/lib/order-labels";
 import type { StocktakeStatus } from "@/domain/order";
-import { ensureDemoCommerceCatalog } from "@/services/commerce-service";
 import { listStocktakes } from "@/services/stocktake-service";
 
 export const runtime = "nodejs";
 
 export default async function StocktakesPage() {
   return withStudioDb(async (db, ownerId) => {
-    ensureDemoCommerceCatalog(db, ownerId);
     const rows = listStocktakes(db, ownerId);
     const lots = (
       db

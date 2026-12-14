@@ -11,7 +11,6 @@ import {
   recipeVersionStatusTone,
 } from "@/lib/recipe-labels";
 import {
-  ensureDemoRecipeCatalog,
   listRecipes,
 } from "@/services/recipe-service";
 import type { RecipeVersionStatus } from "@/domain/recipe";
@@ -22,7 +21,6 @@ export const runtime = "nodejs";
 
 export default async function RecipesPage() {
   return withStudioDb(async (db, ownerId) => {
-    ensureDemoRecipeCatalog(db, ownerId);
     const rows = listRecipes(db, ownerId);
     const anyDemo = rows.some(({ recipe }) => recipe.isDemo);
 

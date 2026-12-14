@@ -2,21 +2,14 @@ import { studioApi, studioApiRead } from "@/db/runtime";
 import { jsonError, jsonOk, jsonResult } from "@/lib/api";
 import {
   createRecipeWithVersion,
-  ensureDemoRecipeCatalog,
   listRecipes,
 } from "@/services/recipe-service";
 import type { IngredientKind, ProductionMode } from "@/domain/recipe";
 
 export const runtime = "nodejs";
 
-export async function GET(req: Request) {
-  if (new URL(req.url).searchParams.get("ensureDemo") !== "1") {
-    return studioApiRead((db, ownerId) => jsonOk(listRecipes(db, ownerId)));
-  }
-  return studioApi((db, ownerId) => {
-    ensureDemoRecipeCatalog(db, ownerId);
-    return jsonOk(listRecipes(db, ownerId));
-  });
+export async function GET() {
+  return studioApiRead((db, ownerId) => jsonOk(listRecipes(db, ownerId)));
 }
 
 export async function POST(req: Request) {

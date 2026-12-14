@@ -13,7 +13,6 @@ import {
   productionRunStatusTone,
   type ProductionRunStatus,
 } from "@/lib/recipe-labels";
-import { ensureDemoRecipeCatalog } from "@/services/recipe-service";
 import {
   listFinishedLots,
   listPackagingBoms,
@@ -27,7 +26,6 @@ export const runtime = "nodejs";
 
 export default async function PackagingPage() {
   return withStudioDb(async (db, ownerId) => {
-    ensureDemoRecipeCatalog(db, ownerId);
 
     const boms = listPackagingBoms(db, ownerId);
     const materials = listPackagingMaterials(db, ownerId);

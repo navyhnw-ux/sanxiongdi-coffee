@@ -565,21 +565,6 @@ export function TabletCounterDesk({
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="border border-border px-3" onClick={() => void connectScale()}>连接电子秤</button>
-          <button
-            type="button"
-            className="border border-border px-3"
-            onClick={() => {
-              if (!row) return;
-              scaleConnection.current?.abort();
-              setReading(String(row.netWeightGrams));
-              setSource("simulator");
-              setLink("manual");
-              setStable(true);
-              setDevice("模拟读数，不是电子秤。");
-            }}
-          >
-            填入标称净含量（模拟）
-          </button>
         </div>
       </section>
       <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">

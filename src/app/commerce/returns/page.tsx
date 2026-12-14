@@ -7,7 +7,6 @@ import { ReturnWorkspace } from "@/components/commerce/return-actions";
 import { RETURN_STATUS_LABEL, returnStatusTone } from "@/lib/order-labels";
 import type { ReturnStatus } from "@/domain/order";
 import {
-  ensureDemoCommerceCatalog,
   listReturns,
 } from "@/services/commerce-service";
 
@@ -15,7 +14,6 @@ export const runtime = "nodejs";
 
 export default async function ReturnsPage() {
   return withStudioDb(async (db, ownerId) => {
-    ensureDemoCommerceCatalog(db, ownerId);
     const rows = listReturns(db, ownerId);
     const lots = (
       db

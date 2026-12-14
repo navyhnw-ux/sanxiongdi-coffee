@@ -5,7 +5,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import {
-  ensureDemoCommerceCatalog,
   listOrders,
 } from "@/services/commerce-service";
 import { traceOrderChain } from "@/services/trace-service";
@@ -80,7 +79,6 @@ export default async function TracePage({
 }) {
   return withStudioDb(async (db, ownerId) => {
     const { orderId } = await searchParams;
-    ensureDemoCommerceCatalog(db, ownerId);
     const orders = listOrders(db, ownerId);
     const selected = orderId ?? orders[0]?.id;
     const chain = selected ? traceOrderChain(db, selected) : null;

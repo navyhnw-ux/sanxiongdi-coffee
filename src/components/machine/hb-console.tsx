@@ -217,7 +217,7 @@ export function HbConsole({ batches }: { batches: BatchOption[] }) {
     if (!webSerialOk) {
       setConn("unsupported");
       setError(
-        "当前环境不支持 Web Serial API。请在本机使用 Chrome/Edge 连接烘豆机；云端预览请用「模拟器」。",
+        "当前环境不支持 Web Serial API。请在本机使用 Chrome/Edge 连接烘豆机。",
       );
       return;
     }
@@ -433,6 +433,7 @@ export function HbConsole({ batches }: { batches: BatchOption[] }) {
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {process.env.NODE_ENV === "development" ? (
           <Button
             type="button"
             className="min-h-11"
@@ -442,6 +443,7 @@ export function HbConsole({ batches }: { batches: BatchOption[] }) {
             {busy ? <Loader2 className="size-4 animate-spin" /> : null}
             连接模拟器
           </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -463,7 +465,7 @@ export function HbConsole({ batches }: { batches: BatchOption[] }) {
         </div>
         {!webSerialOk ? (
           <FormAlert tone="warning" title="无 Web Serial">
-            当前浏览器或环境不支持串口直连。云端预览请使用模拟器；真机请在本机
+            当前浏览器不支持串口直连。请选择支持串口的
             Chromium 桌面浏览器打开本页。
           </FormAlert>
         ) : null}
