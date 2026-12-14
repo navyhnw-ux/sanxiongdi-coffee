@@ -63,13 +63,11 @@ function toMembership(
   if (!isStudioRole(role)) {
     return miss("当前工作室角色无效");
   }
-  const fields = studioFields(row);
   return {
     ok: true,
     studioId,
     role,
-    studioName: fields.studioName,
-    createdBy: fields.createdBy,
+    ...studioFields(row),
   };
 }
 

@@ -100,18 +100,17 @@ async function resolveStudioAccess(
     throw new ForbiddenError("工作室已切换，请回到原工作室后重试。");
   }
 
-  const { data: members, error } = await supabase
-    .from("studio_members")
-    .select("user_id,role,status")
-    .eq("studio_id", active.studioId);
-  if (error) {
-    throw new StudioContextQueryError(`读取工作室成员失败: ${error.message}`);
+  let dataOwnerId = active.dataOwnerId;
+  if (!dataOwnerId) {
+    const { data: members, error } = await supabase
+      .from("studio_members")
+      .select("user_id,role,status")
+      .eq("studio_id", active.studioId);
+    if (error) {
+      throw new StudioContextQueryError(`读取工作室成员失败: ${error.message}`);
+    }
+    dataOwnerId = pickDataOwnerId((members ?? []) as StudioMemberRow[], active.createdBy);
   }
-
-  const dataOwnerId = active.dataOwnerId ?? pickDataOwnerId(
-    (members ?? []) as StudioMemberRow[],
-    active.createdBy,
-  );
 
   return {
     userId,
