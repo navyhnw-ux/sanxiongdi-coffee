@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { DemoBadge } from "@/components/ui/demo-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 
 type LinkItem = { href: string; label: string };
@@ -17,9 +16,7 @@ export function ModulePlaceholder({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
-      <Toolbar title={title} description={description}>
-        <DemoBadge />
-      </Toolbar>
+      <Toolbar title={title} description={description} />
       <ul className="divide-y divide-border border border-border sm:grid sm:grid-cols-2 sm:divide-y-0">
         {links.map((link) => (
           <li

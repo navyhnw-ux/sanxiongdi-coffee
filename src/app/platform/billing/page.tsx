@@ -40,7 +40,7 @@ export default function PlatformBillingPage() {
       {error && <p role="alert">{error}</p>}
       {!ledger && !error && <p role="status">正在读取账单…</p>}
       {ledger && <>
-        <p>{ledger.sandboxEnabled ? "沙箱已启用。以下记录来自测试回调。" : "当前环境未启用沙箱账单。"} 正式支付未启用。</p>
+        <p>{ledger.sandboxEnabled ? "沙箱已启用。以下记录来自测试回调，在线支付未启用。" : "在线支付未启用。"}</p>
         {ledger.sandboxEnabled && ledger.invoices.length === 0 && <p>暂无测试账单。</p>}
         {ledger.invoices.length > 0 && <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
