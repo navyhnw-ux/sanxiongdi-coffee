@@ -15,7 +15,7 @@ const stamped = {
   ...source,
   miniprogramRoot: "./",
   description:
-    "微信小程序构建产物。用微信开发者工具打开本目录。appid 仍是游客占位，上传前改成公众平台里的小程序 AppID。不要把 AppSecret 写进本目录。",
+    "微信小程序构建产物。用微信开发者工具打开本目录。上传前核对登记 AppID 归属和合法请求域名。不要把 AppSecret 写进本目录。",
 };
 
 writeFileSync(join(dist, "project.config.json"), `${JSON.stringify(stamped, null, 2)}\n`);
