@@ -40,10 +40,9 @@ function displayDate(value: string | null) {
   return value ? new Date(value).toLocaleString() : "长期有效";
 }
 
-function Management() {
+function Management({ queryStudio }: { queryStudio: string }) {
   const [config, setConfig] = useState<Config | null>(null);
   const [studioState, setStudioState] = useState<StudioState | null>(null);
-  const queryStudio = useSearchParams().get("studioId") ?? "";
   const [studioId, setStudioId] = useState(queryStudio);
   const [loadedStudio, setLoadedStudio] = useState(queryStudio);
   const [error, setError] = useState("");
@@ -155,11 +154,11 @@ function Management() {
           <h2 className="text-lg font-semibold">工作室授权</h2>
           <form className="flex flex-wrap items-end gap-3" onSubmit={loadStudio}>
             <label className="grid gap-1">工作室 ID
-              <input className="w-80 max-w-full rounded border bg-bg-elevated p-2" required value={studioId} onChange={(event) => setStudioId(event.target.value)} />
+              <input className="w-80 max-w-full rounded border bg-bg-elevated p-2" required disabled={busy} value={studioId} onChange={(event) => setStudioId(event.target.value)} />
             </label>
             <Button disabled={busy} variant="outline">查询工作室</Button>
           </form>
-          {studioState && <>
+          {studioState && studioId.trim() === loadedStudio && <>
             <h3 className="font-medium">{studioState.name}</h3>
             <p>试用到期时间 {studioState.trial ? displayDate(studioState.trial.ends_at) : "暂无试用记录"}</p>
             {studioState.grants.length === 0 && <p>暂无授权记录。</p>}
@@ -168,7 +167,7 @@ function Management() {
                 <li className="flex flex-wrap items-center gap-3" key={grant.source}>
                   <span>{SOURCE_LABEL[grant.source]} · {PLAN_LABEL[grant.plan]} · {displayDate(grant.ends_at)}</span>
                   {grant.revoked_at ? <span>已撤销</span> : <Button type="button" variant="outline" disabled={busy} onClick={() => {
-                    if (window.confirm(`确认撤销 ${studioState.name} 的${SOURCE_LABEL[grant.source]}？`)) {
+                    if (window.confirm(`确认撤销 ${studioState.name}（${loadedStudio}）的${SOURCE_LABEL[grant.source]}？`)) {
                       void save({ action: "revoke", source: grant.source, studioId: loadedStudio });
                     }
                   }}>撤销{SOURCE_LABEL[grant.source]}</Button>}
@@ -183,7 +182,7 @@ function Management() {
                 setError("订阅授权需要到期时间。");
                 return;
               }
-              if (window.confirm(`确认保存 ${studioState.name} 的授权？`)) {
+              if (window.confirm(`确认保存 ${studioState.name}（${loadedStudio}）的授权？`)) {
                 void save({ action: "grant", studioId: loadedStudio, source: fields.get("source"),
                   plan: fields.get("plan"), endsAt: timestamp ? new Date(timestamp).toISOString() : null });
               }
@@ -211,6 +210,11 @@ function Management() {
   );
 }
 
+function SelectedStudio() {
+  const queryStudio = useSearchParams().get("studioId") ?? "";
+  return <Management key={queryStudio} queryStudio={queryStudio} />;
+}
+
 export default function PlatformMembershipPage() {
-  return <Suspense fallback={<p role="status">正在读取会员管理…</p>}><Management /></Suspense>;
+  return <Suspense fallback={<p role="status">正在读取会员管理…</p>}><SelectedStudio /></Suspense>;
 }

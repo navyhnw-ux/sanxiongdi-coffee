@@ -1,19 +1,14 @@
 import { jsonError, jsonOk } from "@/lib/api";
 import { listSandboxInvoices } from "@/lib/sandbox-billing";
 import { sandboxBillingConfig } from "@/lib/sandbox-billing-config";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { verifiedStudioUser } from "@/lib/studio-auth-v3";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  if (!isSupabaseConfigured()) return jsonError("AUTH_UNAVAILABLE", "当前环境未连接认证服务。", 503);
-  const supabase = await createServerSupabaseClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError?.code === "user_banned" || (user && !user.email_confirmed_at)) {
-    return jsonError("FORBIDDEN", "当前账号无法访问平台账单。", 403);
-  }
-  if (!user) return jsonError("UNAUTHENTICATED", "请先登录。", 401);
+  const auth = await verifiedStudioUser();
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
   const { data: admin, error } = await supabase.rpc("platform_access_v2");
   if (error) return jsonError("BILLING_UNAVAILABLE", "暂时无法核对平台权限。", 503);
   if (admin !== true) return jsonError("FORBIDDEN", "当前账号没有平台管理权限。", 403);
