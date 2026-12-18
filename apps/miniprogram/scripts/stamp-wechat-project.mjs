@@ -14,9 +14,11 @@ const source = JSON.parse(readFileSync(join(root, "project.config.json"), "utf8"
 const stamped = {
   ...source,
   miniprogramRoot: "./",
+  appid: "touristappid",
+  setting: { ...source.setting, urlCheck: true },
   description:
-    "微信小程序构建产物。用微信开发者工具打开本目录。appid 仍是游客占位，上传前改成公众平台里的小程序 AppID。不要把 AppSecret 写进本目录。",
+    "仅编译/模拟器验收，禁止上传；使用 build:weapp:release 生成独立候选。",
 };
 
 writeFileSync(join(dist, "project.config.json"), `${JSON.stringify(stamped, null, 2)}\n`);
-console.log("已写入 dist/project.config.json，微信开发者工具导入 apps/miniprogram/dist。");
+console.log("已写入 dist/project.config.json，编译验收产物不得上传。");

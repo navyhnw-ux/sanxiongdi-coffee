@@ -13,6 +13,7 @@ import {
   recipeVersionStatusTone,
 } from "@/lib/recipe-labels";
 import { getRecipeDetail } from "@/services/recipe-service";
+import { PackagingSpecForm } from "@/components/recipe/packaging-spec-form";
 import { PublishVersionButton } from "@/components/recipe/publish-version-button";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +98,9 @@ export default async function RecipeDetailPage({
                     </li>
                   ))}
                 </ul>
+                {v.status === "published" && !detail.recipe.isDemo && !detail.product.isDemo ? (
+                  <PackagingSpecForm recipeId={detail.recipe.id} versionId={v.id} />
+                ) : null}
               </div>
             ))
           )}

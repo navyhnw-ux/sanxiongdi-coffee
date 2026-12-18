@@ -25,7 +25,7 @@ import {
   createGoodsReceiptDraft,
   postInventoryDocument,
 } from "./inventory-service";
-import { traceOrderChain } from "./trace-service";
+import { traceFinishedLotLineage, traceOrderChain } from "./trace-service";
 import { ensureDemoRecipeCatalog } from "./recipe-service";
 
 describe("commerce sprint6 integration", () => {
@@ -46,20 +46,19 @@ describe("commerce sprint6 integration", () => {
       .prepare(`SELECT id FROM order_items WHERE order_id = ?`)
       .get(order.value.order.id) as { id: string };
 
-    const r1 = reserveFinishedGoods(db, {
+    const reservation = {
       orderId: order.value.order.id,
       orderItemId: item.id,
       finishedLotId: demo.finishedLotId!,
       quantityBags: 3,
       idempotencyKey: "res-idem-1",
-    });
-    const r2 = reserveFinishedGoods(db, {
-      orderId: order.value.order.id,
-      orderItemId: item.id,
-      finishedLotId: demo.finishedLotId!,
-      quantityBags: 3,
-      idempotencyKey: "res-idem-1",
-    });
+    };
+    expect(reserveFinishedGoods(db, { ...reservation, replayOnly: true }))
+      .toMatchObject({ ok: false, error: { code: "CONFLICT" } });
+    const r1 = reserveFinishedGoods(db, reservation);
+    const r2 = reserveFinishedGoods(db, { ...reservation, replayOnly: true });
+    expect(reserveFinishedGoods(db, { ...reservation, quantityBags: 1, replayOnly: true }))
+      .toMatchObject({ ok: false, error: { code: "CONFLICT" } });
     expect(r1.ok && r2.ok).toBe(true);
     if (!r1.ok || !r2.ok) return;
     expect(r2.value.reservationId).toBe(r1.value.reservationId);
@@ -238,6 +237,12 @@ describe("commerce sprint6 integration", () => {
     expect(chain!.some((n) => n.kind === "order")).toBe(true);
     expect(chain!.some((n) => n.kind === "shipment")).toBe(true);
     expect(chain!.some((n) => n.kind === "finished_lot")).toBe(true);
+
+    const finishedLotId = demo.finishedLotId!;
+    const lineage = traceFinishedLotLineage(db, finishedLotId);
+    expect(lineage?.[0]).toMatchObject({ kind: "finished_lot", id: finishedLotId });
+    expect(lineage?.some(({ kind }) => ["order", "customer", "shipment", "sales_return"].includes(kind))).toBe(false);
+    expect(traceFinishedLotLineage(db, finishedLotId, "other-workspace")).toBeNull();
   });
 
   it("stocktake posts variance via movements; cancel releases reservation", () => {

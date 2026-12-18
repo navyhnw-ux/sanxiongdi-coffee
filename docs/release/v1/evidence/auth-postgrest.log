@@ -1,0 +1,5 @@
+PASS 4 concurrent approvals return one studio; platform administrator has no row access.
+PASS 72h expiry, old digest invalidated, email match, persisted resend limit and 5 concurrent accepts with one member.
+PASS simultaneous accepts competing for final Free seat activate exactly one member.
+PASS paused member loses access immediately with original Auth token; accepted invitation cannot reactivate them.
+PASS actual Free → one-time trial → expired read/export and write denial → authorized internal Business.

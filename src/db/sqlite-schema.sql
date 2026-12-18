@@ -643,6 +643,14 @@ CREATE TABLE IF NOT EXISTS orders (
   UNIQUE (owner_id, code)
 );
 
+CREATE TABLE IF NOT EXISTS order_create_receipts (
+  owner_id TEXT NOT NULL,
+  request_key TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  response_json TEXT NOT NULL,
+  PRIMARY KEY (owner_id, request_key)
+);
+
 CREATE TABLE IF NOT EXISTS order_items (
   id TEXT PRIMARY KEY,
   order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,

@@ -1,4 +1,5 @@
 import { isMiniProgramAuthorization } from "@/domain/mp/access";
+import { relayMerchantOrder } from "@/lib/mp-merchant-gate";
 import { jsonError, jsonOk } from "@/lib/api";
 import {
   cloudMerchantGatewayUnavailableResponse,
@@ -13,7 +14,9 @@ export async function GET(request: Request) {
   if (isMiniProgramAuthorization(request.headers.get("authorization"))) {
     return jsonError("FORBIDDEN", "消费者不能查看全部预烘焙订单", 403);
   }
-  if (selectConsumerBackend().mode !== "sqlite") {
+  const backend = selectConsumerBackend();
+  if (backend.mode === "cloud") return relayMerchantOrder(backend.baseUrl, "/merchant/orders", request);
+  if (backend.mode === "blocked") {
     return cloudMerchantGatewayUnavailableResponse();
   }
   return jsonOk(getRetailLedger().merchantOrders());

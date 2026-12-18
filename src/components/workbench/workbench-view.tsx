@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { StatusChip } from "@/components/ui/status-chip";
+import { Toolbar } from "@/components/ui/toolbar";
 import { formatWeightGrams } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +57,7 @@ function ItemList({
     return <EmptyState title={emptyTitle} description={emptyDetail} />;
   }
   return (
-    <ul className="min-w-0 divide-y divide-border border border-border">
+    <ul className="min-w-0 divide-y divide-border border border-border bg-bg-elevated">
       {items.map((item) => (
         <li key={item.id}>
           <Link
@@ -88,16 +89,7 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
       data-testid="workbench"
     >
       <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-3xl font-extralight tracking-tight text-foreground md:text-4xl">
-              工作台
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-text-secondary">
-              北京时间 {model.todayKey}。待办、进行中和异常都链到现有记录；没有记录就保持空白。
-            </p>
-          </div>
-        </div>
+        <Toolbar sectionLabel="工作室运营" title="工作台" description={`北京时间 ${model.todayKey}`} />
         <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4">
           {QUICK.map((item) => (
             <Link
@@ -127,18 +119,13 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
 
       {model.mode === "ledger" && model.offline ? (
         <FormAlert tone="info" title="离线台账">
-          未连接云端。下面的数字来自本机记录，不是演示填充。
+          当前显示本机台账。
         </FormAlert>
       ) : null}
 
-      {model.demoExcluded > 0 ? (
-        <FormAlert tone="info" title="演示记录已排除">
-          有 {model.demoExcluded} 条已标演示的杯测或订单，未计入待办和统计。
-        </FormAlert>
-      ) : null}
 
       {model.counts ? (
-        <dl className="grid min-w-0 grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x [&>*]:min-w-0">
+        <dl className="os-workspace-metrics grid min-w-0 grid-cols-2 divide-border border border-border md:grid-cols-5 md:divide-x [&>*]:min-w-0">
           <Count
             label="今日新建批次"
             value={String(model.counts.roastToday)}
@@ -205,7 +192,7 @@ export function WorkbenchView({ model }: { model: WorkbenchModel }) {
         <ItemList
           items={model.recent}
           emptyTitle="还没有库存流水或批次更新"
-          emptyDetail="入库、领料、退料过账后会出现在库存流水。此处不编造操作记录。"
+          emptyDetail="入库、领料、退料过账后会出现在库存流水。"
         />
       </section>
     </div>

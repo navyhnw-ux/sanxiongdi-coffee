@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
-import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -22,13 +21,10 @@ export default async function SuggestionsHubPage() {
           description="同机历史检索、数据质量诊断与实验建议。结果均为「建议 / 试验」，须经真实批次与杯测评估；不自动下发、不改生产参数。"
         >
           <StatusBadge label="试验能力" tone="warning" />
-          <DemoBadge />
         </Toolbar>
 
         <FormAlert tone="info" title="使用边界">
-          正式历史排除演示/未完成批次；去重后批次数≠独立样本证明。证据等级由规则写入（非模型
-          confidence）。AI 未配置时解释失败明示；禁止发明焙参、改配方或机台下发。L3
-          门槛为试验性保守默认，非行业标准。
+          建议依据已完成的真实批次及杯测记录，请结合现场情况评估后再采用。
         </FormAlert>
 
         {batches.length === 0 ? (

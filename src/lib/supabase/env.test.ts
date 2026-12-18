@@ -3,6 +3,7 @@ import {
   getSupabasePublishableKey,
   getSupabaseUrl,
   isSupabaseConfigured,
+  productionRequiresAuth,
 } from "./env";
 
 const KEYS = [
@@ -52,5 +53,18 @@ describe("supabase env", () => {
     setEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "eyJhbGciOi.test");
     expect(getSupabasePublishableKey()).toBe("eyJhbGciOi.test");
     expect(isSupabaseConfigured()).toBe(true);
+  });
+});
+
+describe("production authentication configuration", () => {
+  it("never enables the isolated SQLite preview on Vercel production", () => {
+    expect(productionRequiresAuth({ NODE_ENV: "production", VERCEL_ENV: "production", COFFEE_RUNTIME_MODE: "isolated-preview" })).toBe(true);
+    expect(productionRequiresAuth({ NODE_ENV: "development", COFFEE_RUNTIME_MODE: "production" })).toBe(true);
+  });
+
+  it("requires explicit isolation to use SQLite with a production build", () => {
+    expect(productionRequiresAuth({ NODE_ENV: "production" })).toBe(true);
+    expect(productionRequiresAuth({ NODE_ENV: "production", COFFEE_RUNTIME_MODE: "isolated-preview" })).toBe(false);
+    expect(productionRequiresAuth({ NODE_ENV: "test" })).toBe(false);
   });
 });

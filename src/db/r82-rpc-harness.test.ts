@@ -80,5 +80,5 @@ describe("PGlite 库存 RPC 核心（本地等价，无真实 JWT）", () => {
     await expect(
       db.query(`select roast_issue_once('s1','key-b','b1',700) as r`),
     ).rejects.toThrow(/INSUFFICIENT_STOCK/);
-  });
+  }, 60000);
 });

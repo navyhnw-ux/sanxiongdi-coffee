@@ -1,6 +1,6 @@
 import { WorkbenchStudioPicker } from "@/components/workbench/workbench-studio-picker";
 import { WorkbenchView } from "@/components/workbench/workbench-view";
-import { withStudioDb, isForbidden, isUnauthorized } from "@/db/runtime";
+import { withStudioDb, isForbidden, isUnauthorized, StudioContextQueryError } from "@/db/runtime";
 import { buildWorkbenchModel } from "@/domain/efficiency";
 import { loadWorkbench } from "@/lib/load-efficiency";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -35,6 +35,16 @@ export default async function WorkbenchPage() {
     }
     if (isForbidden(error)) {
       return <WorkbenchStudioPicker />;
+    }
+    if (error instanceof StudioContextQueryError) {
+      return (
+        <section className="mx-auto grid max-w-lg gap-3 p-6" role="alert">
+          <h1 className="text-xl font-semibold">暂时无法读取工作室</h1>
+          <p>请稍后重试。</p>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="underline" href="/">重试</a>
+        </section>
+      );
     }
     throw error;
   }

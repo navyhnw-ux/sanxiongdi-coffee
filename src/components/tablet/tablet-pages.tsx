@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { counterStudioHeaders } from "@/lib/tablet-counter";
 import { useEffect, useState } from "react";
 import { CurveChart } from "@/components/curve/curve-chart";
 import type { RoastEvent, RoRPoint, RoastSample } from "@/domain/types";
@@ -86,15 +87,88 @@ function BatchList({
 
 export function TabletHome() {
   const session = useTabletSession();
+  if (session.scene === "admin") return <TabletAdminHome />;
+  if (session.scene === "floor") return <TabletFloorHome />;
+  return <TabletRoastHome />;
+}
+
+function TabletAdminHome() {
+  const session = useTabletSession();
+  const groups = partitionBatches(session.batches);
+  const hold = session.batches.filter((batch) => batch.status === "awaiting_review" || batch.status === "cancelled");
+  return (
+    <TabletGate>
+      <Toolbar title="概况" description="库存、异常、生产进度和销售入口。收款未确认前不是已售出。" />
+      <div className="grid grid-cols-3 gap-2">
+        <p className="border border-border px-3 py-2 font-num tabular-nums">进行中 {groups.inProgress.length} 炉</p>
+        <p className="border border-border px-3 py-2 font-num tabular-nums">待复盘或取消 {hold.length}</p>
+        <p className="border border-border px-3 py-2">销售以现场订单为准</p>
+      </div>
+      <div className="tablet-floor-links">
+        <Link href="/tablet/inventory" className="tablet-floor-link"><strong>库存</strong><span>生豆与熟豆</span></Link>
+        <Link href="/tablet/quality" className="tablet-floor-link"><strong>异常与杯测</strong><span>待复测、隔离、放行</span></Link>
+        <Link href="/tablet/roast" className="tablet-floor-link"><strong>生产进度</strong><span>进行中的批次</span></Link>
+        <Link href="/tablet/orders" className="tablet-floor-link"><strong>销售概况</strong><span>待商家确认，不是支付成功</span></Link>
+      </div>
+    </TabletGate>
+  );
+}
+
+function TabletFloorHome() {
+  const session = useTabletSession();
+  const groups = partitionBatches(session.batches);
+  return (
+    <TabletGate>
+      <Toolbar title="门店" description="称重销售、现场订单和预烘焙履约在同一工作台完成。" />
+      <div className="tablet-floor-links">
+        <Link href="/tablet/counter" className="tablet-floor-link">
+          <strong>称重销售</strong>
+          <span>选规格、核对单袋重量、按官方价结算</span>
+        </Link>
+        <Link href="/tablet/orders" className="tablet-floor-link">
+          <strong>现场订单</strong>
+          <span>核对未完成结算，避免重复扣库存</span>
+        </Link>
+        <Link href="/tablet/preorders" className="tablet-floor-link">
+          <strong>预烘焙</strong>
+          <span>接单、推进进度、发货</span>
+        </Link>
+        <Link href="/tablet/inventory" className="tablet-floor-link">
+          <strong>库存</strong>
+          <span>生豆 {session.phase === "ready" ? "可读" : "待登录"} · 熟豆同步查询</span>
+        </Link>
+        <Link href="/tablet/scan" className="tablet-floor-link">
+          <strong>扫码</strong>
+          <span>追溯码只含短码，没有记录时显示暂无记录</span>
+        </Link>
+      </div>
+      <p className="font-num text-sm tabular-nums text-text-secondary">
+        生产进行中 {groups.inProgress.length} 炉。烘焙任务在烘焙师场景。
+      </p>
+    </TabletGate>
+  );
+}
+
+function TabletRoastHome() {
+  const session = useTabletSession();
   const groups = partitionBatches(session.batches);
   return (
     <>
     <TabletGate>
       <Toolbar
-        title="跟随"
-        description="查看当前工作室里已读到的批次和库存。定时刷新，不是机台直连。"
+        title="生产"
+        description="进行中的炉次和库存。曲线只在批次详情里给工作室看。"
       />
       <MetricBlock label="进行中" value={String(groups.inProgress.length)} unit="炉" />
+      {groups.inProgress[0] ? (
+        <Link href={`/tablet/roast/${groups.inProgress[0].id}`} className="tablet-button is-primary">
+          继续 {groups.inProgress[0].batchCode}
+        </Link>
+      ) : (
+        <Link href="/tablet/roast/new" className="tablet-button is-primary">
+          新建烘焙计划
+        </Link>
+      )}
       <BatchList title="进行中" rows={groups.inProgress} />
       {session.memberships.length > 1 ? (
         <section className="flex flex-col gap-2">
@@ -153,44 +227,46 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     let cancelled = false;
     async function load() {
       try {
         const [detailRes, curveRes] = await Promise.all([
-          fetch(`/api/roast-batches/${batchId}`, { method: "GET", cache: "no-store" }),
+          fetch(`/api/roast-batches/${batchId}`, { method: "GET", cache: "no-store", headers }),
           fetch(`/api/roast-batches/${batchId}/curve?latest=1`, {
             method: "GET",
             cache: "no-store",
+            headers,
           }),
         ]);
-        const detailJson = (await detailRes.json()) as {
+        const detailJson = (await detailRes.json().catch(() => null)) as {
           ok: boolean;
           value?: { events?: DetailEvent[]; updatedAt?: string };
           error?: { message?: string };
-        };
-        const curveJson = (await curveRes.json()) as {
+        } | null;
+        const curveJson = (await curveRes.json().catch(() => null)) as {
           ok: boolean;
           value?: CurveValue;
           error?: { message?: string };
-        };
+        } | null;
         if (cancelled) return;
         if (isRevokedRead(detailRes.status)) {
           setEvents([]);
           setCurve(null);
           setCurveAt(null);
           setFetchedAt(null);
-          setDetailError(detailJson.error?.message ?? "当前身份不能再查看这条批次");
+          setDetailError(detailJson?.error?.message ?? "当前身份不能再查看这条批次");
           return;
         }
-        if (!detailRes.ok || !detailJson.ok) {
-          setDetailError(detailJson.error?.message ?? "这条批次现在读不到。");
+        if (!detailRes.ok || detailJson?.ok !== true) {
+          setDetailError(detailJson?.error?.message ?? (detailJson == null ? "批次响应无法读取，请稍后重试。" : "这条批次现在读不到。"));
           return;
         }
         setDetailError(null);
         setEvents(detailJson.value?.events ?? []);
-        if (!curveRes.ok || !curveJson.ok) {
-          setCurveError(curveJson.error?.message ?? "曲线这次没有读到。");
+        if (!curveRes.ok || curveJson?.ok !== true) {
+          setCurveError(curveJson?.error?.message ?? "曲线这次没有读到。");
         } else {
           setCurveError(null);
           setCurve(curveJson.value ?? null);
@@ -213,7 +289,7 @@ export function TabletBatchDetail({ batchId }: { batchId: string }) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [batchId, session.phase, reloadKey]);
+  }, [batchId, session.phase, session.studioId, reloadKey]);
 
   const reading = latestSampleReading(curve?.samples);
   const sampleCount = curve?.samples?.length ?? 0;
@@ -354,13 +430,14 @@ export function TabletInventory() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (session.phase !== "ready") return;
+    if (session.phase !== "ready" || !session.studioId) return;
+    const headers = counterStudioHeaders(session.studioId);
     let cancelled = false;
     async function load() {
       try {
         const [greenRes, roastedRes] = await Promise.all([
-          fetch("/api/green-bean-lots", { method: "GET", cache: "no-store" }),
-          fetch("/api/roasted-lots", { method: "GET", cache: "no-store" }),
+          fetch("/api/green-bean-lots", { method: "GET", cache: "no-store", headers }),
+          fetch("/api/roasted-lots", { method: "GET", cache: "no-store", headers }),
         ]);
         const greenJson = (await greenRes.json()) as { ok: boolean; value?: unknown[] };
         const roastedJson = (await roastedRes.json()) as { ok: boolean; value?: unknown[] };
@@ -427,7 +504,7 @@ export function TabletInventory() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [session.phase, reloadKey]);
+  }, [session.phase, session.studioId, reloadKey]);
 
   const hasSuccess = fetchedAt !== null;
   const greenView = listSurface({

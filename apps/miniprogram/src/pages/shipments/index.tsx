@@ -1,7 +1,7 @@
 import { Text, View } from "@tarojs/components";
 import { useRouter } from "@tarojs/taro";
 import { useEffect, useState } from "react";
-import { Empty } from "../../components/ui";
+import { Empty, PageHeading } from "../../components/ui";
 import { api } from "../../services/api";
 
 type Shipment = {
@@ -29,10 +29,10 @@ export default function ShipmentsPage() {
 
   return (
     <View className="page">
-      <Text className="page-title">物流</Text>
+      <PageHeading kicker="物流" title="发货记录" body="只显示承运商和运单号。没有记录就还没发货。" />
       {error ? <Text className="error">{error}</Text> : null}
       {items.length === 0 && !error ? (
-        <Empty title="尚未发货" body="商家确认并出库后，这里才会出现承运商和运单号。当前没有物流轨迹。" />
+        <Empty title="尚未发货" body="商家确认并出库后，这里才会出现承运商和运单号。到店自提还没有单独状态，不能在这里确认取货。" />
       ) : null}
       {items.map((item) => (
         <View className="line" key={item.shipmentId}>

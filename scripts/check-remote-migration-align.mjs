@@ -73,8 +73,10 @@ function main() {
 
   const remoteCanonical = new Set();
   const unknownRemote = [];
+  const seenNames = new Set();
   for (const row of remoteRaw) {
     const name = row.name ?? row.version ?? "";
+    seenNames.add(String(name).trim().replace(/\.sql$/, ""));
     const mapped = normalizeRemoteName(name);
     if (!mapped) continue;
     if (canonical.includes(mapped)) remoteCanonical.add(mapped);
@@ -85,13 +87,28 @@ function main() {
     }
   }
 
+  // A single historical part must never count as the complete migration.
+  for (const [prefix, count] of [["rls_initplan_and_fk_indexes", 3], ["studios_members", 4]]) {
+    const parts = Array.from({ length: count }, (_, i) => `${prefix}_part${i + 1}`);
+    const present = parts.filter((part) => seenNames.has(part));
+    if (present.length && present.length !== count) {
+      console.error(`migration-align: incomplete split migration ${prefix}: ${present.length}/${count}`);
+      process.exitCode = 1;
+    }
+  }
+
   const missingOnRemote = canonical.filter((f) => !remoteCanonical.has(f));
-  const pendingApply = missingOnRemote.filter((f) =>
-    f.includes("r82_"),
-  );
-  const unexplainedMissing = missingOnRemote.filter(
-    (f) => !f.includes("r82_"),
-  );
+  const planned = (file) => file.includes("r82_") || [
+    "20261208130428_authentication_v2.sql",
+    "20261210073650_workspace_membership.sql",
+    "20261212134430_authentication_v3.sql",
+    "20261213005900_roast_analysis_entity_key.sql",
+    "20261213010200_release_finished_lot.sql",
+    "20261213012704_atomic_counter_stock.sql",
+    "20261218081000_mp_order_positive_price.sql",
+  ].includes(file);
+  const pendingApply = missingOnRemote.filter(planned);
+  const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));
 
   console.log("migration-align: 只读对比结果");
   console.log(`  仓库文件: ${canonical.length}`);
@@ -101,7 +118,7 @@ function main() {
   }
   if (unexplainedMissing.length) {
     console.error(
-      `  远程缺少且非 R8.2 待 apply: ${unexplainedMissing.join(", ")}`,
+      `  远程缺少且不在待发布清单中: ${unexplainedMissing.join(", ")}`,
     );
     process.exitCode = 1;
   }
@@ -111,7 +128,7 @@ function main() {
   }
 
   if (!process.exitCode) {
-    console.log("migration-align: OK（可解释一致或仅待 apply R8.2）");
+    console.log("migration-align: OK（可解释一致或仅缺待发布迁移）");
   }
 }
 

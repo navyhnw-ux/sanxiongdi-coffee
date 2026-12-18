@@ -224,6 +224,7 @@ export function traceFinishedLotLineage(
       netWeightGrams: Number(lot.net_weight_grams),
       quality: String(lot.quality_status),
       bags: Number(lot.on_hand_bags),
+      pendingBags: Number(lot.pending_bags ?? 0),
     },
   }];
 
@@ -263,7 +264,7 @@ export function traceFinishedLotLineage(
       .prepare(
         `SELECT g.*, p.origin_country, p.region, p.process_method, p.variety
          FROM green_bean_lots g
-         JOIN green_bean_profiles p ON p.id = g.profile_id
+         JOIN green_bean_profiles p ON p.id = g.profile_id AND p.owner_id = g.owner_id
          WHERE g.id = ? AND g.owner_id = ?`,
       )
       .get(greenLotId, ownerId) as Record<string, unknown> | undefined;
@@ -342,8 +343,10 @@ export function traceFinishedLotLineage(
         });
         const greenInputs = db
           .prepare(
-            `SELECT green_bean_lot_id, planned_grams, issued_grams, returned_grams
-             FROM roast_batch_inputs WHERE roast_batch_id = ? ORDER BY line_no`,
+            `SELECT green_bean_lot_id
+             FROM roast_batch_inputs
+             WHERE roast_batch_id = ? AND issued_grams > COALESCE(returned_grams, 0)
+             ORDER BY line_no`,
           )
           .all(roastId) as Record<string, unknown>[];
         for (const greenInput of greenInputs) {

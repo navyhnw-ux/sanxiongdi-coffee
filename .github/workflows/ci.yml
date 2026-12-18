@@ -48,12 +48,18 @@ jobs:
       - name: Install mini-program dependencies
         run: npm ci --prefix apps/miniprogram
 
+      - name: Mini-program domain tests
+        run: npm test --prefix apps/miniprogram
+
+      - name: Mini-program release guard tests
+        run: npm run test:release --prefix apps/miniprogram
+
       - name: Build mini-program H5 preview
         run: npm run build:h5 --prefix apps/miniprogram
         env:
           TARO_APP_API_BASE: https://api-preview.invalid
 
-      - name: Build WeChat mini-program package
+      - name: Build WeChat compile-only package
         run: npm run build:weapp --prefix apps/miniprogram
         env:
           TARO_APP_API_BASE: https://api-preview.invalid

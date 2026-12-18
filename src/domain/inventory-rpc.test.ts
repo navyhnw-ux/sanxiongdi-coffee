@@ -30,12 +30,17 @@ describe("inventory-rpc 约定", () => {
       "supabase/migrations/20261116_r82_inventory_rpc.sql",
     );
     expect(existsSync(path), "缺少 inventory RPC migration").toBe(true);
-    const sql = readFileSync(path, "utf8");
-    expect(sql).toMatch(/security definer/i);
+    const sql = readFileSync(path, "utf8") + readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261207152720_studio_order_create_idempotency.sql"),
+      "utf8",
+    );
+    const releaseSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261213010200_release_finished_lot.sql"), "utf8");
+    const counterSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261213012704_atomic_counter_stock.sql"), "utf8");
+    expect(sql + releaseSql).toMatch(/security definer/i);
     expect(sql).toMatch(/private\.has_studio_role/);
     for (const op of INVENTORY_RPC_OPS) {
       const fn = inventoryRpcFunctionName(op);
-      expect(sql, `缺少 ${fn}`).toMatch(
+      expect(sql + releaseSql + counterSql, `缺少 ${fn}`).toMatch(
         new RegExp(`create or replace function public\\.${fn}`, "i"),
       );
     }

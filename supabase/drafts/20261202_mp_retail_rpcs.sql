@@ -1,4 +1,7 @@
 -- DRAFT ONLY. Do not apply this file to any hosted database.
+-- Merchant authorization is enforced by the trusted gateway before this service-role RPC is called.
+-- The RPC is not a public merchant endpoint; never expose it to anon/authenticated.
+-- Staging review only: verify storefront, Workspace membership, and role at every merchant write.
 -- Prerequisite drafts: 20261201_mp_consumer_identity.sql and
 -- 20261202_mp_cloud_orders_inventory_logistics.sql.
 -- These functions are the cloud transaction boundary. They are not deployed.
@@ -41,7 +44,9 @@ declare
   v_hash text;
   v_make_default boolean;
 begin
-  if p_op not in ('create', 'update', 'delete') then
+  if p_op is null or p_op not in ('create', 'update', 'delete')
+     or p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128
+     or p_request_hash is null or length(p_request_hash) <> 64 then
     raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
 
@@ -236,11 +241,27 @@ declare
   v_take integer;
   v_lot record;
   v_now timestamptz := now();
+  v_store_status text;
+  v_mapping_count integer;
+  v_locked_lot_ids text[];
 begin
-  if v_key is null or v_hash is null or v_address is null then
+  if v_key is null or length(v_key) < 8 or length(v_key) > 128
+     or v_hash is null or length(v_hash) <> 64
+     or v_address is null
+     or jsonb_typeof(p_payload->'lines') is distinct from 'array'
+     or jsonb_array_length(p_payload->'lines') = 0
+     or jsonb_array_length(p_payload->'lines') > 50 then
     raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
   v_scope := v_studio::text || ':' || v_account || ':order.create:' || v_key;
+
+  select status into v_store_status
+    from public.mp_storefronts
+   where id = v_store and studio_id = v_studio and owner_id = v_owner
+   for share;
+  if not found or v_store_status <> 'active' then
+    raise exception 'STORE_UNAVAILABLE' using errcode = 'P0001';
+  end if;
 
   perform 1 from public.mp_customer_accounts
    where id = v_account and studio_id = v_studio and owner_id = v_owner
@@ -266,6 +287,45 @@ begin
     raise exception 'ADDRESS_REQUIRED' using errcode = 'P0001';
   end if;
 
+  -- Keep the selected mappings stable from quote validation through reservation.
+  perform 1
+    from public.mp_catalog_skus c
+    join public.skus s on s.id = c.internal_sku_id
+   where c.storefront_id = v_store
+     and c.enabled
+     and s.product_id = c.product_id
+     and s.studio_id = v_studio
+     and s.owner_id = v_owner
+     and c.mp_sku_id in (select value->>'mpSkuId' from jsonb_array_elements(p_payload->'lines'))
+   order by c.id
+   for share of c, s;
+  get diagnostics v_mapping_count = row_count;
+  if v_mapping_count <> (
+    select count(distinct value->>'mpSkuId') from jsonb_array_elements(p_payload->'lines')
+  ) then
+    raise exception 'PRODUCT_UNAVAILABLE' using errcode = 'P0001';
+  end if;
+
+  -- Lock matching lots in one order across carts, independent of the order of their lines.
+  v_locked_lot_ids := array(
+    select lot.id
+    from public.finished_lots lot
+    where lot.studio_id = v_studio
+      and lot.owner_id = v_owner
+      and lot.quality_status = 'released'
+      and exists (
+        select 1
+          from jsonb_array_elements(p_payload->'lines') line
+          join public.mp_catalog_skus c
+            on c.mp_sku_id = line.value->>'mpSkuId'
+         where c.storefront_id = v_store
+           and c.enabled
+           and c.internal_sku_id = lot.sku_id
+      )
+    order by lot.id
+    for update of lot
+  );
+
   for v_line in select value from jsonb_array_elements(p_payload->'lines')
   loop
     v_qty := (v_line->>'quantity')::integer;
@@ -276,21 +336,22 @@ begin
       into v_map_id, v_internal, v_price, v_product, v_name, v_sku_name, v_grams
       from public.mp_catalog_skus c
       join public.mp_official_menu_skus m on m.mp_sku_id = c.mp_sku_id
+      join public.skus s on s.id = c.internal_sku_id
      where c.storefront_id = v_store
        and c.mp_sku_id = v_line->>'mpSkuId'
        and c.enabled
-       and c.price_minor = m.price_minor;
+       and c.price_minor = m.price_minor
+       and s.product_id = c.product_id
+       and s.studio_id = v_studio
+       and s.owner_id = v_owner;
     if not found then
       raise exception 'PRODUCT_UNAVAILABLE' using errcode = 'P0001';
     end if;
-    perform 1 from public.finished_lots
-     where studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
-     order by id
-     for update;
     if coalesce((
       select sum(released_bags - reserved_bags)
         from public.finished_lots
-       where studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
+       where id = any(v_locked_lot_ids)
+         and studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
     ), 0) < v_qty then
       raise exception 'INSUFFICIENT_STOCK' using errcode = 'P0001';
     end if;
@@ -307,11 +368,14 @@ begin
     payment_status, shipping_address_snapshot, buyer_note, subtotal_minor, shipping_fee_minor, total_minor
   )
   select v_order, v_studio, v_owner, v_store, v_account,
-         'MP' || to_char(v_now, 'YYYYMMDD') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 4),
+         'MP' || to_char(v_now, 'YYYYMMDD') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 10),
          'awaiting_confirmation', 'offline_pending',
-         to_jsonb(a), v_note, v_subtotal, 0, v_subtotal
+         jsonb_build_object(
+           'name', a.name, 'phone', a.phone, 'province', a.province,
+           'city', a.city, 'district', a.district, 'detail', a.detail
+         ), v_note, v_subtotal, 0, v_subtotal
     from public.mp_customer_addresses a
-   where a.id = v_address;
+   where a.id = v_address and a.account_id = v_account;
 
   for v_line in select value from jsonb_array_elements(p_payload->'lines')
   loop
@@ -321,7 +385,10 @@ begin
       into v_map_id, v_internal, v_price, v_product, v_name, v_sku_name, v_grams
       from public.mp_catalog_skus c
       join public.mp_official_menu_skus m on m.mp_sku_id = c.mp_sku_id
-     where c.storefront_id = v_store and c.mp_sku_id = v_line->>'mpSkuId' and c.enabled;
+      join public.skus s on s.id = c.internal_sku_id
+     where c.storefront_id = v_store and c.mp_sku_id = v_line->>'mpSkuId' and c.enabled
+       and c.price_minor = m.price_minor and s.product_id = c.product_id
+       and s.studio_id = v_studio and s.owner_id = v_owner;
     v_item := 'item_' || replace(gen_random_uuid()::text, '-', '');
     insert into public.mp_order_items (
       id, order_id, line_no, mp_catalog_sku_id, internal_sku_id, mp_sku_id_snapshot,
@@ -335,7 +402,8 @@ begin
     for v_lot in
       select *
         from public.finished_lots
-       where studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
+       where id = any(v_locked_lot_ids)
+         and studio_id = v_studio and owner_id = v_owner and sku_id = v_internal and quality_status = 'released'
          and released_bags > reserved_bags
        order by created_at, id
     loop
@@ -391,6 +459,10 @@ declare
   v_lot record;
   v_left integer;
 begin
+  if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128
+     or p_request_hash is null or length(p_request_hash) <> 64 then
+    raise exception 'INVALID_INPUT' using errcode = 'P0001';
+  end if;
   perform 1 from public.mp_orders
    where id = p_order_id and studio_id = p_studio_id and owner_id = p_owner_id
      and customer_account_id = p_account_id
@@ -417,10 +489,18 @@ begin
   loop
     v_left := v_res.quantity_bags - v_res.fulfilled_bags;
     if v_left > 0 then
-      select * into v_lot from public.finished_lots where id = v_res.finished_lot_id for update;
+      select * into v_lot from public.finished_lots
+       where id = v_res.finished_lot_id and studio_id = p_studio_id and owner_id = p_owner_id
+       for update;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.finished_lots
          set reserved_bags = reserved_bags - v_left, updated_at = now()
-       where id = v_lot.id;
+       where id = v_lot.id and reserved_bags >= v_left;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       insert into public.finished_lot_movements (
         id, owner_id, studio_id, finished_lot_id, movement_type, direction, quantity_bags,
         quality_status, balance_after_on_hand, balance_after_reserved, reference_type, reference_id
@@ -462,6 +542,8 @@ declare
   v_prev_ship text;
   v_status text;
   v_ship text;
+  v_line_count integer;
+  v_duplicate_reservations integer;
   v_line jsonb;
   v_res record;
   v_lot record;
@@ -469,10 +551,39 @@ declare
   v_ordered integer;
   v_shipped integer;
 begin
-  if v_carrier is null or v_carrier = '' or v_tracking is null or v_tracking = '' then
+  if v_carrier is null or v_carrier = '' or v_tracking is null or v_tracking = ''
+     or v_key is null or length(v_key) < 8 or length(v_key) > 128
+     or v_hash is null or length(v_hash) <> 64 then
     raise exception 'INVALID_INPUT' using errcode = 'P0001';
   end if;
+  if p_payload ? 'lines' and (
+    jsonb_typeof(p_payload->'lines') is distinct from 'array'
+    or jsonb_array_length(p_payload->'lines') = 0
+    or jsonb_array_length(p_payload->'lines') > 100
+  ) then
+    raise exception 'INVALID_INPUT' using errcode = 'P0001';
+  end if;
+  if p_payload ? 'lines' then
+    select count(*) into v_line_count from jsonb_array_elements(p_payload->'lines');
+    select count(*) into v_duplicate_reservations from (
+      select value->>'reservationId'
+        from jsonb_array_elements(p_payload->'lines')
+       group by value->>'reservationId' having count(*) > 1
+    ) duplicates;
+    if v_duplicate_reservations > 0 then
+      raise exception 'INVALID_INPUT' using errcode = 'P0001';
+    end if;
+  end if;
   v_scope := v_studio::text || ':merchant:order.ship:' || v_order || ':' || v_key;
+
+  select status into v_status
+    from public.mp_orders
+   where id = v_order and studio_id = v_studio and owner_id = v_owner
+   for update;
+  if not found then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+
   select request_hash, shipment_id into v_prev_hash, v_prev_ship
     from public.mp_idempotency where scope_key = v_scope;
   if found then
@@ -482,13 +593,6 @@ begin
     return jsonb_build_object('ok', true, 'shipmentId', v_prev_ship, 'idempotent', true);
   end if;
 
-  select status into v_status
-    from public.mp_orders
-   where id = v_order and studio_id = v_studio and owner_id = v_owner
-   for update;
-  if not found then
-    raise exception 'NOT_FOUND' using errcode = 'P0002';
-  end if;
   if v_status not in ('confirmed', 'preparing', 'partially_shipped') then
     raise exception 'CONFLICT' using errcode = 'P0001';
   end if;
@@ -511,13 +615,22 @@ begin
     loop
       v_qty := v_res.quantity_bags - v_res.fulfilled_bags;
       if v_qty <= 0 then continue; end if;
-      select * into v_lot from public.finished_lots where id = v_res.finished_lot_id and studio_id = v_studio for update;
+      select * into v_lot from public.finished_lots
+       where id = v_res.finished_lot_id and studio_id = v_studio and owner_id = v_owner
+       for update;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.finished_lots
          set on_hand_bags = on_hand_bags - v_qty,
              released_bags = released_bags - v_qty,
              reserved_bags = reserved_bags - v_qty,
              updated_at = now()
-       where id = v_lot.id;
+       where id = v_lot.id
+         and on_hand_bags >= v_qty and released_bags >= v_qty and reserved_bags >= v_qty;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.mp_order_reservations
          set fulfilled_bags = fulfilled_bags + v_qty,
              status = case when fulfilled_bags + v_qty >= quantity_bags then 'fulfilled' else 'partially_fulfilled' end,
@@ -538,18 +651,27 @@ begin
     loop
       v_qty := (v_line->>'quantityBags')::integer;
       select * into v_res from public.mp_order_reservations
-       where id = v_line->>'reservationId' and order_id = v_order
+       where id = v_line->>'reservationId' and order_id = v_order and studio_id = v_studio
        for update;
       if not found or v_qty <= 0 or v_qty > v_res.quantity_bags - v_res.fulfilled_bags then
         raise exception 'INSUFFICIENT_STOCK' using errcode = 'P0001';
       end if;
-      select * into v_lot from public.finished_lots where id = v_res.finished_lot_id and studio_id = v_studio for update;
+      select * into v_lot from public.finished_lots
+       where id = v_res.finished_lot_id and studio_id = v_studio and owner_id = v_owner
+       for update;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.finished_lots
          set on_hand_bags = on_hand_bags - v_qty,
              released_bags = released_bags - v_qty,
              reserved_bags = reserved_bags - v_qty,
              updated_at = now()
-       where id = v_lot.id;
+       where id = v_lot.id
+         and on_hand_bags >= v_qty and released_bags >= v_qty and reserved_bags >= v_qty;
+      if not found then
+        raise exception 'STOCK_INVARIANT_VIOLATION' using errcode = 'P0001';
+      end if;
       update public.mp_order_reservations
          set fulfilled_bags = fulfilled_bags + v_qty,
              status = case when fulfilled_bags + v_qty >= quantity_bags then 'fulfilled' else 'partially_fulfilled' end,

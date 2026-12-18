@@ -545,9 +545,9 @@ export function NewRoastWizard({
         </Button>
       </div>
 
-      {!access.canWrite ? (
+      {access.ready && !access.canWrite ? (
         <FormAlert tone="info" title="只读">
-          当前角色不能创建、领料或开始烘焙。本地接口本身仍不校验角色，云端权限这次没有验证。
+          创建、领料和开始烘焙需要有效的工作室角色及套餐权限。
         </FormAlert>
       ) : null}
 

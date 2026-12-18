@@ -10,15 +10,10 @@ Supabase documents that some mail clients and security scanners prefetch single-
 
 Project: `dcxnzyylpzjnalqdpwpt`
 
-In Supabase Dashboard → Authentication → Email Templates → Reset Password, replace the `{{ .ConfirmationURL }}` link with:
-
-```html
-<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery">
-  Verify and reset password
-</a>
-```
-
-The app requests recovery with `redirectTo: <current-origin>/auth/confirm`, so `{{ .RedirectTo }}` points to the same host that initiated the request (Preview or Production). Ensure that exact URL is in the Staging Auth redirect allow list. Do not change Production templates as part of Staging validation.
+1. Open Staging Authentication → Email Templates → Reset Password. Save the existing subject and HTML to a private local backup. Save the current Site URL and redirect allow list from Authentication → URL Configuration in the same backup.
+2. Add the exact `https://<staging-preview-host>/auth/confirm` callback to the existing allow list and retain all existing entries. The application requests `<current-origin>/auth/confirm`. Use the preview under test and confirm it reaches the app without a deployment protection prompt for the test recipient.
+3. Set the subject to `重置 Three Brothers Coffee OS 密码` and use [password-recovery.html](password-recovery.html) as the complete template. Leave the Site URL, sender and unrelated templates as configured.
+4. To roll back, restore the previous subject and HTML, then remove only the exact callback added in step 2.
 
 The page at `/auth/confirm` displays a button. Only a user click invokes `supabase.auth.verifyOtp({ token_hash, type: "recovery" })`; success proceeds to `/reset-password`.
 
@@ -28,12 +23,13 @@ Do not change the sender to `support@` until that mailbox or alias exists and ca
 
 ## Verification checklist
 
-1. Save the Reset Password template in Staging only.
-2. Request one password reset after the cooldown.
-3. Confirm the email's visible link begins with the intended app host, not `*.supabase.co`.
-4. Open the link. Merely loading `/auth/confirm` must not verify the token.
-5. Click **验证并设置新密码**; confirm navigation to `/reset-password`.
-6. Set a new password and verify login with it.
-7. Check Resend events and the recipient's Inbox, Spam, and Promotions folders.
+Use a dedicated Staging-only account with a monitored inbox and use separate browser sessions for each check. Keep email addresses, reset links, passwords and tokens out of issue comments, screenshots and logs.
+
+1. Request a reset and confirm delivery in the mailbox. Record the delivery time and whether the message reached Inbox, Spam or Promotions.
+2. Check the email link leads directly to the exact Staging callback. Load it in a clean browser session without clicking the confirmation button. Then open the same link in a second clean session, click **验证并设置新密码**, and verify navigation to `/reset-password`. Success in the second browser shows that loading the confirmation page alone did not consume the token.
+3. Set a fresh password. Sign out and verify fresh sign-in succeeds with the new password and fails with the previous password.
+4. Reopen the used link in a clean session. Verify confirmation is rejected and that the reset form remains unavailable.
+5. Request a separate link after the configured send cooldown. Wait until after the configured Email OTP expiration, then verify rejection in a clean session. Record the configured lifetime and elapsed time without changing project-wide expiration.
+6. Record the deployed commit, environment, test steps and outcomes with personal information redacted.
 
 Disable Resend click tracking for Supabase Auth emails so tracking does not rewrite one-time authentication links.

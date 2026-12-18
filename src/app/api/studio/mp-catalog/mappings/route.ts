@@ -3,7 +3,7 @@ import { listOfficialMenuSkus } from "@/domain/mp/catalog-map";
 import { mpHttpStatus } from "@/domain/mp/types";
 import { formatCnyMinor } from "@/domain/mp/money";
 import { jsonError, jsonOk } from "@/lib/api";
-import { assertMerchantPreorderWrite, merchantWriteErrorResponse } from "@/lib/mp-merchant-gate";
+import { assertMerchantPreorderWrite, merchantWriteErrorResponse, relayMerchantOrder } from "@/lib/mp-merchant-gate";
 import { cloudStorageBlockedResponse, selectConsumerBackend } from "@/services/mp/consumer-backend";
 import { getRetailLedger } from "@/services/mp/retail-ledger";
 
@@ -19,6 +19,7 @@ export async function GET(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
   const selected = selectConsumerBackend();
+  if (selected.mode === "cloud") return relayMerchantOrder(selected.baseUrl, "/merchant/catalog/mappings", request);
   if (selected.mode !== "sqlite") {
     return jsonOk({
       persistence: "unavailable",
@@ -44,7 +45,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
-  if (selectConsumerBackend().mode !== "sqlite") return cloudStorageBlockedResponse();
+  const selected = selectConsumerBackend();
+  if (selected.mode === "cloud") return relayMerchantOrder(selected.baseUrl, "/merchant/catalog/mappings", request);
+  if (selected.mode !== "sqlite") return cloudStorageBlockedResponse();
   const body = (await request.json()) as { mpSkuId?: string; productId?: string; skuId?: string };
   if (!body.mpSkuId || !body.productId || !body.skuId) {
     return jsonError("INVALID_INPUT", "请同时填写官方规格、内部商品编号和内部规格编号");

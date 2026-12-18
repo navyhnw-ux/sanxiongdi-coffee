@@ -11,8 +11,7 @@ import {
 export async function GET() {
   return studioApiRead(async (db, ownerId) => {
     return jsonOk(listGreenLotsWithBalances(db, ownerId));
-
-  });
+  }, { readScope: "greenInventory" });
 }
 
 export async function POST(request: Request) {

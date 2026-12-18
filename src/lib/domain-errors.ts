@@ -5,6 +5,10 @@ export function explainDomainError(
   code: string | undefined,
   fallbackMessage?: string,
 ): string {
+  if (code === "ENTITLEMENT_REQUIRED") {
+    return "当前套餐未开放此操作，请在工作室设置中查看会员权益。";
+  }
+
   const known: Partial<Record<DomainErrorCode, string>> = {
     INVALID_INPUT: "输入无效：请检查数量单位（须为正整数克）与必填项。",
     UNIT_MISMATCH: "单位不一致：请确认温度/重量单位后再提交。",

@@ -1,4 +1,5 @@
 import Taro from "@tarojs/taro";
+import { storefrontStorageKey } from "./storefront";
 
 const KEY = "mp-cart-v1";
 
@@ -16,7 +17,7 @@ export type CartLine = {
 
 export function loadCart(): CartLine[] {
   try {
-    const raw = Taro.getStorageSync(KEY) as string;
+    const raw = Taro.getStorageSync(storefrontStorageKey(KEY)) as string;
     if (!raw) return [];
     const parsed = JSON.parse(raw) as CartLine[];
     return Array.isArray(parsed) ? parsed : [];
@@ -26,7 +27,7 @@ export function loadCart(): CartLine[] {
 }
 
 export function saveCart(lines: CartLine[]): void {
-  Taro.setStorageSync(KEY, JSON.stringify(lines));
+  Taro.setStorageSync(storefrontStorageKey(KEY), JSON.stringify(lines));
 }
 
 export function addToCart(line: CartLine): void {

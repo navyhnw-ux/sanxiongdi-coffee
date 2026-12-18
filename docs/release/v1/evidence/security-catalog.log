@@ -1,0 +1,10 @@
+RLS public tables: 69
+Storage objects in isolated stack: false
+Realtime publication in isolated stack: false
+r82_counter_cancel anon=false authenticated=true
+r82_counter_confirm anon=false authenticated=true
+r82_counter_reserve anon=false authenticated=true
+r82_counter_ship anon=false authenticated=true
+r82_post_shipment anon=false authenticated=false
+r82_reserve_finished anon=false authenticated=false
+Applied all three V1 additions to the isolated 25-migration database; V3 defensive database assertions pass afterward.

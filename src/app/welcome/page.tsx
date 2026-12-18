@@ -135,7 +135,7 @@ export default function WelcomePage() {
 
           {!configured ? (
             <p className="mt-4 text-xs text-text-tertiary">
-              当前未连接云端，可先离线预览界面与演示数据。
+              当前未连接云端。
             </p>
           ) : null}
         </div>

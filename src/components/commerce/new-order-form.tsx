@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { NewCustomerForm } from "./new-customer-form";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -21,10 +23,15 @@ export function NewOrderForm({
   skus: SkuOpt[];
 }) {
   const router = useRouter();
+  const [addedCustomer, setAddedCustomer] = useState<CustomerOpt | null>(null);
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const customerOptions = addedCustomer && !customers.some(({ id }) => id === addedCustomer.id)
+    ? [...customers, addedCustomer]
+    : customers;
   const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
   const [skuId, setSkuId] = useState(skus[0]?.id ?? "");
-  const [bags, setBags] = useState("2");
-  const [priceYuan, setPriceYuan] = useState("68");
+  const [bags, setBags] = useState("1");
+  const [priceYuan, setPriceYuan] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +52,6 @@ export function NewOrderForm({
               unitPriceMinor: Math.round(Number(priceYuan) * 100),
             },
           ],
-          isDemo: true,
         }),
       });
       const json = await res.json();
@@ -65,10 +71,19 @@ export function NewOrderForm({
     }
   }
 
-  if (customers.length === 0 || skus.length === 0) {
+  if (customerOptions.length === 0 || addingCustomer) {
+    return <NewCustomerForm onCreated={(customer) => {
+      setAddedCustomer(customer);
+      setCustomerId(customer.id);
+      setAddingCustomer(false);
+      router.refresh();
+    }} />;
+  }
+
+  if (skus.length === 0) {
     return (
-      <FormAlert tone="info" title="暂不可下单">
-        需要客户与 SKU。请先打开经营页以加载演示目录。
+      <FormAlert tone="info" title="尚无商品规格">
+        请先在<Link href="/production/recipes" className="underline">配方</Link>中发布版本并设置包装规格，然后返回开单。
       </FormAlert>
     );
   }
@@ -86,14 +101,15 @@ export function NewOrderForm({
           value={customerId}
           onChange={(e) => setCustomerId(e.target.value)}
         >
-          {customers.map((c) => (
+          {customerOptions.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </NativeSelect>
       </Field>
-      <Field label="SKU">
+      <Button type="button" variant="outline" onClick={() => setAddingCustomer(true)}>新增客户</Button>
+      <Field label="商品规格">
         <NativeSelect
           className="min-h-11"
           value={skuId}
@@ -123,6 +139,7 @@ export function NewOrderForm({
           min="0"
           step="0.01"
           value={priceYuan}
+          required
           onChange={(e) => setPriceYuan(e.target.value)}
         />
       </Field>

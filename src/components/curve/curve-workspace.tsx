@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2, MoreHorizontal, Upload } from "lucide-react";
+import { MoreHorizontal, Upload } from "lucide-react";
 import type { CurveAnalysisRun } from "@/services/curve-service";
 import type { RoastBatch } from "@/domain/catalog";
-import { Button } from "@/components/ui/button";
-import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EventBar } from "@/components/ui/event-bar";
 import { Field } from "@/components/ui/field";
@@ -15,7 +13,6 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Num } from "@/components/ui/number";
 import { StatusChip } from "@/components/ui/status-chip";
 import { CurveChart } from "@/components/curve/curve-chart";
-import { DEMO_LABEL } from "@/data/demo";
 import { explainDomainError, explainHttpFailure } from "@/lib/domain-errors";
 import { formatWeightGrams } from "@/lib/format";
 import { DEFAULT_ROR_CONFIG } from "@/domain/ror";
@@ -191,52 +188,6 @@ export function CurveWorkspace({
     }
   }
 
-  async function loadDemoFixture() {
-    setBusy(true);
-    setError(null);
-    setMenuOpen(false);
-    try {
-      const res = await fetch("/api/curve-fixtures/artisan-demo");
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        setError(explainDomainError(json.error?.code, json.error?.message));
-        return;
-      }
-      const importRes = await fetch(
-        `/api/roast-batches/${batch.id}/curve/import`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            filename: json.value.filename,
-            text: json.value.text,
-            isDemo: true,
-            rorConfig: {
-              ...DEFAULT_ROR_CONFIG,
-              windowSeconds: Number(windowSeconds) || 30,
-            },
-          }),
-        },
-      );
-      const importJson = await importRes.json();
-      if (!importRes.ok || !importJson.ok) {
-        setError(
-          explainDomainError(
-            importJson.error?.code,
-            importJson.error?.message,
-          ),
-        );
-        return;
-      }
-      setRun(importJson.value.run as CurveAnalysisRun);
-      setPreviewNote(`已加载「${DEMO_LABEL}」样本。`);
-    } catch {
-      setError(explainHttpFailure(500));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
       <nav aria-label="面包屑" className="text-xs text-text-tertiary">
@@ -279,7 +230,6 @@ export function CurveWorkspace({
                 }
               />
             ) : null}
-            <DemoBadge />
           </div>
         </div>
 
@@ -296,16 +246,6 @@ export function CurveWorkspace({
               onChange={(e) => void onFileSelected(e.target.files?.[0] ?? null)}
             />
           </label>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 rounded-md"
-            disabled={busy}
-            onClick={() => void loadDemoFixture()}
-          >
-            {busy ? <Loader2 className="animate-spin" /> : null}
-            加载演示
-          </Button>
         </div>
 
         {/* Mobile overflow menu */}
@@ -337,15 +277,6 @@ export function CurveWorkspace({
                   }
                 />
               </label>
-              <button
-                type="button"
-                role="menuitem"
-                className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-bg-subtle"
-                disabled={busy}
-                onClick={() => void loadDemoFixture()}
-              >
-                加载演示
-              </button>
             </div>
           ) : null}
         </div>
@@ -365,17 +296,7 @@ export function CurveWorkspace({
       {!run ? (
         <EmptyState
           title="尚未导入曲线"
-          description={`上传 Artisan CSV / Cropster Excel，或加载「${DEMO_LABEL}」样本。`}
-          action={
-            <Button
-              type="button"
-              className="min-h-11 rounded-md"
-              disabled={busy}
-              onClick={() => void loadDemoFixture()}
-            >
-              加载演示
-            </Button>
-          }
+          description="请上传 Artisan 或 Cropster 曲线文件。"
         />
       ) : (
         <>

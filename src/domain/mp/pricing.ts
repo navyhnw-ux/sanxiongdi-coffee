@@ -92,7 +92,7 @@ export function quoteFromCatalog(
   const issues: Array<{ skuId: string; message: string }> = [];
   for (const item of items) {
     const sku = findSku(item.skuId);
-    if (!sku || (sku.unitLabel !== "袋" && sku.unitLabel !== "盒")) {
+    if (!sku || !Number.isSafeInteger(sku.priceMinor) || sku.priceMinor <= 0 || (sku.unitLabel !== "袋" && sku.unitLabel !== "盒")) {
       return mpErr("PRODUCT_UNAVAILABLE", "商品未上架", {
         skuId: item.skuId,
       });

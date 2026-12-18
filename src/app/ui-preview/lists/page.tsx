@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { GreenLotListView } from "@/components/inventory/green-lot-list";
 import { OrderListView } from "@/components/commerce/order-list-view";
@@ -43,6 +44,7 @@ function fixtureRoastRow(batch: RoastBatch): RoastListRow {
  * 隔离 UI 核验页：仅渲染夹具数据，不写入云库，不进主导航。
  */
 export default function UiPreviewListsPage() {
+  if (process.env.NODE_ENV !== "development") notFound();
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-10">
       <header className="border border-border bg-status-warn-bg/60 px-4 py-3">

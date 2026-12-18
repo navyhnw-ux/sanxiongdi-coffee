@@ -4,9 +4,15 @@
  */
 
 export const INVENTORY_RPC_OPS = [
+  "create_order_draft",
+  "counter_confirm",
+  "counter_cancel",
+  "counter_reserve",
+  "counter_ship",
   "post_goods_receipt",
   "reverse_goods_receipt",
   "release_green_quality",
+  "release_finished_quality",
   "reserve_green",
   "release_green_reservation",
   "roast_issue",

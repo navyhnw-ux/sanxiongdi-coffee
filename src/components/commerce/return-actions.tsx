@@ -39,8 +39,6 @@ export function ReturnWorkspace({
         body: JSON.stringify({
           lines: [{ finishedLotId: lotId, quantityBags: Number(bags) }],
           idempotencyKey: receiveKey,
-          isDemo: true,
-          notes: "演示退货待检",
         }),
       });
       const json = await res.json();

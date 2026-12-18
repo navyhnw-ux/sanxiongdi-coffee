@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Flame,
   Radio,
-  Workflow,
   LineChart,
   GitCompare,
   Beaker,
@@ -21,6 +20,7 @@ import {
   RotateCcw,
   type LucideIcon,
 } from "lucide-react";
+import { STUDIO_MEMBERSHIP_PATH } from "@/lib/studio-membership-client";
 import {
   isNavLeafActive,
   resolvePrimaryNavId,
@@ -64,7 +64,6 @@ export const navGroups: NavGroup[] = [
       { href: "/production/roasts", label: "烘焙批次", icon: Flame },
       { href: "/production/live", label: "现场烘焙", icon: Radio },
       { href: "/production/roasts/new", label: "新建烘焙", icon: Flame },
-      { href: "/production/flow", label: "流程图", icon: Workflow },
       { href: "/production/compare", label: "曲线对比", icon: GitCompare },
       { href: "/production/cupping", label: "杯测", icon: Beaker },
       {
@@ -118,6 +117,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { href: "/settings/studio", label: "工作室", icon: Settings },
       { href: "/settings/studio/members", label: "成员", icon: Settings },
+      { href: STUDIO_MEMBERSHIP_PATH, label: "会员与升级", icon: Settings },
       { href: "/settings/sync", label: "数据同步", icon: Settings },
       // 账号入口仅保留顶栏「账号」，避免重复
     ],

@@ -13,7 +13,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
   const selected = selectConsumerBackend();
   if (selected.mode === "blocked") return cloudStorageBlockedResponse();
-  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/orders/${id}/cancel`, req);
+  if (selected.mode === "cloud") return forwardConsumerRequest(selected.baseUrl, `/orders/${encodeURIComponent(id)}/cancel`, req);
   return mpResponse(
     getRetailLedger().cancelOrder(req.headers.get("authorization"), id, req.headers.get("idempotency-key")),
   );

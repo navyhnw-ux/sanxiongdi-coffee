@@ -1,0 +1,74 @@
+[
+    {
+        "version": "20261115005939",
+        "name": "sprint1_inventory"
+    },
+    {
+        "version": "20261115005950",
+        "name": "sprint2_roast"
+    },
+    {
+        "version": "20261115010000",
+        "name": "sprint3_curves"
+    },
+    {
+        "version": "20261115010012",
+        "name": "sprint4_cupping"
+    },
+    {
+        "version": "20261115010027",
+        "name": "sprint5_recipes"
+    },
+    {
+        "version": "20261115010041",
+        "name": "sprint6_orders"
+    },
+    {
+        "version": "20261115010051",
+        "name": "sprint7_suggestions"
+    },
+    {
+        "version": "20261115010214",
+        "name": "supabase_auth_rls"
+    },
+    {
+        "version": "20261115010759",
+        "name": "rls_initplan_and_fk_indexes_part1"
+    },
+    {
+        "version": "20261115010837",
+        "name": "rls_initplan_and_fk_indexes_part2"
+    },
+    {
+        "version": "20261115010852",
+        "name": "rls_initplan_and_fk_indexes_part3"
+    },
+    {
+        "version": "20261115014236",
+        "name": "studios_members_part1"
+    },
+    {
+        "version": "20261115014256",
+        "name": "studios_members_part2"
+    },
+    {
+        "version": "20261115014358",
+        "name": "studios_members_part3"
+    },
+    {
+        "version": "20261115014423",
+        "name": "studios_members_part4"
+    },
+    {
+        "version": "20261124080607",
+        "name": "r82_accept_studio_invite"
+    },
+    {
+        "version": "20261124080617",
+        "name": "r82_inventory_rpc"
+    },
+    {
+        "version": "20261204022642",
+        "name": "mp_consumer_retail_schema"
+    }
+]

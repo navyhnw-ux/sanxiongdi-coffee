@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { withStudioDb } from "@/db/runtime";
 import { Toolbar } from "@/components/ui/toolbar";
-import { ensureDemoCommerceCatalog } from "@/services/commerce-service";
 
 export const runtime = "nodejs";
 
 export default async function CommercePage() {
-  return withStudioDb(async (db, ownerId) => {
-    ensureDemoCommerceCatalog(db, ownerId);
-
+  return withStudioDb(async () => {
     const links = [
       { href: "/commerce/orders/new", label: "新建订单" },
       { href: "/commerce/orders", label: "订单" },

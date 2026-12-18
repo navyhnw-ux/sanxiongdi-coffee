@@ -46,7 +46,9 @@ describe("平板 PWA 范围", () => {
     expect(manifest.display).toBe("standalone");
     expect(manifest.theme_color).toBe(TABLET_THEME_COLOR);
     expect(manifest.icons.every((icon) => icon.src.startsWith("/tablet/icons/"))).toBe(true);
-    expect(manifest.name).toContain("平板跟随");
+    expect(manifest.name).toContain("三兄弟咖啡");
+    expect(manifest.name).toContain("iPad 工作台");
+    expect(manifest.description).not.toContain("不能离线写入");
   });
 
   it("壳资源只有 sw 和 manifest，不是整个 /tablet", () => {

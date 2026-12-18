@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { TabletSampleMark, TabletStatusBoard } from "@/components/tablet/tablet-states";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -5,6 +6,7 @@ import { SkeletonBlock } from "@/components/ui/skeleton-block";
 
 /** 只用于核对界面状态。不是云端业务数据。 */
 export default function TabletReviewPage() {
+  if (process.env.NODE_ENV !== "development") notFound();
   return (
     <div className="flex flex-col gap-[var(--tablet-gap)]">
       <TabletSampleMark />

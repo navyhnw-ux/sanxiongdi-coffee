@@ -2,7 +2,7 @@ import { isMiniProgramAuthorization } from "@/domain/mp/access";
 import { jsonError, jsonOk } from "@/lib/api";
 import {
   assertMerchantPreorderWrite,
-  merchantWriteErrorResponse,
+  merchantWriteErrorResponse, relayMerchantOrder,
 } from "@/lib/mp-merchant-gate";
 import {
   cloudMerchantGatewayUnavailableResponse,
@@ -21,7 +21,9 @@ function rejectConsumer(request: Request) {
 export async function GET(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
-  if (selectConsumerBackend().mode !== "sqlite") {
+  const selected = selectConsumerBackend();
+  if (selected.mode === "cloud") return relayMerchantOrder(selected.baseUrl, "/merchant/catalog", request);
+  if (selected.mode !== "sqlite") {
     return cloudMerchantGatewayUnavailableResponse();
   }
   return jsonOk(getRetailLedger().merchantCatalog());
@@ -30,7 +32,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const rejected = rejectConsumer(request);
   if (rejected) return rejected;
-  if (selectConsumerBackend().mode !== "sqlite") {
+  const selected = selectConsumerBackend();
+  if (selected.mode === "cloud") return relayMerchantOrder(selected.baseUrl, "/merchant/catalog", request);
+  if (selected.mode !== "sqlite") {
     return cloudMerchantGatewayUnavailableResponse();
   }
   const body = (await request.json()) as { productId?: string; offered?: boolean };

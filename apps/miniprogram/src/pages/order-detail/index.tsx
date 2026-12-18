@@ -2,6 +2,8 @@ import { Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 import { useEffect, useRef, useState } from "react";
 import { DemoBadge, ServerPrice } from "../../components/ui";
+import { fulfillmentNote } from "../../domain/failure";
+import { describePayment } from "../../domain/payment-copy";
 import { api, newIdempotencyKey, type PublicOrder } from "../../services/api";
 
 export default function OrderDetailPage() {
@@ -45,7 +47,10 @@ export default function OrderDetailPage() {
         <>
           <Text className="kicker">{order.code}</Text>
           <Text className="h1">{order.externalStatus}</Text>
-          <Text className="muted">{order.paymentStatusLabel}</Text>
+          <Text className={describePayment(order.paymentStatus, order.paymentStatusLabel).tone === "danger" ? "error" : "warning"}>
+            {describePayment(order.paymentStatus, order.paymentStatusLabel).title}
+          </Text>
+          <Text className="muted">{describePayment(order.paymentStatus, order.paymentStatusLabel).detail}</Text>
           {order.stages?.map((stage) => (
             <Text className={stage.reached ? "index-item" : "muted"} key={stage.label}>
               {stage.reached ? "● " : "○ "}
@@ -86,8 +91,13 @@ export default function OrderDetailPage() {
               <Text className="muted">{item.at.replace("T", " ").slice(0, 16)}</Text>
             </View>
           ))}
+          <Text className="prose">{fulfillmentNote(order.externalStatus)}</Text>
           <View className="menu-row" onClick={() => Taro.navigateTo({ url: `/pages/shipments/index?id=${order.id}` })}>
-            <Text>物流</Text>
+            <Text>物流或发货记录</Text>
+            <Text className="chev">›</Text>
+          </View>
+          <View className="menu-row" onClick={() => Taro.navigateTo({ url: "/pages/service/index" })}>
+            <Text>售后说明</Text>
             <Text className="chev">›</Text>
           </View>
           {order.externalStatus === "待商家确认" ? (

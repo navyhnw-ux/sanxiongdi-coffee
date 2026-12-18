@@ -44,7 +44,6 @@ export function StocktakeWorkspace({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          isDemo: true,
           lines: [
             {
               finishedLotId: lotId,
