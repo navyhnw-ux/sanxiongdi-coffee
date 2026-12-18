@@ -55,6 +55,8 @@ export type AddressItem = {
 };
 
 export type PreviewLine = {
+  unitPriceMinor: number;
+  lineTotalMinor: number;
   skuId: string;
   name: string;
   productName: string;
@@ -65,6 +67,8 @@ export type PreviewLine = {
 };
 
 export type PreviewValue = {
+  subtotalMinor: number;
+  shippingFeeMinor: number;
   menuLabel?: string;
   lines: PreviewLine[];
   subtotalText: string;

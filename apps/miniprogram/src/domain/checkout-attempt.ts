@@ -23,7 +23,7 @@ export function readCheckout(store: AttemptStorage, scope: string): CheckoutAtte
   const data = value?.data;
   if (value?.storageKey !== scope || typeof value.key !== "string" || !value.key ||
       typeof data?.addressId !== "string" || !data.addressId || typeof data.buyerNote !== "string" ||
-      !Number.isSafeInteger(data.expectedTotalMinor) || data.expectedTotalMinor < 0 ||
+      !Number.isSafeInteger(data.expectedTotalMinor) || data.expectedTotalMinor <= 0 ||
       !Array.isArray(data.items) || !data.items.length ||
       !data.items.every(line => typeof line?.skuId === "string" && line.skuId &&
         Number.isSafeInteger(line.quantity) && line.quantity > 0)) {

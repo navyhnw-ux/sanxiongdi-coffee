@@ -338,7 +338,9 @@ export function filterShelf(rows: readonly ShelfRow[], query: ShelfQuery): Shelf
   const q = query.q.trim().toLowerCase();
   return rows.filter((row) => {
     if (query.kind !== "all" && row.kind !== query.kind) return false;
-    if (query.offer !== "all" && row.offer !== query.offer) return false;
+    if (query.offer === "sellable") {
+      if (!["sellable", "server_extra"].includes(row.offer) || row.purchaseBlock || row.availability !== "in_stock") return false;
+    } else if (query.offer !== "all" && row.offer !== query.offer) return false;
     if (query.group) {
       const group = FLAVOR_GROUPS.find((item) => item.id === query.group);
       if (!group || !row.flavors.some((flavor) => group.flavors.includes(flavor))) return false;
