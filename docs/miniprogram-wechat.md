@@ -19,13 +19,22 @@ TARO_APP_API_BASE=https://<网页后端域名> npm run build:weapp
 
 `TARO_APP_API_BASE` 会编译进小程序。上传包如果仍用默认的 `http://127.0.0.1:3847`，真机不会打到测试站。本机模拟器才用这个地址，并且只在开发者工具里关闭 URL 校验时可用。
 
-产物在 `apps/miniprogram/dist`，已忽略，不要提交。`build:weapp` 会在 dist 里写 `project.config.json`，`miniprogramRoot` 指向当前目录。
+普通产物在 `apps/miniprogram/dist`，使用游客 AppID，只用于编译/模拟验收，禁止上传。正式候选由单独命令生成 `dist-release`。
 
 `npm run build:h5` 只给本机浏览器看，不上传微信，也不部署到 Vercel。
 
 ## 用微信开发者工具打开
 
-打包完成后，导入 `apps/miniprogram/dist`。
+体验或正式候选的独立构建命令如下（在小程序目录执行；将确认后的真实值注入，不使用示例域名）。
+
+```bash
+MP_RELEASE_CHANNEL=experience \
+  TARO_APP_API_BASE="$APPROVED_STAGING_ORIGIN" \
+  MP_APPROVED_API_ORIGIN="$APPROVED_STAGING_ORIGIN" \
+  MP_APPROVED_APPID="$VERIFIED_APPID" npm run build:weapp:release
+```
+
+正式候选使用 `MP_RELEASE_CHANNEL=production`，两个 origin 均为已确认的 `https://app.tbcoffeeos.com`。体验候选不能指向这个正式域名。脚本核对格式、相等性、AppID、渠道并单独写出 `dist-release`，不发送上传请求。配置相等并不证明平台已批准或后端可用。须先核对网关、合法域名、真机登录、库存订单与支付状态。候选完成后在微信开发者工具导入 `apps/miniprogram/dist-release`。
 
 仓库里的 `project.config.json` 已登记微信小程序 AppID。上传前在开发者工具核对其归属和体验权限。AppSecret 只放在服务端环境。
 

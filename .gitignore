@@ -52,3 +52,5 @@ next-env.d.ts
 /apps/miniprogram/.swc
 /apps/miniprogram/.temp
 /apps/miniprogram/.taro
+
+/apps/miniprogram/dist-release
