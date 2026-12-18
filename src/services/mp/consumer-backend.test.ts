@@ -21,6 +21,11 @@ afterEach(() => {
 });
 
 describe("consumer backend selection", () => {
+  it("blocks hosted traffic even when NODE_ENV is not production and the gateway is missing", () => {
+    expect(selectConsumerBackend({ VERCEL_ENV: "preview", NODE_ENV: "development" })).toEqual({ mode: "blocked" });
+    expect(selectConsumerBackend({ VERCEL_ENV: "production", NODE_ENV: "development" })).toEqual({ mode: "blocked" });
+  });
+
   it("fails closed in production when the cloud gateway is missing", async () => {
     env.NODE_ENV = "production";
     delete env.MP_CLOUD_GATEWAY_URL;
@@ -40,8 +45,8 @@ describe("consumer backend selection", () => {
   });
 
   it("rejects insecure gateway URLs and does not invent a paid notification", async () => {
-    expect(readMpCloudGatewayUrl({ MP_CLOUD_GATEWAY_URL: "http://example.com/mp" })).toBeNull();
-    expect(readMpCloudGatewayUrl({ MP_CLOUD_GATEWAY_URL: "https://user:secret@example.com/mp" })).toBeNull();
+    expect(readMpCloudGatewayUrl({ NODE_ENV: "test", MP_CLOUD_GATEWAY_URL: "http://example.com/mp" })).toBeNull();
+    expect(readMpCloudGatewayUrl({ NODE_ENV: "test", MP_CLOUD_GATEWAY_URL: "https://user:secret@example.com/mp" })).toBeNull();
     const response = await notifyPay();
     expect(response.status).toBe(501);
     const body = await response.json();
