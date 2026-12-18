@@ -210,7 +210,7 @@ export async function handleCommerce(
       const demand = new Map<string, number>();
       for (const { skuId, quantity } of items) {
         const sku = bySku.get(skuId);
-        if (!sku) reject("PRODUCT_UNAVAILABLE");
+        if (!sku || !Number.isSafeInteger(sku.price_minor) || sku.price_minor <= 0) reject("PRODUCT_UNAVAILABLE");
         demand.set(sku.stock_key, (demand.get(sku.stock_key) ?? 0) + quantity);
       }
       const lines = items.map(({ skuId, quantity }) => {
@@ -235,7 +235,7 @@ export async function handleCommerce(
     const addressId = body?.addressId;
     if (typeof addressId !== "string" || !idFormat.test(addressId)) reject("ADDRESS_REQUIRED");
     const expected = body?.expectedTotalMinor;
-    if (typeof expected !== "number" || !Number.isSafeInteger(expected) || expected < 0 || expected > 2147483647) reject("INVALID_INPUT");
+    if (typeof expected !== "number" || !Number.isSafeInteger(expected) || expected <= 0 || expected > 2147483647) reject("INVALID_INPUT");
     const note = body?.buyerNote ?? "";
     if (typeof note !== "string" || note.length > 120) reject("INVALID_INPUT");
     const data = {
