@@ -50,3 +50,26 @@ it("兼容旧键，不误删另一工作室的待核对订单", () => {
   persistCounterAttempt(store, "A", first);
   expect(store.getItem("tablet-counter-attempt")).toBeNull();
 });
+
+it("服务端确认后拒绝换单号或迟到的建单响应，已结算不得恢复成待发货", () => {
+  const store = memory();
+  const open: CounterAttempt = { ...first, orderId: "server", phase: "open" };
+  persistCounterAttempt(store, "A", first);
+  persistCounterAttempt(store, "A", open);
+  for (const stale of [first, { ...open, orderId: "other" }, { ...open, phase: "failed" as const }]) {
+    expect(() => persistCounterAttempt(store, "A", stale)).toThrow();
+    expect(restoreCounterAttempt(store, "A")).toEqual(open);
+  }
+  persistCounterAttempt(store, "A", { ...open, phase: "settled" });
+  expect(() => persistCounterAttempt(store, "A", open)).toThrow();
+  expect(restoreCounterAttempt(store, "A")?.phase).toBe("settled");
+});
+
+it("恢复时拦截无效袋数、缺失批次及不一致的服务端身份", () => {
+  const store = memory();
+  for (const partial of [{ draft: { ...draft, quantityBags: 0 } }, { draft: { ...draft, finishedLotId: "" } },
+    { phase: "settled" }, { phase: "open", orderId: " " }, { orderId: "unexpected" }]) {
+    store.setItem("tablet-counter-attempt:A", JSON.stringify({ ...first, ...partial }));
+    expect(() => restoreCounterAttempt(store, "A")).toThrow();
+  }
+});
