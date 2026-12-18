@@ -1,3 +1,4 @@
+import { checkQuote } from "../../domain/checkout-quote";
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
@@ -9,17 +10,12 @@ import { ApiError, api, newIdempotencyKey, type AddressItem, type PreviewValue }
 import { clearCart, loadCart } from "../../services/cart";
 import { loadSession } from "../../services/session";
 import { storefrontStorageKey } from "../../services/storefront";
+import { finishCheckout, protectCheckout, readCheckout, type CheckoutAttempt } from "../../domain/checkout-attempt";
 
-type CheckoutAttempt = {
-  storageKey: string;
-  key: string;
-  data: {
-    items: Array<{ skuId: string; quantity: number }>;
-    addressId: string;
-    buyerNote: string;
-    expectedTotalMinor: number;
-  };
-};
+function currentScope() {
+  const session = loadSession();
+  return session ? attemptStorageKey(session.account.id) : null;
+}
 
 function attemptStorageKey(accountId: string) {
   return storefrontStorageKey(`mp-checkout-v1:${TARO_APP_API_BASE}:${accountId}`);
@@ -31,6 +27,7 @@ function cartItems() {
 
 export default function CheckoutPage() {
   const inFlight = useRef(false);
+  const quotedScope = useRef<string | null>(null);
   const quoteVersion = useRef(0);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState<CheckoutAttempt | null>(null);
@@ -42,12 +39,26 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  function changedScope() {
+    ++quoteVersion.current;
+    quotedScope.current = null;
+    setPreview(null);
+    setAddress(null);
+    setAttempt(null);
+    setNote("");
+    setCompletedOrderId(null);
+    setLoading(true);
+    setError("登录或店铺已变化，请返回原账号、原店铺核对订单。");
+  }
+
   async function load(notice = "") {
     const version = ++quoteVersion.current;
     setLoading(true);
     setPreview(null);
     setAddress(null);
-    if (!loadSession()) {
+    const scope = currentScope();
+    quotedScope.current = null;
+    if (!scope) {
       Taro.switchTab({ url: "/pages/mine/index" });
       return;
     }
@@ -60,6 +71,8 @@ export default function CheckoutPage() {
     setError(notice);
     try {
       const addresses = await api<{ items: AddressItem[] }>("/api/mp/v1/addresses");
+      if (version !== quoteVersion.current) return;
+      if (scope !== currentScope()) return changedScope();
       const selected = addresses.items.find((item) => item.isDefault) ?? addresses.items[0] ?? null;
       const value = await api<PreviewValue>("/api/mp/v1/orders/preview", {
         method: "POST",
@@ -69,9 +82,13 @@ export default function CheckoutPage() {
         },
       });
       if (version !== quoteVersion.current) return;
+      if (scope !== currentScope()) return changedScope();
+      const quote = checkQuote(value, items);
+      if (!quote.sellable) setError("商品暂时无法结算，请返回购物袋核对售价和库存。");
+      quotedScope.current = scope;
       setAddress(selected);
       setQuotedItems(items);
-      setPreview(value);
+      setPreview(quote);
     } catch (cause) {
       if (version === quoteVersion.current) setError(cause instanceof Error ? cause.message : "试算失败");
     } finally {
@@ -80,14 +97,28 @@ export default function CheckoutPage() {
   }
 
   useDidShow(() => {
-    if (inFlight.current || completedOrderId) return;
+    const scope = currentScope();
+    if (inFlight.current) {
+      if (quotedScope.current !== scope) changedScope();
+      return;
+    }
+    if (completedOrderId && scope && scope === quotedScope.current) return;
+    ++quoteVersion.current;
+    setCompletedOrderId(null);
+    setAttempt(null);
+    setPreview(null);
+    setAddress(null);
+    setError("");
+    if (quotedScope.current !== scope) setNote("");
     setLoading(true);
     const session = loadSession();
     if (session) {
       try {
-        const stored = Taro.getStorageSync(attemptStorageKey(session.account.id)) as string;
+        const stored = readCheckout(Taro, attemptStorageKey(session.account.id));
         if (stored) {
-          setAttempt(JSON.parse(stored) as CheckoutAttempt);
+          quotedScope.current = scope;
+          setNote(stored.data.buyerNote);
+          setAttempt(stored);
           setLoading(false);
           return;
         }
@@ -96,7 +127,6 @@ export default function CheckoutPage() {
         return;
       }
     }
-    setAttempt(null);
     void load();
   });
 
@@ -107,6 +137,8 @@ export default function CheckoutPage() {
 
   async function submit() {
     const session = loadSession();
+    if (loading || inFlight.current) return;
+    if (quotedScope.current !== currentScope()) return changedScope();
     const gate = gateCheckout({
       inFlight: inFlight.current,
       completed: Boolean(completedOrderId),
@@ -145,9 +177,9 @@ export default function CheckoutPage() {
     } : null);
     if (!current) return;
     try {
-      Taro.setStorageSync(storageKey, JSON.stringify(current));
+      protectCheckout(Taro, storageKey, current);
     } catch {
-      setError("无法保存本次提交，请检查设备存储后重试。");
+      setError("无法核对本机记录，请先查看订单列表，再重新进入结算。");
       return;
     }
     inFlight.current = true;
@@ -164,12 +196,13 @@ export default function CheckoutPage() {
       if (!value?.order?.id) throw new Error("订单结果缺少编号");
       orderId = value.order.id;
     } catch (cause) {
+      if (currentScope() !== storageKey) return changedScope();
       const code = cause instanceof ApiError ? cause.code : "NETWORK";
       const outcome = submitOutcome(code);
       const detail = cause instanceof Error ? cause.message : "请求失败";
       if (outcome === "reload-quote") {
         try {
-          Taro.removeStorageSync(storageKey);
+          if (!finishCheckout(Taro, current)) throw Error("待核对记录已变更");
         } catch {
           setError("无法更新待确认订单，请检查设备存储后重试。");
           return;
@@ -189,12 +222,12 @@ export default function CheckoutPage() {
       setSubmitting(false);
     }
 
+    if (currentScope() !== storageKey) return changedScope();
     setCompletedOrderId(orderId);
     try {
-      if (JSON.stringify(cartItems()) === JSON.stringify(current.data.items)) clearCart();
-      Taro.removeStorageSync(storageKey);
+      if (finishCheckout(Taro, current) && JSON.stringify(cartItems()) === JSON.stringify(current.data.items)) clearCart();
     } catch {
-      // A stored retry remains safe because it reuses the confirmed request key.
+      setError("订单已建立，请先核对订单列表及购物袋。");
     }
     openOrder(orderId);
   }

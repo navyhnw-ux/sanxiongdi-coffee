@@ -112,7 +112,7 @@ export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void
         <Text className="visual-note visual-cover-note">示意</Text>
       </View>
       <View className="shelf-copy">
-        <Text className="eyebrow">{offerLabel(row.offer)}</Text>
+        <Text className="eyebrow">{row.purchaseBlock && (row.offer === "sellable" || row.offer === "server_extra") ? "暂不可购" : offerLabel(row.offer)}</Text>
         <Text className="shelf-name">{row.name}</Text>
         <Text className="muted">{row.roastLabel || "烘焙度待确认"}</Text>
         <Text className="price">{price.amount}</Text>

@@ -5,8 +5,12 @@ export function safeLoginDestination(value: string | null | undefined): string {
       Array.from(value).some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127)) return "/";
   try {
     const url = new URL(value, APP_ORIGIN);
+    // Normalize before checking route boundaries. Reject encoded path separators,
+    // controls and nested escapes; query strings (including invite tokens) stay intact.
+    if (/%(?:2f|5c|25)/i.test(url.pathname)) return "/";
     const path = decodeURIComponent(url.pathname);
     if (url.origin !== APP_ORIGIN || path.startsWith("//") || path.includes("\\") ||
+        Array.from(path).some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127) ||
         /^\/(?:api|login|auth|reset-password)(?:\/|$)/i.test(path)) return "/";
     return url.pathname + url.search + url.hash;
   } catch {
