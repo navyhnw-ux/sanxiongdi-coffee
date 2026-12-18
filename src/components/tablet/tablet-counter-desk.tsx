@@ -25,6 +25,7 @@ import {
   type ReleasedLot,
   type WeightSource,
 } from "@/lib/tablet-counter";
+import { restoreCounterAttempt, persistCounterAttempt } from "@/lib/tablet-attempt-storage";
 import { canSettleCounter } from "@/lib/tablet-scene";
 import { peripheralLabel, streamScaleReadings, type PeripheralLink, type ScalePort } from "@/lib/tablet-peripherals";
 import { DemoBadge } from "@/components/ui/demo-badge";
@@ -33,36 +34,6 @@ import { TabletButton } from "./ui/tablet-controls";
 import { useTabletSession } from "./tablet-session";
 
 type CustomerOpt = { id: string; name: string; isDemo: boolean };
-
-const ATTEMPT_KEY = "tablet-counter-attempt";
-
-function readAttempt(studioId: string): CounterAttempt | null {
-  try {
-    const raw = sessionStorage.getItem(`${ATTEMPT_KEY}:${studioId}`) ?? sessionStorage.getItem(ATTEMPT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CounterAttempt;
-    if (!parsed || parsed.draft?.studioId !== studioId || typeof parsed.phase !== "string") return null;
-    return parsed.phase === "creating" ? { ...parsed, phase: "unconfirmed" } : parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeAttempt(studioId: string, attempt: CounterAttempt | null) {
-  try {
-    const legacy = readAttempt(studioId);
-    const key = `${ATTEMPT_KEY}:${studioId}`;
-    if (!attempt) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(attempt));
-    if (legacy && sessionStorage.getItem(ATTEMPT_KEY)) {
-      // Only remove the obsolete unscoped entry if it belongs to this studio.
-      const raw = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) ?? "null") as CounterAttempt | null;
-      if (raw?.draft?.studioId === studioId) sessionStorage.removeItem(ATTEMPT_KEY);
-    }
-  } catch {
-    /* 无本地存储时只靠当前页面阻止连点 */
-  }
-}
 
 export function TabletCounterDesk({
   customers,
@@ -102,10 +73,15 @@ export function TabletCounterDesk({
   useEffect(() => {
     if (!studioId) return;
     const timer = window.setTimeout(() => {
-      setSaved({ studioId, attempt: readAttempt(studioId) });
       setAllowSameKeyRetry(false);
       setReceipt(null);
-      setError(null);
+      try {
+        setSaved({ studioId, attempt: restoreCounterAttempt(sessionStorage, studioId) });
+        setError(null);
+      } catch {
+        setSaved(null);
+        setError("无法读取本机结算记录。请先核对现场订单，恢复存储后重新加载。");
+      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, [studioId]);
@@ -218,9 +194,16 @@ export function TabletCounterDesk({
   }
 
   function remember(next: CounterAttempt | null) {
-    if (!studioId) return;
-    setSaved({ studioId, attempt: next });
-    writeAttempt(studioId, next);
+    if (!studioId) return false;
+    try {
+      persistCounterAttempt(sessionStorage, studioId, next);
+      setSaved({ studioId, attempt: next });
+      return true;
+    } catch {
+      setSaved(null);
+      setError("无法安全保存结算进度。请先核对现场订单，恢复本机存储后重新加载。");
+      return false;
+    }
   }
 
   async function lookupAttempt() {
@@ -245,7 +228,7 @@ export function TabletCounterDesk({
       });
       if (decision.action === "resume") {
         const open: CounterAttempt = { ...attempt, phase: "open", orderId: decision.orderId };
-        remember(open);
+        if (!remember(open)) return;
         setAllowSameKeyRetry(false);
         setError("已找到原来的订单。请继续这一单，不要新开。");
         return;
@@ -267,6 +250,7 @@ export function TabletCounterDesk({
 
   async function settle() {
     if (inFlight.current) return;
+    if (attempt?.phase === "settled") return;
     const stop = blockNewSale(attempt);
     if (stop) {
       setError(stop);
@@ -334,8 +318,8 @@ export function TabletCounterDesk({
     setReceipt(null);
     setAllowSameKeyRetry(false);
     const pending: CounterAttempt = { ...attempt, phase: "creating" };
-    remember(pending);
     try {
+      if (!remember(pending)) return;
       const response = await fetch("/api/tablet/counter/orders", {
         method: "POST",
         headers: counterStudioHeaders(draft.studioId, { "content-type": "application/json", "idempotency-key": pending.clientKey }),
@@ -353,7 +337,7 @@ export function TabletCounterDesk({
       });
       if (outcome !== "created" || !body?.value?.order?.id) {
         const failed = outcome === "rejected" && [400, 404, 422].includes(response.status);
-        remember(failed ? { ...pending, phase: "failed" } : { ...pending, phase: "unconfirmed" });
+        if (!remember(failed ? { ...pending, phase: "failed" } : { ...pending, phase: "unconfirmed" })) return;
         setError(
           failed || response.status === 403
             ? explainDomainError(body?.error?.code, body?.error?.message) || explainHttpFailure(response.status)
@@ -363,14 +347,14 @@ export function TabletCounterDesk({
       }
       const orderId = body.value.order.id;
       const open: CounterAttempt = { ...pending, phase: "open", orderId };
-      remember(open);
+      if (!remember(open)) return;
       try {
         await continueOpen(open);
       } catch {
         setError("订单已建立，履约结果待核对。请继续这一单。");
       }
     } catch {
-      remember({ ...pending, phase: "unconfirmed" });
+      if (!remember({ ...pending, phase: "unconfirmed" })) return;
       setError("网络断开，结算结果未确认。请到现场订单核对，不要再次提交。");
     } finally {
       inFlight.current = false;
@@ -411,7 +395,7 @@ export function TabletCounterDesk({
       return;
     }
     if (step === "done") {
-      remember({ ...current, phase: "settled" });
+      if (!remember({ ...current, phase: "settled" })) return;
       setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
       router.refresh();
       return;
@@ -481,7 +465,7 @@ export function TabletCounterDesk({
         return;
       }
     }
-    remember({ ...current, phase: "settled" });
+    if (!remember({ ...current, phase: "settled" })) return;
     setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
     router.refresh();
   }
@@ -607,7 +591,7 @@ export function TabletCounterDesk({
         <TabletButton
           tone="primary"
           busy={busy}
-          disabled={Boolean(blocked) || !prepared.ok}
+          disabled={!canOperate || Boolean(blocked) || !prepared.ok || attempt?.phase === "settled"}
           onClick={() => void settle()}
         >
           结算并出库
@@ -634,7 +618,15 @@ export function TabletCounterDesk({
           </button>
         ) : null}
         {attempt?.phase === "settled" ? (
-          <button type="button" className="border border-border" onClick={() => remember(null)}>下一单</button>
+          <button type="button" className="border border-border" onClick={() => {
+            if (remember(null)) {
+              setReading("");
+              setSource(null);
+              setStable(false);
+              setReceipt(null);
+              setQuantity(1);
+            }
+          }}>下一单</button>
         ) : null}
         <Link href="/tablet/orders" className="inline-flex min-h-11 items-center">核对现场订单</Link>
       </section>
