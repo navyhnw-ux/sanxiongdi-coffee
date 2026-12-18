@@ -184,6 +184,8 @@ function LoginForm() {
               : "当前未连接云端，可先离线预览。"}
         </p>
 
+        {!invite && <Link href="/pricing" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">查看会员套餐与定价</Link>}
+
         {!showForm ? (
           <div className="mt-5 flex flex-col gap-3" role="status">
             <p className="text-sm font-semibold text-foreground">离线预览</p>
