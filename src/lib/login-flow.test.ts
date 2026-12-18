@@ -22,6 +22,15 @@ describe("shared Web and iPad login routes", () => {
     "/api/studio/active",
     "/login",
     "/reset-password",
+    "/%2561uth/logout",
+    "/%252foutside.example",
+    "/%00inventory",
+    "/%0ainventory",
+    "/%20inventory",
+    "/API/studio/active",
+    "/Auth/logout",
+    "/inventory%2f..%2fauth/logout",
+    "/%E0%A4%A",
   ])("falls back to the workspace for an unsafe destination %s", (value) => {
     expect(safeLoginDestination(value)).toBe("/");
   });
