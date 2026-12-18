@@ -111,7 +111,7 @@ function Management({ queryStudio }: { queryStudio: string }) {
             <label className="grid gap-1">新试用时长（天，0 为暂停开放）
               <input name="trialDays" className="w-32 rounded border bg-bg-elevated p-2" type="number" required min={0} max={90} defaultValue={config.trialDays} />
             </label>
-            <Button disabled={busy}>保存试用时长</Button>
+            <Button type="submit" disabled={busy}>保存试用时长</Button>
           </form>
           <form className="flex flex-wrap items-end gap-3" key={`invite-${config.inviteHours}`} onSubmit={(event) => {
             event.preventDefault();
@@ -121,7 +121,7 @@ function Management({ queryStudio }: { queryStudio: string }) {
             <label className="grid gap-1">新邀请有效期（小时）
               <input name="inviteHours" className="w-32 rounded border bg-bg-elevated p-2" type="number" required min={1} max={168} defaultValue={config.inviteHours} />
             </label>
-            <Button disabled={busy}>保存邀请有效期</Button>
+            <Button type="submit" disabled={busy}>保存邀请有效期</Button>
           </form>
           {config.plans.map((p) => (
             <form className="flex flex-wrap items-center gap-4 border-t pt-4" key={JSON.stringify(p)} onSubmit={(event) => {
@@ -146,17 +146,17 @@ function Management({ queryStudio }: { queryStudio: string }) {
                 <input name="price" className="w-32 rounded border bg-bg-elevated p-2" type="number" min={0} max={1000000}
                   step={0.01} placeholder="未定价" defaultValue={p.price_minor == null ? "" : p.price_minor / 100} />
               </label>
-              <Button variant="outline" disabled={busy} aria-label={`保存${PLAN_LABEL[p.code]}`}>保存</Button>
+              <Button type="submit" variant="outline" disabled={busy} aria-label={`保存${PLAN_LABEL[p.code]}`}>保存</Button>
             </form>
           ))}
         </section>
         <section className="grid gap-4 rounded-lg border bg-bg-elevated p-4">
           <h2 className="text-lg font-semibold">工作室授权</h2>
           <form className="flex flex-wrap items-end gap-3" onSubmit={loadStudio}>
-            <label className="grid gap-1">工作室 ID
-              <input className="w-80 max-w-full rounded border bg-bg-elevated p-2" required disabled={busy} value={studioId} onChange={(event) => setStudioId(event.target.value)} />
+            <label className="grid min-w-0 max-w-full gap-1">工作室 ID
+              <input className="w-80 min-w-0 max-w-full rounded border bg-bg-elevated p-2" required disabled={busy} value={studioId} onChange={(event) => setStudioId(event.target.value)} />
             </label>
-            <Button disabled={busy} variant="outline">查询工作室</Button>
+            <Button type="submit" disabled={busy} variant="outline">查询工作室</Button>
           </form>
           {studioState && studioId.trim() === loadedStudio && <>
             <h3 className="font-medium">{studioState.name}</h3>
@@ -200,7 +200,7 @@ function Management({ queryStudio }: { queryStudio: string }) {
               <label className="grid gap-1">到期时间
                 <input name="endsAt" className="rounded border bg-bg-elevated p-2" type="datetime-local" />
               </label>
-              <Button disabled={busy}>保存授权</Button>
+              <Button type="submit" disabled={busy}>保存授权</Button>
             </form>
             <p className="text-sm text-text-secondary">平台授权独立于支付。当前未启用真实收费。</p>
           </>}
