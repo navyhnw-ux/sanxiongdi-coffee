@@ -8,7 +8,9 @@ export async function verifiedStudioUser() {
     return { ok: false as const, response: jsonError("AUTH_UNAVAILABLE", "认证服务暂不可用。", 503) };
   }
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getUser().catch(() => ({
+    data: { user: null }, error: { status: 503, code: "AUTH_UNAVAILABLE" },
+  }));
   if (error?.code === "user_banned") {
     return { ok: false as const, response: jsonError("FORBIDDEN", "账号已停用。", 403) };
   }
@@ -16,7 +18,7 @@ export async function verifiedStudioUser() {
     return { ok: false as const, response: jsonError("AUTH_UNAVAILABLE", "认证服务暂不可用。", 503) };
   }
   const user = data.user;
-  if (!user) return { ok: false as const, response: jsonError("UNAUTHENTICATED", "请先登录。", 401) };
+  if (error || !user) return { ok: false as const, response: jsonError("UNAUTHENTICATED", "请先登录。", 401) };
   if (!user.email_confirmed_at) {
     return { ok: false as const, response: jsonError("EMAIL_UNVERIFIED", "请先验证邮箱。", 403) };
   }

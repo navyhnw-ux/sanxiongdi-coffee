@@ -51,3 +51,11 @@ it("preserves database authorization and sends no membership details on rejectio
   expect(await response.text()).not.toContain("private database details");
   expect(backend.rpc).toHaveBeenCalledWith("studio_trial_start_v1", { p_studio_id: studioId });
 });
+
+it("discards even successful responses for a different studio", async () => {
+  backend.rpc.mockResolvedValue({ data: { studioId: otherStudio, plan: "business" } });
+  for (const response of [await GET(), await trial(studioId)]) {
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(otherStudio);
+  }
+});

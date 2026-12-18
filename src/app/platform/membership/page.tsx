@@ -40,10 +40,9 @@ function displayDate(value: string | null) {
   return value ? new Date(value).toLocaleString() : "长期有效";
 }
 
-function Management() {
+function Management({ queryStudio }: { queryStudio: string }) {
   const [config, setConfig] = useState<Config | null>(null);
   const [studioState, setStudioState] = useState<StudioState | null>(null);
-  const queryStudio = useSearchParams().get("studioId") ?? "";
   const [studioId, setStudioId] = useState(queryStudio);
   const [loadedStudio, setLoadedStudio] = useState(queryStudio);
   const [error, setError] = useState("");
@@ -112,7 +111,7 @@ function Management() {
             <label className="grid gap-1">新试用时长（天，0 为暂停开放）
               <input name="trialDays" className="w-32 rounded border bg-bg-elevated p-2" type="number" required min={0} max={90} defaultValue={config.trialDays} />
             </label>
-            <Button disabled={busy}>保存试用时长</Button>
+            <Button type="submit" disabled={busy}>保存试用时长</Button>
           </form>
           <form className="flex flex-wrap items-end gap-3" key={`invite-${config.inviteHours}`} onSubmit={(event) => {
             event.preventDefault();
@@ -122,7 +121,7 @@ function Management() {
             <label className="grid gap-1">新邀请有效期（小时）
               <input name="inviteHours" className="w-32 rounded border bg-bg-elevated p-2" type="number" required min={1} max={168} defaultValue={config.inviteHours} />
             </label>
-            <Button disabled={busy}>保存邀请有效期</Button>
+            <Button type="submit" disabled={busy}>保存邀请有效期</Button>
           </form>
           {config.plans.map((p) => (
             <form className="flex flex-wrap items-center gap-4 border-t pt-4" key={JSON.stringify(p)} onSubmit={(event) => {
@@ -147,19 +146,19 @@ function Management() {
                 <input name="price" className="w-32 rounded border bg-bg-elevated p-2" type="number" min={0} max={1000000}
                   step={0.01} placeholder="未定价" defaultValue={p.price_minor == null ? "" : p.price_minor / 100} />
               </label>
-              <Button variant="outline" disabled={busy} aria-label={`保存${PLAN_LABEL[p.code]}`}>保存</Button>
+              <Button type="submit" variant="outline" disabled={busy} aria-label={`保存${PLAN_LABEL[p.code]}`}>保存</Button>
             </form>
           ))}
         </section>
         <section className="grid gap-4 rounded-lg border bg-bg-elevated p-4">
           <h2 className="text-lg font-semibold">工作室授权</h2>
           <form className="flex flex-wrap items-end gap-3" onSubmit={loadStudio}>
-            <label className="grid gap-1">工作室 ID
-              <input className="w-80 max-w-full rounded border bg-bg-elevated p-2" required value={studioId} onChange={(event) => setStudioId(event.target.value)} />
+            <label className="grid min-w-0 max-w-full gap-1">工作室 ID
+              <input className="w-80 min-w-0 max-w-full rounded border bg-bg-elevated p-2" required disabled={busy} value={studioId} onChange={(event) => setStudioId(event.target.value)} />
             </label>
-            <Button disabled={busy} variant="outline">查询工作室</Button>
+            <Button type="submit" disabled={busy} variant="outline">查询工作室</Button>
           </form>
-          {studioState && <>
+          {studioState && studioId.trim() === loadedStudio && <>
             <h3 className="font-medium">{studioState.name}</h3>
             <p>试用到期时间 {studioState.trial ? displayDate(studioState.trial.ends_at) : "暂无试用记录"}</p>
             {studioState.grants.length === 0 && <p>暂无授权记录。</p>}
@@ -168,7 +167,7 @@ function Management() {
                 <li className="flex flex-wrap items-center gap-3" key={grant.source}>
                   <span>{SOURCE_LABEL[grant.source]} · {PLAN_LABEL[grant.plan]} · {displayDate(grant.ends_at)}</span>
                   {grant.revoked_at ? <span>已撤销</span> : <Button type="button" variant="outline" disabled={busy} onClick={() => {
-                    if (window.confirm(`确认撤销 ${studioState.name} 的${SOURCE_LABEL[grant.source]}？`)) {
+                    if (window.confirm(`确认撤销 ${studioState.name}（${loadedStudio}）的${SOURCE_LABEL[grant.source]}？`)) {
                       void save({ action: "revoke", source: grant.source, studioId: loadedStudio });
                     }
                   }}>撤销{SOURCE_LABEL[grant.source]}</Button>}
@@ -183,7 +182,7 @@ function Management() {
                 setError("订阅授权需要到期时间。");
                 return;
               }
-              if (window.confirm(`确认保存 ${studioState.name} 的授权？`)) {
+              if (window.confirm(`确认保存 ${studioState.name}（${loadedStudio}）的授权？`)) {
                 void save({ action: "grant", studioId: loadedStudio, source: fields.get("source"),
                   plan: fields.get("plan"), endsAt: timestamp ? new Date(timestamp).toISOString() : null });
               }
@@ -201,7 +200,7 @@ function Management() {
               <label className="grid gap-1">到期时间
                 <input name="endsAt" className="rounded border bg-bg-elevated p-2" type="datetime-local" />
               </label>
-              <Button disabled={busy}>保存授权</Button>
+              <Button type="submit" disabled={busy}>保存授权</Button>
             </form>
             <p className="text-sm text-text-secondary">平台授权独立于支付。当前未启用真实收费。</p>
           </>}
@@ -211,6 +210,11 @@ function Management() {
   );
 }
 
+function SelectedStudio() {
+  const queryStudio = useSearchParams().get("studioId") ?? "";
+  return <Management key={queryStudio} queryStudio={queryStudio} />;
+}
+
 export default function PlatformMembershipPage() {
-  return <Suspense fallback={<p role="status">正在读取会员管理…</p>}><Management /></Suspense>;
+  return <Suspense fallback={<p role="status">正在读取会员管理…</p>}><SelectedStudio /></Suspense>;
 }
