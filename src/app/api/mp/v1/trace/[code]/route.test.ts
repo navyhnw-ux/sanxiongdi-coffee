@@ -60,6 +60,18 @@ describe("published consumer trace", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("never sends a trace request to the production gateway from preview", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://dcxnzyylpzjnalqdpwpt.supabase.co");
+    vi.stubEnv("MP_CLOUD_GATEWAY_URL", "https://ehtorkecueqatwympgsy.supabase.co/functions/v1/mp-gateway");
+    vi.stubEnv("MP_QA_PUBLIC_READ_KEY", "a".repeat(64));
+    vi.stubEnv("MP_QA_ENTRY_KEY", "b".repeat(64));
+    const gateway = vi.fn();
+    vi.stubGlobal("fetch", gateway);
+    expect((await lookup()).status).toBe(503);
+    expect(gateway).not.toHaveBeenCalled();
+  });
+
   it("fails closed when publishing is unavailable", async () => {
     vi.stubEnv("MP_CLOUD_GATEWAY_URL", "");
     const gateway = vi.fn();
