@@ -45,8 +45,8 @@ describe("consumer backend selection", () => {
   });
 
   it("rejects insecure gateway URLs and does not invent a paid notification", async () => {
-    expect(readMpCloudGatewayUrl({ MP_CLOUD_GATEWAY_URL: "http://example.com/mp" })).toBeNull();
-    expect(readMpCloudGatewayUrl({ MP_CLOUD_GATEWAY_URL: "https://user:secret@example.com/mp" })).toBeNull();
+    expect(readMpCloudGatewayUrl({ NODE_ENV: "test", MP_CLOUD_GATEWAY_URL: "http://example.com/mp" })).toBeNull();
+    expect(readMpCloudGatewayUrl({ NODE_ENV: "test", MP_CLOUD_GATEWAY_URL: "https://user:secret@example.com/mp" })).toBeNull();
     const response = await notifyPay();
     expect(response.status).toBe(501);
     const body = await response.json();
