@@ -25,7 +25,7 @@ const PUBLIC_PATHS = [
 ];
 
 function isPublicPath(pathname: string) {
-  return PUBLIC_PATHS.some(
+  return pathname === "/pricing" || PUBLIC_PATHS.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 }

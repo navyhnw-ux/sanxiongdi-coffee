@@ -78,8 +78,9 @@ export default function StudioMembershipPage() {
   const expires = membership?.endsAt ? new Date(membership.endsAt) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <Toolbar title="工作室会员" description={membership?.studioName ?? "套餐、试用与工作室权益"}>
+        <Link className="text-sm underline" href="/pricing">套餐与定价</Link>
         <Link className="text-sm underline" href="/settings/studio">工作室设置</Link>
         {state.kind !== "local" && (
           <Link className="text-sm underline" href="/settings/studio/select">切换工作室</Link>
@@ -147,13 +148,13 @@ export default function StudioMembershipPage() {
             {membership.role === "owner" ? (
               membership.trialAvailable && (
                 <Button disabled={pending} onClick={() => void startTrial(membership.studioId)}>
-                  {pending ? "正在开通…" : `开始 ${membership.trialDays} 天专业版试用`}
+                  {pending ? "正在开通…" : `开始 ${membership.trialDays} 天工作室试用`}
                 </Button>
               )
             ) : (
               <p className="text-sm text-text-secondary">试用和套餐变更由工作室老板办理。</p>
             )}
-            <p className="text-sm text-text-secondary">付费升级尚未开放。</p>
+            <section className="rounded-lg border border-border bg-bg-elevated p-4 space-y-2"><h3 className="font-medium">四档会员套餐</h3><p className="text-sm text-text-secondary">Free / Lite / Pro / Business。可查看计划权益及选择套餐，在线支付尚在独立验收，当前工作室已生效的权限不会改变。</p><Link href="/pricing" className="inline-flex rounded-md border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted">查看套餐与购买入口</Link></section>
             <Button variant="outline" disabled={pending} onClick={() => {
               setError("");
               setMessage("");
