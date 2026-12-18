@@ -1,3 +1,4 @@
+import { checkQuote } from "../../domain/checkout-quote";
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
@@ -82,10 +83,12 @@ export default function CheckoutPage() {
       });
       if (version !== quoteVersion.current) return;
       if (scope !== currentScope()) return changedScope();
+      const quote = checkQuote(value, items);
+      if (!quote.sellable) setError("商品暂时无法结算，请返回购物袋核对售价和库存。");
       quotedScope.current = scope;
       setAddress(selected);
       setQuotedItems(items);
-      setPreview(value);
+      setPreview(quote);
     } catch (cause) {
       if (version === quoteVersion.current) setError(cause instanceof Error ? cause.message : "试算失败");
     } finally {

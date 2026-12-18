@@ -1,6 +1,7 @@
+import { checkQuote } from "../../domain/checkout-quote";
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Empty, PageHeading, ServerPrice } from "../../components/ui";
 import { ApiError, api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
@@ -12,7 +13,9 @@ export default function CartPage() {
   const [error, setError] = useState("");
   const [loggedIn, setLoggedIn] = useState(false);
 
+  const revision = useRef(0);
   async function refresh() {
+    const version = ++revision.current;
     const next = loadCart();
     setLines(next);
     const session = loadSession();
@@ -21,13 +24,16 @@ export default function CartPage() {
     setError("");
     if (!session || next.length === 0) return;
     try {
-      setPreview(
-        await api<PreviewValue>("/api/mp/v1/orders/preview", {
+      const value = await api<PreviewValue>("/api/mp/v1/orders/preview", {
           method: "POST",
           data: { items: next.map((item) => ({ skuId: item.skuId, quantity: item.quantity })) },
-        }),
-      );
+        });
+      if (version !== revision.current || loadSession()?.account.id !== session.account.id) return;
+      const quote = checkQuote(value, next);
+      setPreview(quote);
+      if (!quote.sellable && !quote.issues.length) setError("商品暂时无法结算，请核对售价和库存。");
     } catch (cause) {
+      if (version !== revision.current) return;
       if (cause instanceof ApiError && (cause.code === "UNAUTHENTICATED" || cause.code === "SESSION_EXPIRED")) {
         setLoggedIn(false);
       }
