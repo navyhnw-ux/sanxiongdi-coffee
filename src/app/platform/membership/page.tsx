@@ -18,7 +18,7 @@ type Grant = {
   revoked_at: string | null;
 };
 type StudioState = { name: string; grants: Grant[]; trial: { ends_at: string } | null };
-const PLAN_LABEL: Record<StudioPlan, string> = { free: "免费版", professional: "专业版", business: "商业版" };
+const PLAN_LABEL: Record<StudioPlan, string> = { free: "免费版", lite: "Lite 个人版", professional: "专业版", business: "商业版" };
 const SOURCE_LABEL = { internal: "内部授权", subscription: "订阅授权" };
 const FIELDS = { core_write: "业务写入", counter: "iPad 柜台", storefront: "小程序销售" } as const;
 
@@ -194,7 +194,7 @@ function Management({ queryStudio }: { queryStudio: string }) {
               </label>
               <label className="grid gap-1">套餐
                 <select name="plan" className="rounded border bg-bg-elevated p-2">
-                  <option value="professional">专业版</option><option value="business">商业版</option>
+                  <option value="lite">Lite 个人版</option><option value="professional">专业版</option><option value="business">商业版</option>
                 </select>
               </label>
               <label className="grid gap-1">到期时间

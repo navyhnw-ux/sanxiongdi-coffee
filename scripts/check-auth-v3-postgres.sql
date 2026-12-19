@@ -102,6 +102,16 @@ select pg_temp.require(public.create_studio_invite_v3(:'studio_a','v3-manager@ex
 select pg_temp.actor('e3000000-0000-4000-8000-000000000002');
 select pg_temp.expect_error($q$select public.accept_studio_invite(repeat('a',64))$q$, '42501', 'EMAIL_MISMATCH');
 select pg_temp.actor('e3000000-0000-4000-8000-000000000004');
+select pg_temp.expect_error($q$select public.accept_studio_invite(repeat('a',64))$q$, '23514', 'MEMBER_LIMIT');
+select pg_temp.actor('e3000000-0000-4000-8000-000000000003');
+select public.platform_membership_v1('grant',jsonb_build_object(
+  'studioId', :'studio_a', 'source', 'subscription', 'plan', 'lite', 'endsAt', now()+interval '30 days'));
+select pg_temp.actor('e3000000-0000-4000-8000-000000000004');
+select pg_temp.expect_error($q$select public.accept_studio_invite(repeat('a',64))$q$, '23514', 'MEMBER_LIMIT');
+select pg_temp.actor('e3000000-0000-4000-8000-000000000003');
+select public.platform_membership_v1('grant',jsonb_build_object(
+  'studioId', :'studio_a', 'source', 'subscription', 'plan', 'professional', 'endsAt', now()+interval '30 days'));
+select pg_temp.actor('e3000000-0000-4000-8000-000000000004');
 select pg_temp.require(public.accept_studio_invite(repeat('a',64))->>'role' = 'roaster','invite acceptance uses authorized role');
 select pg_temp.require(public.accept_studio_invite(repeat('a',64))->>'studioId' = :'studio_a','acceptance safely replays');
 select pg_temp.actor('e3000000-0000-4000-8000-000000000006');
