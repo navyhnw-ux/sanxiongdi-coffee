@@ -3,7 +3,10 @@ begin;
 insert into auth.users(id,email,email_confirmed_at) values
   ('90000000-0000-4000-8000-000000000001','bridge-device@example.invalid',now()),
   ('90000000-0000-4000-8000-000000000002','bridge-other@example.invalid',now()),
-  ('90000000-0000-4000-8000-000000000003','bridge-owner@example.invalid',now());
+  ('90000000-0000-4000-8000-000000000003','bridge-owner@example.invalid',now()),
+  ('90000000-0000-4000-8000-000000000004','bridge-pairing@example.invalid',now());
+update auth.users set raw_app_meta_data=jsonb_build_object('machine_studio_id','91000000-0000-4000-8000-000000000001')
+  where id in ('90000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000004');
 insert into public.studios(id,name,created_by,data_owner_id) values
   ('91000000-0000-4000-8000-000000000001','Adapter test A','90000000-0000-4000-8000-000000000003','90000000-0000-4000-8000-000000000003'),
   ('91000000-0000-4000-8000-000000000002','Adapter test B','90000000-0000-4000-8000-000000000002','90000000-0000-4000-8000-000000000002');
@@ -53,6 +56,16 @@ begin
     raise exception 'cross-studio archive visibility';
   end if;
   perform pg_temp.bridge_actor('90000000-0000-4000-8000-000000000003');
+  if public.machine_bridge_register('91000000-0000-4000-8000-000000000001','telemetry-machine',
+      '90000000-0000-4000-8000-000000000004','HB') is null then
+    raise exception 'owner enrollment failed';
+  end if;
+  begin
+    perform public.machine_bridge_register('91000000-0000-4000-8000-000000000001','telemetry-machine',
+      '90000000-0000-4000-8000-000000000002','HB');
+    raise exception 'unprovisioned user enrolled';
+  exception when insufficient_privilege then null;
+  end;
   if (select count(*) from public.machine_bridge_curve('91000000-0000-4000-8000-000000000001',device,'telemetry-batch')) <> 1 then
     raise exception 'archive missing or replayed twice';
   end if;

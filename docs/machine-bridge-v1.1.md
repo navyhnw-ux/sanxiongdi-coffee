@@ -1,6 +1,6 @@
 # 烘豆机只读桥接接口
 
-桥接端使用专用 Supabase Auth 用户及该项目的公开客户端密钥。管理员在受管环境登记该用户、设备 UUID、原烘豆机和同一工作室。桥接用户无需加入工作室。凭据只在桥接设备的本地密钥库保存。设备停用时设置 `disabled_at` 并撤销 Auth 会话。
+桥接端使用专用 Supabase Auth 用户及该项目的公开客户端密钥。管理员为专用 Auth 用户设置服务端 app metadata 的 machine_studio_id。工作室 Owner 在设备页选择品牌，输入原烘豆机编号及专用 Auth 用户 UUID，并将登记返回的设备 UUID 写入桥接器。桥接用户无需加入工作室。凭据只在桥接设备的本地密钥库保存。设备停用时设置 `disabled_at` 并撤销 Auth 会话。
 
 发送 HTTPS POST 到 Supabase 的 `/rest/v1/rpc/machine_bridge_ingest`，携带该设备 Auth 的 Bearer 令牌及 publishable key。发送 JSON：
 

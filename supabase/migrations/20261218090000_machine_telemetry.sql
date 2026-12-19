@@ -35,6 +35,7 @@ begin
   select d.* into binding from private.machine_bridge_bindings d
   join public.studios s on s.id=d.studio_id
   join public.roaster_machines m on m.id=d.machine_id and m.studio_id=d.studio_id
+  join auth.users u on u.id=d.user_id and u.raw_app_meta_data->>'machine_studio_id'=d.studio_id::text
   where d.device_id=p_device_id and d.user_id=auth.uid() and d.disabled_at is null
     and s.archived_at is null and s.suspended_at is null
     and private.identity_enabled(auth.uid())
@@ -123,3 +124,28 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.machine_bridge_curve(uuid,uuid,text) from public, anon;
 grant execute on function public.machine_bridge_curve(uuid,uuid,text) to authenticated;
+
+create function public.machine_bridge_register(p_studio_id uuid, p_machine_id text, p_device_user uuid, p_brand text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  new_device uuid;
+begin
+  if not private.has_studio_role(p_studio_id, array['owner']) then
+    raise exception 'DEVICE_ACCESS_DENIED' using errcode='42501';
+  end if;
+  if not exists(select from public.roaster_machines
+      where id=p_machine_id and studio_id=p_studio_id)
+    or not exists(select from auth.users u where u.id=p_device_user
+      and u.raw_app_meta_data->>'machine_studio_id'=p_studio_id::text
+      and private.identity_enabled(u.id))
+    or exists(select from public.studio_members where user_id=p_device_user)
+    or exists(select from private.platform_administrators where user_id=p_device_user)
+  then raise exception 'DEVICE_ACCESS_DENIED' using errcode='42501'; end if;
+
+  insert into private.machine_bridge_bindings(user_id,studio_id,machine_id,brand)
+    values (p_device_user,p_studio_id,p_machine_id,p_brand)
+    returning device_id into new_device;
+  return new_device;
+end $$;
+revoke all on function public.machine_bridge_register(uuid,text,uuid,text) from public, anon;
+grant execute on function public.machine_bridge_register(uuid,text,uuid,text) to authenticated;

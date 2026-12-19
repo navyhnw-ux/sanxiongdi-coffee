@@ -1,3 +1,4 @@
+import { BridgeRegister } from "./bridge-register";
 import { BridgeCurve } from "./bridge-curve";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { verifiedActiveStudio } from "@/lib/studio-auth-v3";
@@ -24,6 +25,7 @@ export async function BridgeDeviceList() {
   return (
     <section aria-label="已连接设备" className="flex flex-col gap-3">
       <h2 className="text-sm font-semibold text-foreground">已连接设备</h2>
+      {context.active.role === "owner" && <BridgeRegister key={context.active.studioId} studio={context.active.studioId} />}
       {error && <p role="status" className="text-sm text-text-secondary">暂时无法读取设备状态。</p>}
       {!error && !devices.length && <p className="text-sm text-text-secondary">当前工作室还没有登记采集桥接器。</p>}
       {devices.length > 0 && (
