@@ -45,6 +45,7 @@ const CANONICAL_FILES = [
   "20261213010200_release_finished_lot.sql",
   "20261213012704_atomic_counter_stock.sql",
   "20261218081000_mp_order_positive_price.sql",
+  "20261218090000_machine_telemetry.sql",
 ];
 
 /**
