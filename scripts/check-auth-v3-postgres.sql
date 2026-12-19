@@ -135,5 +135,12 @@ select public.platform_studio_state_v3(:'studio_a','resume');
 select pg_temp.actor('e3000000-0000-4000-8000-000000000001');
 select pg_temp.require((select count(*)=1 from public.products), 'resuming restores own products only');
 reset role;
+update private.studio_access_grants set ends_at=now()-interval '1 day'
+  where studio_id=:'studio_a' and source='subscription';
+set local role authenticated;
+select pg_temp.actor('e3000000-0000-4000-8000-000000000001');
+select pg_temp.require(public.studio_membership_v1(:'studio_a') @> '{"plan":"free","status":"expired","capabilities":{"coreWrite":true,"counter":false,"storefront":false}}', 'expired membership falls back to Free');
+select pg_temp.require((select count(*)=1 from public.products), 'expiry preserves business records');
+reset role;
 rollback;
 \echo PASS Authentication V3 real PostgreSQL approval, invitations, tenant constraints and lifecycle

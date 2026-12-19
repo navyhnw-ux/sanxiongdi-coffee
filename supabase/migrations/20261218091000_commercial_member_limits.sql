@@ -92,3 +92,43 @@ begin
   return jsonb_build_object('updated', true);
 end;
 $$;
+
+-- Retain expired status and date for renewal while enforcing Free capabilities.
+create or replace function private.studio_membership_effective(p_studio_id uuid)
+returns table (plan text, status text, ends_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  with periods as (
+    select g.plan, case g.source when 'internal' then 'internal' else 'active' end as status,
+      g.ends_at, case g.source when 'internal' then 1 else 2 end as priority
+    from private.studio_access_grants g where g.studio_id = p_studio_id and g.revoked_at is null
+    union all
+    select 'business', 'trial', t.ends_at, 3
+    from private.studio_trials t where t.studio_id = p_studio_id
+  )
+  select ranked.plan, ranked.status, ranked.ends_at from (
+    select p.plan, p.status, p.ends_at, p.priority from periods p
+      where p.ends_at is null or p.ends_at > statement_timestamp()
+    union all
+    select 'free', 'expired', p.ends_at, 4 from periods p
+      where p.ends_at <= statement_timestamp()
+    union all
+    select 'free', 'free', null, 5
+  ) ranked order by ranked.priority, ranked.ends_at desc limit 1;
+$$;
+
+create or replace function private.studio_has_capability(p_studio_id uuid, p_capability text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select case
+      when p_capability in ('historyRead','basicExport') then true
+      when e.status = 'internal' then p_capability in ('coreWrite','counter','storefront')
+      when p_capability = 'coreWrite' then p.core_write
+      when p_capability = 'counter' then p.core_write and p.counter
+      when p_capability = 'storefront' then p.core_write and p.storefront
+      else false
+    end
+    from public.studios s cross join private.studio_membership_effective(p_studio_id) e
+    join private.studio_plans p on p.code = e.plan
+    where s.id = p_studio_id and s.archived_at is null and s.suspended_at is null
+  ), false);
+$$;
