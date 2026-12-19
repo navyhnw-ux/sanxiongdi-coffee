@@ -19,7 +19,7 @@ export function BridgeCurve({ device, batch, studio }: { device: string; batch: 
         if (!response.ok) throw new Error("曲线不可用");
         const data = await response.json() as { ok: boolean; value: Sample[] };
         if (!data.ok) throw new Error("曲线不可用");
-        setSamples(data.value.toReversed());
+        setSamples(data.value.reverse());
         setUnavailable(false);
       } catch {
         if (!controller.signal.aborted) {
