@@ -13,3 +13,11 @@
 采集 API 见 [桥接契约](../../machine-bridge-v1.1.md)。支付预检仅在获批的隔离 Preview 与 Staging Supabase 配置下开放，触发条件见 [NowPay 核对](../../auth/NOWPAY-QUERY-PREFLIGHT.md)。保留正式支付审批。
 
 PostgreSQL 已登记 Lite，并将 Free、Lite、Pro、Business 的现有成员邀请上限设置为 1、1、5、15。旧成员记录保留，内部授权沿用其原有规则。独立 PostgreSQL 复测验证 Free 与 Lite 拒绝新增成员，升级 Pro 后授权邀请可接受。Lite 默认沿用基础经营录入权限，柜台和小程序业务保持按相应套餐授权。
+
+## 托管 Staging 复测
+
+Staging 已安装设备采集和四档成员上限迁移，托管历史版本分别为 `20261219160434`、`20261219160435`。在迁移前完成同目标事务演练。到期权益回到 Free，过期日期仍可用于查看及后续续费。
+
+候选应用 `80c5529` 的真实 GoTrue 与 PostgREST 实测通过独立设备账号登录、八字段采样、同键重发去重和未绑定批次拒绝。Web 和 iPad Chromium 使用同一组 16 点合成曲线，均返回 200 并显示采样。临时测试账号和工作室已删除。 [Web 设备页](evidence/bridge-web.png) · [iPad 设备页](evidence/bridge-ipad.png)
+
+`80c5529` 本地通过 Typecheck、31 条迁移漂移检查、551 个应用测试、27 个小程序测试和 5 个小程序发布配置测试。Lint 有 3 项既有警告，无错误。Web、iPad、H5 和小程序构建由 GitHub CI 验证。 [CI](https://github.com/navyhnw-ux/sanxiongdi-coffee/actions/runs/50508458224)
