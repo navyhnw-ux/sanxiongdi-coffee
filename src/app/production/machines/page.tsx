@@ -1,6 +1,7 @@
 import { withStudioDb } from "@/db/runtime";
 import { getMachineCatalog } from "@/domain/machine-registry";
 import { HbConsole } from "@/components/machine/hb-console";
+import { BridgeDeviceList } from "@/components/machine/bridge-device-list";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
 import {
@@ -28,6 +29,8 @@ export default async function MachinesPage() {
         >
           <StatusBadge label="只读适配层" tone="ok" />
         </Toolbar>
+
+        <BridgeDeviceList />
 
         <section className="flex flex-col gap-3" aria-label="机型目录">
           <h2 className="text-sm font-semibold text-foreground">机型目录</h2>
