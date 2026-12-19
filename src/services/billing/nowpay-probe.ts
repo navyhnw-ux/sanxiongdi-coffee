@@ -9,9 +9,10 @@ export function paidPlan(value: unknown): PaidPlan | null {
 const staging = "https://dcxnzyylpzjnalqdpwpt.supabase.co";
 type Env = Record<string, string | undefined>;
 export function nowpayQueryConfig(env: Env = process.env) {
-  const branch = env.VERCEL_GIT_COMMIT_REF;
+  const branch = env.VERCEL_GIT_COMMIT_REF ?? "";
+  const allowedBranches = ["chatgpt/os-nowpay-membership-candidate", "codex/v1.1-nowpay-verification", "codex/v1.1-rc"];
   if (env.VERCEL_ENV !== "preview" ||
-    (branch !== "chatgpt/os-nowpay-membership-candidate" && branch !== "codex/v1.1-nowpay-verification") ||
+    !allowedBranches.includes(branch) ||
     env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") !== staging || env.NOWPAY_QUERY_ENABLED !== "1") return null;
   const ids = { lite: env.NOWPAY_LITE_PRODUCT_ID, professional: env.NOWPAY_PRO_PRODUCT_ID, business: env.NOWPAY_BUSINESS_PRODUCT_ID };
   if (Object.values(ids).some(v => !v || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) || new Set(Object.values(ids)).size !== 3) return null;
