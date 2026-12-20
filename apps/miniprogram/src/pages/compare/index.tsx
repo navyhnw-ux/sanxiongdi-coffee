@@ -1,6 +1,6 @@
 import { Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
-import { findBrandEntry, officialPriceText } from "../../domain/brand-shelf";
+import { findBrandEntry } from "../../domain/brand-shelf";
 import { Empty } from "../../components/ui";
 
 function cell(value: string | undefined): string {
@@ -28,7 +28,6 @@ export default function ComparePage() {
     ["产地", cell(left.origin), cell(right.origin)],
     ["处理法", cell(left.process), cell(right.process)],
     ["风味", left.flavors.length ? left.flavors.join("、") : "待确认", right.flavors.length ? right.flavors.join("、") : "待确认"],
-    ["价格", left.officialPrices?.length ? left.officialPrices.map((price) => `${price.label} ${officialPriceText(price)}`).join("，") : "未定价", right.officialPrices?.length ? right.officialPrices.map((price) => `${price.label} ${officialPriceText(price)}`).join("，") : "未定价"],
   ];
 
   return (

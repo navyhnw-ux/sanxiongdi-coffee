@@ -1,7 +1,7 @@
 import { Image, Text, View } from "@tarojs/components";
 import type { ReactNode } from "react";
-import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
-import { productFrames, type ProductFrame } from "../domain/product-media";
+import { offerLabel, type ShelfRow } from "../domain/brand-shelf";
+import { detailGallery, productFrames, type ProductFrame } from "../domain/product-media";
 import type { Availability } from "../services/api";
 
 export function PageHeading({ kicker, title, body }: { kicker: string; title: string; body?: string }) {
@@ -37,7 +37,13 @@ export function PhotoFrame({
   );
 }
 
+declare const TARO_APP_DETAIL_ROOT: string;
+
 export function VisualSet({ productKey = "" }: { productKey?: string }) {
+  const gallery = detailGallery(productKey, TARO_APP_DETAIL_ROOT);
+  if (gallery.length) return <View>{gallery.map(src =>
+    <Image key={src} src={src} style={{ width: "100%", display: "block" }} mode="widthFix" lazyLoad />
+  )}</View>;
   const frames: ProductFrame[] = productFrames(productKey);
   return (
     <View className="visual-set">
@@ -96,8 +102,6 @@ export function originText(origin?: { country?: string; region?: string }): stri
 export function shelfPrice(row: ShelfRow): { amount: string; note?: string } {
   if (row.hidePrice) return { amount: "专属价格不对应当前账号" };
   if (row.serverPriceText) return { amount: row.serverPriceText, note: "以服务端报价为准" };
-  if (row.officialPrices.length === 1) return { amount: officialPriceText(row.officialPrices[0]), note: "官方菜单 · 未开售" };
-  if (row.officialPrices.length > 1) return { amount: `${officialPriceText(row.officialPrices[0])} 起`, note: "官方菜单 · 未开售" };
   return { amount: "未定价" };
 }
 

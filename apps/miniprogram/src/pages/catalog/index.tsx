@@ -5,7 +5,7 @@ import { Empty, openShelf, PageHeading, ShelfLine } from "../../components/ui";
 import {
   availableFlavorGroups,
   filterShelf,
-  presentShelf,
+  retailShelf,
   type BeanKind,
   type ShelfQuery,
   type ShelfRow,
@@ -25,11 +25,10 @@ const offers: Array<{ id: ShelfQuery["offer"]; label: string }> = [
   { id: "all", label: "全部状态" },
   { id: "sellable", label: "在售" },
   { id: "menu_unmapped", label: "未开售" },
-  { id: "candidate", label: "选品中" },
 ];
 
 export default function CatalogPage() {
-  const [rows, setRows] = useState<ShelfRow[]>(() => presentShelf([]));
+  const [rows, setRows] = useState<ShelfRow[]>(() => retailShelf([]));
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState<ShelfQuery>({ kind: "all", offer: "all", flavor: "", group: "", q: "" });
   const [picked, setPicked] = useState<string[]>([]);
@@ -45,9 +44,9 @@ export default function CatalogPage() {
       `/api/mp/v1/catalog/products?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`,
       { auth: false },
     ).then((value) => {
-      setRows(presentShelf(value.items, loadSession()?.account ?? null));
+      setRows(retailShelf(value.items, loadSession()?.account ?? null));
     }).catch((cause: unknown) => {
-      setRows(presentShelf([]));
+      setRows(retailShelf([]));
       setError(cause instanceof Error ? cause.message : "目录暂时无法读取");
     }).finally(() => setLoading(false));
   }
@@ -85,7 +84,7 @@ export default function CatalogPage() {
 
   return (
     <View className="page catalog-page">
-      <PageHeading kicker="豆单" title="先分清在售和选品。" body="在售才能购买。未开售只展示官方菜单价。选品中不定价。" />
+      <PageHeading kicker="豆单" title="本期豆单" body="价格和库存随店铺更新，选择在售规格后可加入购物袋。" />
       <View className="search-row">
         <Input
           className="search-input"

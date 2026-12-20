@@ -377,3 +377,17 @@ export function confirmedCatalogGap(): { blends: number; singles: number; blindB
     blindBoxes: BRAND_ENTRIES.filter((item) => item.kind === "blind_box").length,
   };
 }
+
+/** Consumer menu is intentionally smaller than the brand archive. */
+export function retailShelf(items: readonly ServerCatalogItem[], viewer: PriceViewer | null = null) {
+  return presentShelf([...items], viewer).filter(row => row.source === "official-menu")
+    .map(row => ({ ...row, officialPrices: [] as OfficialPrice[] }));
+}
+
+export function productScene(raw: string | undefined) {
+  if (!raw || raw.length > 96) return "";
+  try {
+    const id = decodeURIComponent(raw).replace(/^id=/, "");
+    return findBrandEntry(id)?.source === "official-menu" ? id : "";
+  } catch { return ""; }
+}

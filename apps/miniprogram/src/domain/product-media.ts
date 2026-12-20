@@ -119,3 +119,11 @@ export function retryLeavesOrderUnconfirmed(detail: string): string {
     ? `还不能确认是否已经建单。请先到订单列表核对，不要改商品后再提交。${extra}`
     : "还不能确认是否已经建单。请先到订单列表核对，不要改商品后再提交。";
 }
+
+/** Only reviewed releases receive a media root. Never use a URL supplied by a QR code. */
+export function detailGallery(id: string, root: string | undefined): string[] {
+  if (!root || !/^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(root)) return [];
+  if (!["rock_blend_1", "rock_blend_2", "spark_blend", "kitano_blend", "ethiopia_sidama",
+    "ethiopia_yirgacheffe", "blind_box"].includes(id)) return [];
+  return Array.from({ length: 6 }, (_, index) => root + "/" + id + "/0" + (index + 1) + ".webp");
+}
