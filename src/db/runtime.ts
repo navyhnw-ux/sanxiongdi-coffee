@@ -263,10 +263,12 @@ export async function studioLedgerWrite(
     }
     const supabase = await createServerSupabaseClient();
     const access = await resolveStudioAccess(supabase, user.id);
-    if (!shouldPushAfterRequest({ write: true, role: access.role })) {
+    const sales = access.role === "sales" &&
+      ["create_order_draft", "counter_confirm", "counter_reserve", "counter_ship"].includes(op);
+    if (!sales && !shouldPushAfterRequest({ write: true, role: access.role })) {
       return jsonError("FORBIDDEN", "当前角色为只读，无法改写业务数据", 403);
     }
-    await assertStudioCapability(supabase, access.studioId, "coreWrite");
+    await assertStudioCapability(supabase, access.studioId, sales ? "counter" : "coreWrite");
     const payload = {
       ownerId: access.dataOwnerId,
       ...buildPayload({

@@ -110,6 +110,7 @@ function main() {
     "20261218091000_commercial_member_limits.sql",
     "20261219162000_machine_connection_history.sql",
     "20261220160000_commercial_quotas.sql",
+    "20261220161000_counter_sales_role.sql",
   ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));

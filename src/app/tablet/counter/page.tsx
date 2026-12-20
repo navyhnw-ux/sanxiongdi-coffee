@@ -1,3 +1,5 @@
+import { verifiedActiveStudio } from "@/lib/studio-auth-v3";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { withStudioDb } from "@/db/runtime";
 import { listCustomers } from "@/services/commerce-service";
 import { TabletCounterDesk } from "@/components/tablet/tablet-counter-desk";
@@ -12,6 +14,16 @@ export default async function TabletCounterPage({
   searchParams: Promise<{ sku?: string }>;
 }) {
   const { sku } = await searchParams;
+  if (isSupabaseConfigured()) {
+    const context = await verifiedActiveStudio();
+    if (!context.ok) return <p role="alert">请重新登录并选择工作室。</p>;
+    const studio = context.active.studioId;
+    const { data, error } = await context.supabase.rpc("counter_snapshot_v12", { p_studio_id: studio });
+    if (error?.code === "42501") return <p role="status">当前岗位或套餐未开放门店结算，历史订单仍可查看。</p>;
+    if (error || data?.studioId !== studio) return <p role="alert">销售数据暂不可用，请刷新重试。</p>;
+    return <TabletCounterDesk key={studio} customers={data.customers} lots={data.lots} initialSkuId={sku}
+      snapshot={{ studio, mappings: data.mappings, today: data.today }} />;
+  }
   return withStudioDb(async (db, ownerId) => {
     const customers = listCustomers(db, ownerId).filter((customer) => !customer.isDemo).map((customer) => ({
       id: customer.id,

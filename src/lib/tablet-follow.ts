@@ -18,7 +18,7 @@ export const TABLET_READ_GETS = [
 
 export const TABLET_IN_PROGRESS = ["ready", "roasting"] as const;
 
-const ROLES: readonly StudioRole[] = ["owner", "manager", "roaster", "viewer"];
+const ROLES: readonly StudioRole[] = ["owner", "manager", "roaster", "sales", "viewer"];
 
 export function isStudioRoleValue(value: unknown): value is StudioRole {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
