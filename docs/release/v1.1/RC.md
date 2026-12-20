@@ -21,3 +21,7 @@ Staging 已安装设备采集和四档成员上限迁移，托管历史版本分
 候选应用 `80c5529` 的真实 GoTrue 与 PostgREST 实测通过独立设备账号登录、八字段采样、同键重发去重和未绑定批次拒绝。Web 和 iPad Chromium 使用同一组 16 点合成曲线，均返回 200 并显示采样。临时测试账号和工作室已删除。 [Web 设备页](evidence/bridge-web.png) · [iPad 设备页](evidence/bridge-ipad.png)
 
 `80c5529` 本地通过 Typecheck、31 条迁移漂移检查、551 个应用测试、27 个小程序测试和 5 个小程序发布配置测试。Lint 有 3 项既有警告，无错误。Web、iPad、H5 和小程序构建由 GitHub CI 验证。 [CI](https://github.com/navyhnw-ux/sanxiongdi-coffee/actions/runs/50508458224)
+
+## 设备连接记录
+
+PR #41 部署 `2b89735` 的 Web 与 iPad 页面实际使用托管 Staging。Chromium 展开连接记录，两端均显示登记、首次收到心跳、恢复心跳三个合成事件。隔离数据库断言验证了连续心跳去重、停用记录及跨工作室拒绝。两个试验账号、工作室及事件均已清理。[Web 截图](evidence/history-web.png) · [iPad 截图](evidence/history-ipad.png)
