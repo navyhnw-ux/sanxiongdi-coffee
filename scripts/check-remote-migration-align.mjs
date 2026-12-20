@@ -108,6 +108,7 @@ function main() {
     "20261218081000_mp_order_positive_price.sql",
     "20261218090000_machine_telemetry.sql",
     "20261218091000_commercial_member_limits.sql",
+    "20261219162000_machine_connection_history.sql",
   ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));
