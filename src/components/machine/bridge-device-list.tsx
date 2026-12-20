@@ -1,3 +1,4 @@
+import { BridgeHistory } from "./bridge-history";
 import { BridgeRegister } from "./bridge-register";
 import { BridgeCurve } from "./bridge-curve";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -40,6 +41,7 @@ export async function BridgeDeviceList() {
                 </div>
                 <div className="text-sm"><StatusBadge label={device.online ? "在线" : "离线"} tone={device.online ? "ok" : "neutral"} />
                   <p>批次 {device.batch_id ?? "—"}</p>
+                  <BridgeHistory key={context.active.studioId} device={device.device_id} studio={context.active.studioId} />
                 {device.batch_id && <div className="sm:col-span-3"><BridgeCurve key={device.batch_id} device={device.device_id} batch={device.batch_id} studio={context.active.studioId} /></div>}
                 </div>
               </li>

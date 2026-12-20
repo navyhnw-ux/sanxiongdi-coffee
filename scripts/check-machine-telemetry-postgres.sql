@@ -22,6 +22,7 @@ insert into auth.sessions(id,user_id) select id,id from auth.users where id::tex
 create function pg_temp.bridge_actor(p_id uuid) returns void language sql as $$
   select set_config('request.jwt.claims',jsonb_build_object('sub',p_id,'session_id',p_id)::text,true)::text
 $$;
+grant execute on function pg_temp.bridge_actor(uuid) to authenticated;
 set local role authenticated;
 select pg_temp.bridge_actor('90000000-0000-4000-8000-000000000001');
 do $$
@@ -73,4 +74,32 @@ begin
     raise exception 'missing authorized overview';
   end if;
 end $$;
+\if :{?connection_history}
+reset role;
+update private.machine_bridge_bindings
+set last_seen_at=now()-interval '2 minutes'
+where device_id='92000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select pg_temp.bridge_actor('90000000-0000-4000-8000-000000000001');
+select public.machine_bridge_ingest('92000000-0000-4000-8000-000000000001',null,null,'[]');
+reset role;
+update private.machine_bridge_bindings
+set disabled_at=now() where device_id='92000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$
+declare
+  owner_studio uuid := '91000000-0000-4000-8000-000000000001';
+  device uuid := '92000000-0000-4000-8000-000000000001';
+begin
+  perform pg_temp.bridge_actor('90000000-0000-4000-8000-000000000002');
+  if exists(select from public.machine_bridge_history(owner_studio,device)) then
+    raise exception 'cross-studio history visible';
+  end if;
+  perform pg_temp.bridge_actor('90000000-0000-4000-8000-000000000003');
+  if array(select event from public.machine_bridge_history(owner_studio,device))
+     <> array['disabled','resumed','first_seen','registered'] then
+    raise exception 'unexpected history or repeated heartbeat logged';
+  end if;
+end $$;
+\endif
 rollback;
