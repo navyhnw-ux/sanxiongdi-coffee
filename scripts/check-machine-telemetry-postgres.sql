@@ -53,10 +53,20 @@ begin
   if exists(select from public.machine_bridge_overview('91000000-0000-4000-8000-000000000001')) then
     raise exception 'cross-studio visibility';
   end if;
+  if to_regprocedure('public.machine_comparison_v12(uuid)') is not null then
+    if public.machine_comparison_v12('91000000-0000-4000-8000-000000000001') <> '[]'::jsonb then
+      raise exception 'cross-studio comparison';
+    end if;
+  end if;
   if exists(select from public.machine_bridge_curve('91000000-0000-4000-8000-000000000001',device,'telemetry-batch')) then
     raise exception 'cross-studio archive visibility';
   end if;
   perform pg_temp.bridge_actor('90000000-0000-4000-8000-000000000003');
+  if to_regprocedure('public.machine_comparison_v12(uuid)') is not null then
+    if public.machine_comparison_v12('91000000-0000-4000-8000-000000000001')#>>'{0,batches,0,batch_code}' is distinct from 'TELEMETRY-1' then
+      raise exception 'authorized comparison missing';
+    end if;
+  end if;
   if public.machine_bridge_register('91000000-0000-4000-8000-000000000001','telemetry-machine',
       '90000000-0000-4000-8000-000000000004','HB') is null then
     raise exception 'owner enrollment failed';

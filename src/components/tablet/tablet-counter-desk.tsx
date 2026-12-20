@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { listOfficialMenuSkus } from "@/domain/mp/catalog-map";
@@ -49,6 +49,7 @@ export function TabletCounterDesk({
 }) {
   const session = useTabletSession();
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const catalog = useMemo(() => listOfficialMenuSkus(), []);
   const [selectedLot, setSelectedLot] = useState("");
   const [localMappings, setMappings] = useState<Record<string, MenuMappingRow>>({});
@@ -72,7 +73,7 @@ export function TabletCounterDesk({
   const mappings = snapshot ? snapshot.mappings : localMappings;
   const loaded = (!snapshot || snapshot.studio === studioId) && studioId !== null && saved?.studioId === studioId;
   const attempt = loaded ? saved.attempt : null;
-  const canOperate = loaded && canSettleCounter(session.role) && session.canUse("counter") && session.phase === "ready" && session.online;
+  const canOperate = !refreshing && loaded && canSettleCounter(session.role) && session.canUse("counter") && session.phase === "ready" && session.online;
   const [allowSameKeyRetry, setAllowSameKeyRetry] = useState(false);
 
   useEffect(() => {
@@ -412,7 +413,7 @@ export function TabletCounterDesk({
     if (step === "done") {
       if (!remember({ ...current, phase: "settled" })) return;
       setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
-      router.refresh();
+      startRefresh(() => router.refresh());
       return;
     }
     if (step === "confirm") {
@@ -482,7 +483,7 @@ export function TabletCounterDesk({
     }
     if (!remember({ ...current, phase: "settled" })) return;
     setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
-    router.refresh();
+    startRefresh(() => router.refresh());
   }
 
   if (snapshot && session.studioId && session.studioId !== snapshot.studio) {
@@ -557,7 +558,7 @@ export function TabletCounterDesk({
             </option>)}
           </select>
         </label>
-        <p className="text-sm">电子秤 {peripheralLabel(link)} · {weightSourceLabel(source)}</p>
+        <p className="text-sm">{link === "manual" ? "电子秤未连接 · 手动录入" : `电子秤 ${peripheralLabel(link)} · ${weightSourceLabel(source)}`}</p>
         {link !== "manual" && device !== "电子秤未连接" && <p className="text-sm">{device}</p>}
         <label className="flex flex-col gap-1 text-sm">
           单袋重量（克） · 可手动录入
@@ -579,7 +580,7 @@ export function TabletCounterDesk({
         </div>
       </section>
       <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">
-        {snapshot && <p className="text-sm tabular-nums">今日新建并完成 {snapshot.today.orders} 单 · {snapshot.today.bags} 袋 · {formatCnyMinor(snapshot.today.salesMinor)}</p>}
+        {refreshing ? <p role="status">正在刷新库存与销售统计…</p> : snapshot && <p className="text-sm tabular-nums">今日新建并完成 {snapshot.today.orders} 单 · {snapshot.today.bags} 袋 · {formatCnyMinor(snapshot.today.salesMinor)}</p>}
         <p className="text-xs text-text-secondary">标签打印机未连接，可手写标签或使用系统打印。</p>
         {prepared.ok && !blocked && attempt?.phase !== "settled" && <details>
           <summary className="cursor-pointer">标签预览</summary>
@@ -656,13 +657,14 @@ export function TabletCounterDesk({
           </button>
         ) : null}
         {attempt?.phase === "settled" ? (
-          <button type="button" className="border border-border" onClick={() => {
+          <button type="button" className="border border-border" disabled={refreshing} onClick={() => {
             if (remember(null)) {
               setReading("");
               setSource(null);
               setStable(false);
               setReceipt(null);
               setQuantity(1);
+              setSelectedLot("");
             }
           }}>下一单</button>
         ) : null}
