@@ -11,13 +11,14 @@ import {
   STUDIO_MEMBERSHIP_PATH,
   type StudioMembership,
 } from "@/lib/studio-membership-client";
+import { COMMERCIAL_PLANS } from "@/domain/billing/commercial-plans";
 import { ROLE_LABEL } from "@/lib/studio-roles";
 
 const PLAN_LABEL: Record<StudioMembership["plan"], string> = {
-  free: "免费版",
+  free: "Free 探索版",
   lite: "Lite 个人版",
-  professional: "专业版",
-  business: "商业版",
+  professional: "Pro 专业版",
+  business: "Business 商业版",
 };
 
 const STATUS_LABEL: Record<StudioMembership["status"], string> = {
@@ -76,6 +77,8 @@ export default function StudioMembershipPage() {
   }
 
   const membership = state.kind === "ready" ? state.membership : null;
+  const usage = membership?.usage;
+  const plan = membership && COMMERCIAL_PLANS[membership.plan];
   const expires = membership?.endsAt ? new Date(membership.endsAt) : null;
 
   return (
@@ -128,6 +131,25 @@ export default function StudioMembershipPage() {
             {error && <p role="alert" className="text-status-danger">{error}</p>}
             {message && <p role="status" className="text-status-ok">{message}</p>}
           </section>
+
+          {usage && plan && <section aria-label="用量与限额" className="space-y-2">
+            <h2 className="font-semibold">用量与限额</h2>
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border md:grid-cols-4">
+              {([
+                ["工作室成员", usage.members, usage.memberLimit],
+                ["我拥有的工作室", usage.workspaces.owned, usage.workspaces.limit],
+                ["生豆档案", usage.greenBeans, plan.greenBeanLimit],
+                ["本月烘焙", usage.monthlyRoasts, plan.monthlyRoastLimit],
+              ] as const).map(([name, used, limit]) =>
+                <div key={name} className="bg-bg-elevated p-3">
+                  <dt className="text-xs text-text-secondary">{name}</dt>
+                  <dd className={`mt-1 text-lg font-semibold tabular-nums ${limit && used >= limit ? "text-status-danger" : ""}`}>
+                    {used} <span className="text-sm font-normal text-text-secondary">/ {limit ?? "不限"}</span>
+                  </dd>
+                </div>)}
+            </dl>
+            <p className="text-xs text-text-secondary">烘焙按北京时间自然月统计，新建批次即计入。达到限额后暂停新增，仍可查看和导出历史记录。</p>
+          </section>}
 
           <section className="space-y-3" aria-labelledby="membership-rights">
             <h2 id="membership-rights" className="font-semibold">当前权益</h2>

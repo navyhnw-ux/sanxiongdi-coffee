@@ -11,6 +11,10 @@ export type StudioMembership = {
   plan: StudioPlan;
   status: "free" | "trial" | "active" | "internal" | "expired";
   endsAt: string | null;
+  usage?: {
+    monthlyRoasts: number; greenBeans: number; members: number; memberLimit: number | null;
+    workspaces: { owned: number; limit: number };
+  };
   trialAvailable: boolean;
   trialDays: number;
   capabilities: Record<StudioCapability, boolean>;
