@@ -112,6 +112,7 @@ function main() {
     "20261220160000_commercial_quotas.sql",
     "20261220161000_counter_sales_role.sql",
     "20261220162000_machine_comparison.sql",
+    "20261220163000_commercial_operations.sql",
   ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));

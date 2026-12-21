@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CommercialRecords } from "@/components/billing/commercial-records";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { requestPrivateApi } from "@/lib/private-api-client";
@@ -40,6 +41,7 @@ export default function PlatformBillingPage() {
       {error && <p role="alert">{error}</p>}
       {!ledger && !error && <p role="status">正在读取账单…</p>}
       {ledger && <>
+        <CommercialRecords />
         <p>{ledger.sandboxEnabled ? "沙箱已启用。以下记录来自测试回调，在线支付未启用。" : "在线支付未启用。"}</p>
         {ledger.sandboxEnabled && ledger.invoices.length === 0 && <p>暂无测试账单。</p>}
         {ledger.invoices.length > 0 && <div className="overflow-x-auto">

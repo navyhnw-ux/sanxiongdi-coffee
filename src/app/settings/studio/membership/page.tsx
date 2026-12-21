@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { CommercialRecords } from "@/components/billing/commercial-records";
 import { useStudioMembership } from "@/components/layout/studio-membership-context";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -166,6 +167,7 @@ export default function StudioMembershipPage() {
             <p className="text-sm text-text-secondary">员工操作仍按各自的工作室角色授权。</p>
           </section>
 
+          <CommercialRecords key={membership.studioId} studio={membership.studioId} owner={membership.role === "owner"} />
           <section className="space-y-3 border-t border-border pt-4" aria-labelledby="membership-upgrade">
             <h2 id="membership-upgrade" className="font-semibold">试用与升级</h2>
             {membership.role === "owner" ? (

@@ -32,3 +32,15 @@ H5 Chromium 390×844 连接分支 Preview，通过受控请求头查目录 200�
 cc4b7aa 的 CI 50643455207 通过。Chromium 登录托管 Staging 测试账号通过，Web 显示 Pro 额度和用量。iPad 横屏在 1194×834 下选择末袋、手动称重 227g、展开标签预览。加到两袋或断网均禁用结算。恢复网络后建单 201、确认 200、预留 200、发货 201，重载保持已完成且不得重复结算。数据库复核仅一单一次发货，实存、放行与预留均为零。实际资金交易为零。截图 ipad-receipt 为返回成功后、库存统计刷新前的瞬间，后续提交在刷新中隐藏旧统计并禁用下一单。
 
 新增 machine_comparison（本地 20261220162000）。Web 和 iPad 共用设备曲线，叠加最近 12 批中的任一历史批，每批最多 300 点。RoR 使用采集值，阶段使用已有事件计算。每 15 秒更新设备列表、每 5 秒更新曲线。模拟采样仅供视觉验收。scripts/check-machine-telemetry-postgres.sql 已增加跨工作室与授权批次对比断言，本地和托管 PostgreSQL 均通过。
+
+## 权益核验、平台运营和真实数据库验收
+
+8cee8ab 的 CI 50643901360 通过。Staging machine_comparison 版本 20261220152801。托管 Preview 的 Chromium 在 Web 和 iPad 横屏下完成两批模拟曲线叠加，见 evidence/web-curve.png 和 ipad-curve.png，未认证任何真实机型。
+
+- commercial_operations（仓库 20261220163000，Staging 20261220153400）增加私有权益核验记录、反馈与平台审计。普通成员无权看付款人的记录，也无权管理反馈。平台反馈开关独立于支付开关。接口限制同源、活动工作室和实时权限。每人每小时最多五条反馈。
+- 仅分支 Preview 可选用 Staging 的 nowpay-consult-v12。部署时用专用服务器凭据的 SHA-256 十六进制摘要替换 VERIFIER_KEY_SHA256，不存原文。匿名探测返回 403。三项 NOWPAY_QUERY_ENABLED、NOWPAY_CONSULT_ENABLED、NOWPAY_SYNC_ENABLED 均保持关闭。开启前必须单独复核商户配置及商品归属。回退先关闭三项开关，撤销中继凭据，切回前一候选，保留审计和历史权益。
+- 商品 ID 固定匹配，外部购买人取已验证 Auth UUID。仅可信服务端可提交验签后的有效期，绑定购买前的工作室与买家，重复结果不续期，异常进入核对列表。purchase.consult 不提供资金订单号，核验记录不可当作收款凭证。无商户凭据，未实查真实商品、Business 年付、资金订单及退款。未生成付款请求。数据库使用模拟核验结果测试，真实收款关闭。
+- Node 22 生产构建和 TypeScript 通过，ESLint 零错误、三条原有警告。商业接口和计费相关六个测试文件 24 项通过。独立 PostgreSQL 16 以 ON_ERROR_STOP 和 connection_history=true 重跑 check-auth-v3-postgres、check-machine-telemetry-postgres、check-commercial-quotas、check-sales-counter、check-commercial-operations 五组 SQL，全部通过。托管 Staging 的商业运营事务脚本亦已通过并回滚。
+- Staging 只读迁移比对 41 条历史覆盖 36 个仓库文件。仓库校验清单见 migrations.sha256。仅比对迁移映射，不能替代上线前生产预检。
+- scripts/verify-v1-batch-local.mjs 在独立 Auth、PostgREST、PostgreSQL、Next 和 Chromium 中用同一合成批次完成入库 10000g、领料 5000g、出炉 4200g、杯测放行、包装放行 4 袋。iPad 幂等出库后剩 3 袋，小程序网关履约后剩 1 袋。末袋并发中网关取得唯一预留，iPad 未超卖。两端重复与取消后实存、放行、预留为 1、1、0，账本吻合。消费者身份为测试夹具。未进行真实微信登录或扣款。
+- scripts/verify-v3-storefront-local.mjs 首次跨店验证遇到本地 JWT 过期导致 503。仅重新签发隔离容器的短效令牌，复跑四项通过，包括跨店目录、公开溯源快照、匿名 RPC 拒绝、跨店订单和刷新拒绝。

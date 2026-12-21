@@ -99,7 +99,7 @@ export default function PlatformPage() {
         <nav className="flex flex-wrap gap-2" aria-label="平台管理模块">
           <Link className={buttonVariants({ variant: "outline" })} href="/platform/applications">入驻审核</Link>
           <Link className={buttonVariants({ variant: "outline" })} href="/platform/membership">套餐与授权</Link>
-          <Link className={buttonVariants({ variant: "outline" })} href="/platform/billing">账单与支付状态</Link>
+          <Link className={buttonVariants({ variant: "outline" })} href="/platform/billing">账单与反馈</Link>
           {Object.entries({ overview: "概览", users: "用户", studios: "工作室", audit: "审计" }).map(([key, label]) => (
             <Button key={key} disabled={loading} variant={key === operation ? "default" : "outline"} onClick={() => navigate(key)}>{label}</Button>
           ))}
