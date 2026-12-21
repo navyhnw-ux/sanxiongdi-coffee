@@ -20,13 +20,13 @@ if (output) mkdirSync(output, { recursive: true });
 const testPassword = `Local fixture ${randomUUID()} A9!`;
 const suffix = Date.now().toString(36);
 
-async function confirmationLink(email) {
+async function confirmationLink(email, path = "/auth/verify") {
   for (let attempt = 0; attempt < 60; attempt++) {
     const results = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent("to:" + email)}`).then((r) => r.json());
     for (const message of results.messages ?? []) {
       const body = await fetch(`${mailpit}/api/v1/message/${message.ID}`).then((r) => r.json());
       const links = [...String(body.HTML ?? "").matchAll(/href="([^"]+)"/g)].map((match) => match[1].replaceAll("&amp;", "&"));
-      const link = links.find((value) => value.includes("/auth/verify?"));
+      const link = links.find((value) => value.includes(path + "?"));
       if (link) {
         const parsed = new URL(link);
         assert.equal(parsed.origin, origin);
@@ -116,6 +116,13 @@ try {
   assert.equal((await call(owner, "/api/studio/active", { studioId: studioB })).status, 403);
   assert.equal((await call(admin, "/api/studio/active", { studioId: studioA })).status, 403);
 
+  const free = await ok(owner, "/api/studio/membership");
+  assert.equal(free.plan, "free");
+  assert.equal(free.usage.members, 1);
+  assert.equal(free.usage.memberLimit, 1);
+  const trial = await ok(owner, "/api/studio/membership", { studioId: studioA });
+  assert.equal(trial.status, "trial");
+  assert.equal(trial.usage.memberLimit, 15);
   const staffEmail = `v3-staff-${suffix}@example.test`;
   const created = await ok(owner, "/api/studio/invites", { email: staffEmail, role: "viewer" });
   const invite = new URL(created.link);
@@ -139,6 +146,30 @@ try {
     await owner.screenshot({ path: join(output, "owner-account.png"), fullPage: true });
     await admin.screenshot({ path: join(output, "platform-applications.png"), fullPage: true });
   }
+  // Reset only the fresh synthetic staff account. A recovery link must require
+  // explicit confirmation and must not establish a reusable signed-in session.
+  const recovery = await browser.newPage();
+  await recovery.goto(origin + "/login?mode=forgot");
+  await recovery.getByLabel("邮箱", { exact: true }).fill(staffEmail);
+  await recovery.getByRole("button", { name: "发送重置邮件" }).click();
+  await recovery.getByText(/如果此邮箱可以重置密码/).waitFor();
+  const link = await confirmationLink(staffEmail, "/auth/confirm");
+  await recovery.goto(link);
+  assert.equal((await call(recovery, "/api/orders")).status, 401);
+  await recovery.getByRole("button", { name: "验证并设置新密码" }).click();
+  const password = "Recovery " + randomUUID() + " A9!";
+  await recovery.getByLabel("新密码", { exact: true }).fill(password);
+  await recovery.getByLabel("确认新密码", { exact: true }).fill(password);
+  await recovery.getByRole("button", { name: "保存新密码" }).click();
+  await recovery.getByRole("button", { name: "使用新密码登录" }).waitFor();
+  assert.equal((await call(recovery, "/api/orders")).status, 401);
+  await recovery.goto(origin + "/login");
+  await recovery.getByLabel("邮箱", { exact: true }).fill(staffEmail);
+  await recovery.getByLabel("密码", { exact: true }).fill(password);
+  await recovery.getByRole("button", { name: "登录", exact: true }).click();
+  await recovery.waitForURL(url => url.pathname !== "/login");
+  await ok(recovery, "/api/identity");
+  console.log("PASS: Mailpit recovery, explicit confirmation, reset-session termination and new password login.");
   console.log("PASS: actual Auth and Mailpit signup, rejected/resubmitted applications, concurrent approvals, two studios, wrong invite email, concurrent invite replay, role and workspace denials.");
 } finally {
   await browser.close();

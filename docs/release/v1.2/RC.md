@@ -44,3 +44,13 @@ cc4b7aa 的 CI 50643455207 通过。Chromium 登录托管 Staging 测试账号�
 - Staging 只读迁移比对 41 条历史覆盖 36 个仓库文件。仓库校验清单见 migrations.sha256。仅比对迁移映射，不能替代上线前生产预检。
 - scripts/verify-v1-batch-local.mjs 在独立 Auth、PostgREST、PostgreSQL、Next 和 Chromium 中用同一合成批次完成入库 10000g、领料 5000g、出炉 4200g、杯测放行、包装放行 4 袋。iPad 幂等出库后剩 3 袋，小程序网关履约后剩 1 袋。末袋并发中网关取得唯一预留，iPad 未超卖。两端重复与取消后实存、放行、预留为 1、1、0，账本吻合。消费者身份为测试夹具。未进行真实微信登录或扣款。
 - scripts/verify-v3-storefront-local.mjs 首次跨店验证遇到本地 JWT 过期导致 503。仅重新签发隔离容器的短效令牌，复跑四项通过，包括跨店目录、公开溯源快照、匿名 RPC 拒绝、跨店订单和刷新拒绝。
+
+## 试用、自助账户和平台隔离
+
+分支 Preview 为 https://sanxiongdi-coffee-beta-git-codex-9686e4-navyhnw-2080s-projects.vercel.app/login 。b747e5e 的 GitHub Actions 50711166153 通过（119 个文件、565 项测试，小程序 28 项和预检 5 项），Vercel DUN9HCLyeANPM9i8DqitaJ5xdBgf 构建成功。最终 SHA 的检查结果以 PR #42 为准。
+
+- 实测托管 Preview 和 Staging。Owner 反馈写入 200，平台接口 403，过时工作室 409，Business 年付查询因关闭返回 503 NOWPAY_DISABLED。反馈截图 web-feedback.png。次日 iPad 截图 ipad-after.png 显示已无可售批次、未连接秤且结算禁用，当日新单已归零。
+- 隔离数据库与 Mailpit 中，恢复本地邮件模板服务后完成自主注册、邮件确认、待审批拦截、驳回重提、重复审批、两工作室隔离、错误邮箱拒绝、受邀注册、并发接受、岗位越权拒绝和密码找回。重置链接需手动确认，重置会话已注销，新密码登录成功。仅操作临时测试账号。脚本 scripts/verify-auth-v3-browser.mjs。
+- 试用 RPC 的旧返回值无 usage，原页面直接更新会丢失用量。修复为同一身份和工作室回读最新授权，二次核对工作室，实测 Free 1 人、试用 15 人，路由相关单测 9 项通过。
+- scripts/check-auth-v3-postgrest.mjs 用真实 Auth、PostgREST 和 PostgreSQL 验证 4 次并发审批仅一个工作室，平台管理员无业务行访问，Free、到期和 Lite 拒绝第二席，Pro 5 席并发争抢最后一席仅一个成功。5 次并发接受只生成一个成员，暂停后原 Token 被拒绝，重复接受不能恢复。历史读取和导出保留，内部 Business 由独立平台角色授予。
+- Staging 的本轮合成门店已关闭、工作室已归档、专用测试规格映射已清除、反馈已结案、会员已撤销。两个合成账号已禁用，复核活动会话和设备均为零。库存流水仅允许追加，保留两条合成流水及相关历史。没有关闭约束或操作生产。

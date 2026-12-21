@@ -24,6 +24,20 @@ async function handleMembership(expectedStudio?: string) {
   if (error?.code === "42501") return jsonError("FORBIDDEN", "当前账号没有此工作室的操作权限。", 403);
   if (error?.code === "23514") return jsonError("TRIAL_UNAVAILABLE", "该工作室当前无法开启试用。", 409);
   if (error || data?.studioId !== active.studioId) return jsonError("MEMBERSHIP_UNAVAILABLE", "暂时无法读取会员信息，请重试。", 503);
+  // The original trial RPC returns the legacy snapshot without current usage.
+  // Re-read with the same verified principal and tenant after the grant commits.
+  if (expectedStudio && !data.usage) {
+    const refreshed = await supabase.rpc("studio_membership_v1", { p_studio_id: active.studioId });
+    if (refreshed.error?.code === "42501") return jsonError("FORBIDDEN", "当前账号没有此工作室的操作权限。", 403);
+    if (refreshed.error || refreshed.data?.studioId !== active.studioId || !refreshed.data?.usage) {
+      return jsonError("MEMBERSHIP_UNAVAILABLE", "请刷新权限以确认试用状态。", 503);
+    }
+    return membershipResponse(refreshed.data);
+  }
+  return membershipResponse(data);
+}
+
+function membershipResponse(data: unknown) {
   const response = jsonOk(data);
   response.headers.set("Cache-Control", "private, no-store");
   return response;
