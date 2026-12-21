@@ -54,6 +54,7 @@ const CANONICAL_FILES = [
   "20261220163000_commercial_operations.sql",
   "20261221023000_shipment_margin.sql",
   "20261221030000_retail_stock_consistency.sql",
+  "20261221040000_stripe_billing.sql",
 ];
 
 /**
