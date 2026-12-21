@@ -39,3 +39,10 @@ test("build wrapper guards and separates candidate from compiler output", {skip:
   assert.notEqual(run({}).status,0);
  }finally{rmSync(root,{recursive:true,force:true})}
 });
+
+test("lists missing experience confirmations together without disclosing AppID", () => {
+  const config = { MP_RELEASE_CHANNEL: "experience", TARO_APP_API_BASE: "https://staging.tbcoffeeos.com" };
+  assert.throws(() => releaseConfig(config, appid), error =>
+    error.message.includes("MP_APPROVED_API_ORIGIN") && error.message.includes("MP_APPROVED_APPID") &&
+    !error.message.includes(appid));
+});

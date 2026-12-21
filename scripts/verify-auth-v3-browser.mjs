@@ -123,6 +123,14 @@ try {
   const trial = await ok(owner, "/api/studio/membership", { studioId: studioA });
   assert.equal(trial.status, "trial");
   assert.equal(trial.usage.memberLimit, 15);
+  await owner.setViewportSize({ width: 1194, height: 834 });
+  await owner.goto(origin + "/tablet/counter");
+  await owner.getByText("暂无有效报价").waitFor();
+  await owner.getByText("请选择顾客。平板不新建客户档案。").waitFor();
+  assert.doesNotMatch(await owner.getByLabel("官方价目").innerText(), /[¥￥]/);
+  assert.ok(await owner.getByRole("button", { name: "结算并出库" }).isDisabled());
+  if (output) await owner.screenshot({ path: join(output, "ipad-unbound.png") });
+  console.log("PASS: unbound iPad catalogue hides fallback prices and blocks checkout.");
   const staffEmail = `v3-staff-${suffix}@example.test`;
   const created = await ok(owner, "/api/studio/invites", { email: staffEmail, role: "viewer" });
   const invite = new URL(created.link);
