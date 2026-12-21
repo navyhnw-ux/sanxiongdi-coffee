@@ -54,6 +54,8 @@ function insert({ tag, bags, owner, studio, store, token, refresh, trace }) {
       values ('${store}-map','${store}','${menu}','${store}-product','${store}-sku','Review coffee','227 g',227,'袋',5800,true);
     insert into public.finished_lots(id,studio_id,owner_id,sku_id,lot_code,quality_status,on_hand_bags,released_bags)
       values ('${store}-lot','${studio}','${owner}','${store}-sku','V3-${tag}','released',${bags},${bags});
+    insert into public.finished_lots(id,studio_id,owner_id,sku_id,lot_code,quality_status,on_hand_bags,released_bags,is_demo)
+      values ('${store}-demo','${studio}','${owner}','${store}-sku','DEMO','released',100,100,true);
     insert into public.mp_trace_publications
       (code_hash,storefront_id,studio_id,owner_id,finished_lot_id,product_name,lot_code,events,published_by,published_at)
       values ('${hash(trace)}','${store}','${studio}','${owner}','${store}-lot','Review coffee','V3-${tag}',
@@ -72,7 +74,7 @@ function remove({ owner, studio, store }) {
     delete from public.mp_customer_sessions where storefront_id='${store}';
     delete from public.mp_customer_accounts where storefront_id='${store}';
     delete from public.mp_trace_publications where storefront_id='${store}';
-    delete from public.finished_lots where id='${store}-lot';
+    delete from public.finished_lots where studio_id='${studio}' and id in ('${store}-lot','${store}-demo');
     delete from public.mp_catalog_skus where storefront_id='${store}';
     delete from public.skus where id='${store}-sku';
     delete from public.products where id='${store}-product';

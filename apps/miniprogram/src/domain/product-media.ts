@@ -1,3 +1,5 @@
+import { detailImageManifest } from "./detail-media";
+
 export type MediaSlot = "pack" | "bean" | "cup";
 
 export type ProductFrame = {
@@ -122,8 +124,6 @@ export function retryLeavesOrderUnconfirmed(detail: string): string {
 
 /** Only reviewed releases receive a media root. Never use a URL supplied by a QR code. */
 export function detailGallery(id: string, root: string | undefined): string[] {
-  if (!root || !/^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(root)) return [];
-  if (!["rock_blend_1", "rock_blend_2", "spark_blend", "kitano_blend", "ethiopia_sidama",
-    "ethiopia_yirgacheffe", "blind_box"].includes(id)) return [];
-  return Array.from({ length: 6 }, (_, index) => root + "/" + id + "/0" + (index + 1) + ".webp");
+  const product = detailImageManifest(root).products.find(item => item.productId === id);
+  return product?.images.flatMap(image => image.url === null ? [] : [image.url]) ?? [];
 }

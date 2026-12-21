@@ -175,8 +175,13 @@ try {
  const addressId=address.address.id;
  const cart={addressId,items:[{skuId:menu,quantity:2}],expectedTotalMinor:9160};
  const mpOrderPath='/orders?storefront='+store;
+ // This released demonstration lot must never subsidize real checkout.
+ sql(`insert into public.finished_lots(id,studio_id,owner_id,sku_id,lot_code,quality_status,on_hand_bags,released_bags,is_demo)
+      values ('demo-${key}','${studio}','${owner}','${sku}','DEMO','released',100,100,true);`);
  const stockDenied=await mp(mpOrderPath,{...cart,items:[{skuId:menu,quantity:4}],expectedTotalMinor:18320},'stock-'+key,session,true);
  assert.equal(stockDenied.code,'INSUFFICIENT_STOCK');
+ assert.equal(sql(`select reserved_bags from public.finished_lots where id='demo-${key}' and studio_id='${studio}'`),'0');
+ console.log('PASS checkout excludes 100 demo bags from saleable stock.');
  const consumerOrder=await mp(mpOrderPath,cart,'order-'+key);
  const replay=await mp(mpOrderPath,cart,'order-'+key);
  assert.equal(consumerOrder.order.id,replay.order.id);
