@@ -3,13 +3,21 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("小程序与网页部署边界", () => {
-  it("Vercel 不上传小程序前端，根构建仍只跑 Next", () => {
+  it("Vercel 仅带入共享图片数据契约，根构建仍只跑 Next", () => {
     const ignore = readFileSync(resolve(process.cwd(), ".vercelignore"), "utf8");
     const rules = ignore
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line.length > 0 && !line.startsWith("#"));
-    expect(rules).toEqual(["apps/miniprogram"]);
+    // Reopening the parent directories must retain an exclusion at each level.
+    expect(rules).toEqual([
+      "apps/miniprogram/*",
+      "!apps/miniprogram/src/",
+      "apps/miniprogram/src/*",
+      "!apps/miniprogram/src/domain/",
+      "apps/miniprogram/src/domain/*",
+      "!apps/miniprogram/src/domain/detail-media.ts",
+    ]);
 
     const root = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")) as {
       scripts: Record<string, string>;
