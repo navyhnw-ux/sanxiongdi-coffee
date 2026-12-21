@@ -255,6 +255,35 @@ try {
   console.log('PASS duplicates and both cancellations: the original reservation IDs are reused, stock returns to 1:1:0, movements and active reservations reconcile.');
  }
 
+ // Verify that both channels reconcile against this exact packaged lot.
+ const period=sql("select date_trunc('month',statement_timestamp() at time zone 'Asia/Shanghai')::date");
+ const report=await actor.rpc("shipment_margin_v12",{p_studio_id:studio,p_month:period});
+ assert.equal(report.error,null);
+ const {bags,amount,cost,margin,rows}=report.data;
+ assert.deepEqual({bags,amount,cost,margin},{bags:3,amount:"14960",cost:"6810",margin:"8150"});
+ assert.equal(rows.length,2);
+ assert.ok(rows.every(row=>row.id===finished));
+ assert.deepEqual(rows.map(row=>row.channel).sort(),["studio","wechat"]);
+ await page.goto(origin+"/commerce/margin?month="+period.slice(0,7));
+ await page.getByText("¥81.50",{exact:true}).waitFor({timeout:10000});
+ await shot(page,"web-margin.png");
+ console.log("PASS mixed-channel shipment margin before returns: 14960 - 6810 = 8150 minor; only three shipped bags.");
+ const publication=await mp("/merchant/trace/"+finished+"?workspace="+studio,{reviewed:true},null,operator);
+ assert.ok(publication.code && publication.lotCode);
+ const publicPath="https://review.invalid/mp-gateway/trace/"+publication.code+"?storefront="+store;
+ const response=await edge(new Request(publicPath));
+ assert.equal(response.status,200);
+ const {value}=await response.json();
+ assert.equal(value.lotCode,publication.lotCode);
+ assert.equal(value.productName,"岩石拼配一号");
+ assert.deepEqual(Object.keys(value).sort(),["events","lotCode","packedAt","productName"]);
+ assert.equal(value.events[0].stage,"packed");
+ assert.ok(value.events.every(event=>Object.keys(event).every(field=>["stage","title","occurredAt"].includes(field))));
+ const revoked=await edge(new Request("https://review.invalid/mp-gateway/merchant/trace/"+finished+"?workspace="+studio,
+   {method:"DELETE",headers:{authorization:"Bearer "+operator}}));
+ assert.equal(revoked.status,200);
+ assert.equal((await edge(new Request(publicPath))).status,404);
+ console.log("PASS same-lot trace published, anonymous consumer projection allowlisted, revoked code rejected.");
 } finally {
  await chromiumInstance.close();
 }

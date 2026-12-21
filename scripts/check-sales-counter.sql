@@ -3,6 +3,7 @@ do $$
 declare
   u uuid:=gen_random_uuid(); staff uuid:=gen_random_uuid(); a uuid:=gen_random_uuid();
   k text:=a::text; email text:=staff::text||'@example.invalid'; token text:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+  period date:=date_trunc('month',statement_timestamp() at time zone 'Asia/Shanghai')::date;
   payload jsonb; receipt jsonb; sale text; item text; reserve jsonb; shipment jsonb;
 begin
   insert into auth.users(id,email,email_confirmed_at) values (u,u::text||'@example.invalid',now()),(staff,email,now());
@@ -53,7 +54,34 @@ begin
   shipment:=public.r82_counter_ship(a,payload);
   if shipment<>public.r82_counter_ship(a,payload) or shipment->>'orderStatus'<>'completed' then raise exception 'shipment replay'; end if;
   if not public.counter_snapshot_v12(a) @> '{"lots":[],"today":{"orders":1,"bags":1,"salesMinor":4580}}' then raise exception 'inventory or total mismatch'; end if;
+  begin
+    perform public.shipment_margin_v12(a,period);
+    raise exception 'sales accessed margin';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',u)::text,true);
+  if not public.shipment_margin_v12(a,period) @> '{"bags":1,"amount":"4580","cost":null,"margin":null,"incomplete":1}'
+    then raise exception 'missing cost counted as profit'; end if;
+  begin
+    perform public.shipment_margin_v12(gen_random_uuid(),period);
+    raise exception 'foreign margin visible';
+  exception when insufficient_privilege then null; end;
   reset role;
+  update public.finished_lots set unit_cost_per_bag_minor=2100 where studio_id=a and id=k;
+  set local role authenticated;
+  if not public.shipment_margin_v12(a,period) @> '{"bags":1,"amount":"4580","cost":"2100","margin":"2480"}'
+    then raise exception 'unexpected gross margin'; end if;
+  if not public.shipment_margin_v12(a,(period - interval '1 month')::date) @> '{"bags":0,"amount":"0","rows":[]}'
+    then raise exception 'month boundary failure'; end if;
+  reset role;
+  update private.studio_access_grants set revoked_at=now() where studio_id=a;
+  set local role authenticated;
+  begin
+    perform public.shipment_margin_v12(a,period);
+    raise exception 'expired grant accessed margin';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  update private.studio_access_grants set revoked_at=null where studio_id=a;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',staff,'session_id',staff)::text,true);
   update public.studio_members set status='removed' where studio_id=a and user_id=staff;
   set local role authenticated;
   begin
