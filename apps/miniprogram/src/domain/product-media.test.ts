@@ -22,3 +22,18 @@ describe("uncertain checkout", () => {
     assert.equal(text.includes("订单列表"), true);
   });
 });
+
+import { detailGallery } from "./product-media.ts";
+import { retailShelf, productScene } from "./brand-shelf.ts";
+
+it("binds 42 unpriced media slots to the seven menu IDs, never to a scan URL", () => {
+  const rows = retailShelf([{ productId: "extra", name: "extra", priceFromText: "¥1.00", availability: "in_stock" }]);
+  assert.equal(rows.length, 7);
+  assert.ok(rows.every(row => !row.serverPriceText && !row.officialPrices.length && row.purchaseBlock));
+  const paths = rows.flatMap(row => detailGallery(row.id, "https://cdn.example.test/v12"));
+  assert.equal(new Set(paths).size, 42);
+  assert.deepEqual(detailGallery("blind_box", ""), []);
+  assert.deepEqual(detailGallery("../other", "https://cdn.example.test/v12"), []);
+  assert.equal(productScene("id%3Drock_blend_1"), "rock_blend_1");
+  for (const scene of ["https://example.test", "extra", "kenya_nyeri", "%"]) assert.equal(productScene(scene), "");
+});

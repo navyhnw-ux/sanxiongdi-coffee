@@ -9,6 +9,7 @@ export const MP_HOSTED_ORIGINS = {
 } as const;
 
 type GatewayEnvironment = {
+  VERCEL_GIT_COMMIT_REF?: string;
   VERCEL_ENV?: string;
   NEXT_PUBLIC_SUPABASE_URL?: string;
   MP_CLOUD_GATEWAY_URL?: string;
@@ -34,9 +35,11 @@ export function resolveMpGateway(env: GatewayEnvironment): string | null {
   if (env.VERCEL_ENV === "preview" || env.VERCEL_ENV === "production") {
     const expected = MP_HOSTED_ORIGINS[env.VERCEL_ENV];
     const database = exactHttpsUrl(env.NEXT_PUBLIC_SUPABASE_URL);
+    const path = env.VERCEL_ENV === "preview" && env.VERCEL_GIT_COMMIT_REF === "codex/v1.2-commercial"
+      ? "/functions/v1/mp-gateway-v12" : "/functions/v1/mp-gateway";
     if (!database || database.origin !== expected || database.pathname !== "/" ||
       gateway.origin !== expected ||
-      !["/functions/v1/mp-gateway", "/functions/v1/mp-gateway/"].includes(gateway.pathname)) return null;
+      ![path, path + "/"].includes(gateway.pathname)) return null;
     const readKey = env.MP_QA_PUBLIC_READ_KEY;
     const entryKey = env.MP_QA_ENTRY_KEY;
     if (env.VERCEL_ENV === "preview") {

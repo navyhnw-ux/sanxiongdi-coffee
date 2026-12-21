@@ -5,6 +5,7 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { StudioMembershipError } from "@/lib/studio-membership";
 import { ensureDefaultLocation } from "@/db/client";
 import {
   pickExistingColumns,
@@ -333,21 +334,18 @@ async function upsertRows(
   const chunkSize = 200;
   for (let i = 0; i < payload.length; i += chunkSize) {
     const chunk = payload.slice(i, i + chunkSize);
-    if (appendOnly) {
-      const { error } = await supabase.from(table).upsert(chunk, {
-        onConflict: "id",
-        ignoreDuplicates: true,
-      });
-      if (error) {
-        throw new Error(`写入 ${table} 失败: ${error.message}`);
+    const { error } = await supabase.from(table).upsert(chunk, {
+      onConflict: "id",
+      ...(appendOnly && { ignoreDuplicates: true }),
+    });
+    if (error) {
+      if (error.message.startsWith("ENTITLEMENT_REQUIRED")) {
+        const reason = error.message === "ENTITLEMENT_REQUIRED:roast_batches" ? "本月烘焙记录已达 Free 版 10 锅上限。"
+          : error.message === "ENTITLEMENT_REQUIRED:green_bean_profiles" ? "生豆档案已达 Free 版 10 款上限。"
+          : "当前套餐不支持这项业务，请查看工作室会员权限。";
+        throw new StudioMembershipError("ENTITLEMENT_REQUIRED", reason);
       }
-    } else {
-      const { error } = await supabase.from(table).upsert(chunk, {
-        onConflict: "id",
-      });
-      if (error) {
-        throw new Error(`写入 ${table} 失败: ${error.message}`);
-      }
+      throw new Error(`写入 ${table} 失败: ${error.message}`);
     }
   }
 }

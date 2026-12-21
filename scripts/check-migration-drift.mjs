@@ -48,6 +48,13 @@ const CANONICAL_FILES = [
   "20261218090000_machine_telemetry.sql",
   "20261218091000_commercial_member_limits.sql",
   "20261219162000_machine_connection_history.sql",
+  "20261220160000_commercial_quotas.sql",
+  "20261220161000_counter_sales_role.sql",
+  "20261220162000_machine_comparison.sql",
+  "20261220163000_commercial_operations.sql",
+  "20261221023000_shipment_margin.sql",
+  "20261221030000_retail_stock_consistency.sql",
+  "20261221040000_stripe_billing.sql",
 ];
 
 /**

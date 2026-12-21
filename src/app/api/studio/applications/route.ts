@@ -48,10 +48,11 @@ export async function PATCH(request: Request) {
   return applicationResponse(data, error);
 }
 
-function applicationResponse(data: unknown, error: { code: string } | null) {
+function applicationResponse(data: unknown, error: { code: string; message?: string } | null) {
   if (error?.code === "22023") return jsonError("INVALID_INPUT", "工作室申请内容无效。");
   if (error?.code === "42501") return jsonError("FORBIDDEN", "当前账号无权提交工作室申请。", 403);
   if (error?.code === "P0002") return jsonError("NOT_FOUND", "申请不存在或不可用。", 404);
+  if (error?.message === "WORKSPACE_LIMIT") return jsonError("WORKSPACE_LIMIT", "工作室所有者的额度已满，Business 可拥有 3 个工作室。", 409);
   if (error?.code === "23505" || error?.code === "23514") {
     return jsonError("APPLICATION_CONFLICT", "当前申请状态不允许此操作，请刷新申请进度。", 409);
   }

@@ -40,3 +40,9 @@ describe("平板场景", () => {
     expect(canSettleCounter(null)).toBe(false);
   });
 });
+
+it("routes sales operators to the counter without admin privileges", () => {
+  expect(defaultTabletScene("sales")).toBe("floor");
+  expect(canSettleCounter("sales")).toBe(true);
+  expect(canOpenAdmin("sales")).toBe(false);
+});

@@ -6,6 +6,7 @@ import {
   classifyCreateResponse,
   confirmCanContinue,
   counterOrderNotes,
+  counterDisplayPrice,
   nextSettlementStep,
   prepareCounterSettlement,
   quoteCounterLine,
@@ -38,6 +39,17 @@ const lot: ReleasedLot = {
 };
 
 describe("现场称重结算", () => {
+  it("未关联、缺价或规格冲突时不显示菜单回退价且禁止结算", () => {
+    expect(counterDisplayPrice(mapped.mpSkuId)).toBeNull();
+    expect(counterDisplayPrice(mapped.mpSkuId, mapped)).toBe(4580);
+    for (const patch of [{ priceMinor: 0 }, { priceMinor: 1 }, { internalProductId: null },
+      { internalSkuId: null }, { mapped: false }, { unitLabel: "盒" }, { netWeightGrams: 454 }]) {
+      const row = { ...mapped, ...patch };
+      expect(counterDisplayPrice(row.mpSkuId, row)).toBeNull();
+      expect(quoteCounterLine(row, 1).ok).toBe(false);
+    }
+  });
+
   it("只使用官方价目，不接受改价", () => {
     const quote = quoteCounterLine(mapped, 2);
     expect(quote.ok).toBe(true);

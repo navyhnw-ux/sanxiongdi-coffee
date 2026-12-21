@@ -5,7 +5,7 @@ import { POST as shipOrder } from "@/app/api/shipments/route";
 import { resolveActiveMembership } from "@/lib/active-studio-context";
 import { jsonError } from "@/lib/api";
 import { assertStudioCapability, StudioMembershipError } from "@/lib/studio-membership";
-import { canWriteBusiness } from "@/lib/studio-roles";
+import { canSettleCounter } from "@/lib/tablet-scene";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient, getAuthUser } from "@/lib/supabase/server";
 import { EXPECTED_STUDIO_HEADER } from "@/lib/tablet-counter";
@@ -21,7 +21,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ operation: str
 
   const supabase = await createServerSupabaseClient();
   const active = await resolveActiveMembership(supabase, user.id);
-  if (!active.ok || !canWriteBusiness(active.role)) {
+  if (!active.ok || !canSettleCounter(active.role)) {
     return jsonError("FORBIDDEN", "当前工作室角色不能结算。", 403);
   }
   if (req.headers.get(EXPECTED_STUDIO_HEADER) !== active.studioId) {

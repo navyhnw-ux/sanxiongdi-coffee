@@ -9,6 +9,7 @@ export default async function CommercePage() {
     const links = [
       { href: "/commerce/orders/new", label: "新建订单" },
       { href: "/commerce/orders", label: "订单" },
+      { href: "/commerce/margin", label: "出库毛利" },
       { href: "/commerce/preorders", label: "预烘焙豆单与进度" },
       { href: "/commerce/shipments", label: "发货" },
       { href: "/commerce/returns", label: "退货" },

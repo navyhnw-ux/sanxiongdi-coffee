@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/api";
-import { resolveMpGateway } from "@/domain/mp/hosted-gateway";
+import { MP_HOSTED_ORIGINS, resolveMpGateway } from "@/domain/mp/hosted-gateway";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { previewPersistenceUnavailable } from "@/app/api/mp/v1/_lib/http";
 
@@ -14,6 +14,7 @@ export type ConsumerBackend =
  */
 export function readMpCloudGatewayUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   return resolveMpGateway({
+    VERCEL_GIT_COMMIT_REF: env.VERCEL_GIT_COMMIT_REF,
     VERCEL_ENV: env.VERCEL_ENV,
     NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL,
     MP_CLOUD_GATEWAY_URL: env.MP_CLOUD_GATEWAY_URL,
@@ -74,7 +75,8 @@ export async function forwardConsumerRequest(
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
   const catalogueRead = req.method === "GET" && /^\/catalog\/products(?:\/[^/]+)?$/.test(path);
-  const headers = new Headers(catalogueRead ? qaPublicReadHeaders() : undefined);
+  const isolated = baseUrl === MP_HOSTED_ORIGINS.preview + "/functions/v1/mp-gateway-v12";
+  const headers = new Headers(catalogueRead || isolated ? qaPublicReadHeaders() : undefined);
   const authorization = req.headers.get("authorization");
   if (authorization) headers.set("authorization", authorization);
   const idempotency = req.headers.get("idempotency-key");

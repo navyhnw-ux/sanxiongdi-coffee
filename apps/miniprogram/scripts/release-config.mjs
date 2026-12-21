@@ -18,6 +18,9 @@ export function approvedOrigin(raw) {
 export function releaseConfig(env, appid) {
   const channel = env.MP_RELEASE_CHANNEL;
   if (channel !== "experience" && channel !== "production") throw Error("必须明确选择 experience 或 production");
+  const missing = ["TARO_APP_API_BASE", "MP_APPROVED_API_ORIGIN", "MP_APPROVED_APPID"]
+    .filter(name => !env[name]?.trim());
+  if (missing.length) throw Error("缺少体验或发布配置 " + missing.join("、"));
   const origin = approvedOrigin(env.TARO_APP_API_BASE);
   if (origin !== approvedOrigin(env.MP_APPROVED_API_ORIGIN)) throw Error("构建 HTTPS 域名与运营确认的域名不一致");
   if (!/^wx[0-9a-f]{16}$/.test(appid) || appid !== env.MP_APPROVED_APPID) throw Error("AppID 未经核对");

@@ -15,7 +15,7 @@ export type StudioAccess = {
   dataOwnerId: string;
 };
 
-const ROLES: StudioRole[] = ["owner", "manager", "roaster", "viewer"];
+const ROLES: StudioRole[] = ["owner", "manager", "roaster", "sales", "viewer"];
 
 export function isStudioRole(value: string): value is StudioRole {
   return (ROLES as string[]).includes(value);

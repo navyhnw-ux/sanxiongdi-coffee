@@ -18,7 +18,7 @@ export function canOpenAdmin(role: StudioRole | null | undefined) {
 
 /** 管理默认进门店；烘豆师和只读默认进生产。用户手动切换后以本地选择为准。 */
 export function defaultTabletScene(role: StudioRole | null): TabletScene {
-  if (role === "owner" || role === "manager") return "floor";
+  if (role === "owner" || role === "manager" || role === "sales") return "floor";
   return "roast";
 }
 
@@ -55,7 +55,7 @@ export function tabletNav(scene: TabletScene, role: StudioRole | null = null): T
 }
 
 export function canSettleCounter(role: StudioRole | null | undefined) {
-  return canWriteBusiness(role);
+  return role === "sales" || canWriteBusiness(role);
 }
 
 /** 从门店首页到结算完成的主路径步数：选规格、袋数、重量、顾客、结算。 */

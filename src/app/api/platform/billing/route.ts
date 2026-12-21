@@ -18,7 +18,9 @@ export async function GET(request: Request) {
   const config = sandboxBillingConfig();
   try {
     const ledger = config ? listSandboxInvoices(config.ledger, Number(offset)) : { invoices: [], hasMore: false };
-    const response = jsonOk({ sandboxEnabled: Boolean(config), ...ledger });
+    const { data: stripeEvents, error: stripeError } = await supabase.rpc("platform_stripe_events_v12");
+    const response = jsonOk({ sandboxEnabled: Boolean(config), ...ledger,
+      stripeEvents: stripeError || !Array.isArray(stripeEvents) ? null : stripeEvents });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch {

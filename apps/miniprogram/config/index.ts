@@ -63,6 +63,7 @@ export default defineConfig<"webpack5">(async (merge) => {
       enable: false,
     },
     defineConstants: {
+      TARO_APP_DETAIL_ROOT: JSON.stringify(process.env.TARO_APP_DETAIL_ROOT || ""),
       TARO_APP_LOCAL_PREVIEW_LOGIN: JSON.stringify(
         process.env.TARO_ENV === "h5" && apiBaseUrl.startsWith("http://"),
       ),

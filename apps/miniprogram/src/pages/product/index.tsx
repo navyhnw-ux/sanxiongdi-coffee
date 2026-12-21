@@ -5,8 +5,8 @@ import { Field, ServerPrice, Stock, VisualSet } from "../../components/ui";
 import {
   DRINK_GUIDANCE,
   findBrandEntry,
-  officialPriceText,
-  presentShelf,
+  productScene,
+  retailShelf,
   resolveShelfProductId,
   type ShelfRow,
 } from "../../domain/brand-shelf";
@@ -17,9 +17,11 @@ import { loadSession } from "../../services/session";
 
 export default function ProductPage() {
   const router = useRouter();
-  const productId = router.params.id ?? "";
-  const shelfId = router.params.shelf ?? "";
-  const [row, setRow] = useState<ShelfRow | null>(shelfId ? presentShelf([]).find((item) => item.id === shelfId) ?? null : null);
+  const scene = productScene(router.params.scene);
+  const invalidScene = router.params.scene !== undefined && (!scene || (router.params.id && scene !== router.params.id));
+  const productId = invalidScene ? "" : scene || router.params.id || "";
+  const shelfId = invalidScene ? "" : router.params.shelf ?? "";
+  const [row, setRow] = useState<ShelfRow | null>(shelfId ? retailShelf([]).find((item) => item.id === shelfId) ?? null : null);
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [skuId, setSkuId] = useState("");
   const [qty, setQty] = useState(1);
@@ -32,11 +34,11 @@ export default function ProductPage() {
     setError("");
     setProduct(null);
     const viewer = loadSession()?.account ?? null;
-    const fallback = presentShelf([], viewer).find((item) => item.id === (shelfId || productId)) ?? null;
+    const fallback = retailShelf([], viewer).find((item) => item.id === (shelfId || productId)) ?? null;
     setRow(fallback);
 
     const serverId = resolveShelfProductId(shelfId, productId);
-    if (!serverId) {
+    if (!serverId || findBrandEntry(serverId)?.source !== "official-menu") {
       if (!fallback || (productId && productId !== fallback.id)) setError("商品链接无效");
       setLoading(false);
       return;
@@ -46,7 +48,7 @@ export default function ProductPage() {
       .then(({ product: detail }) => {
         if (!active) return;
         if (detail.productId !== serverId) throw new Error("商品信息与链接不一致");
-        const nextRow = presentShelf([detail], viewer).find((item) => item.serverProductId === serverId);
+        const nextRow = retailShelf([detail], viewer).find((item) => item.serverProductId === serverId);
         if (!nextRow) throw new Error("商品暂未开售");
         setRow(nextRow);
         if (nextRow.hidePrice) return;
@@ -121,14 +123,8 @@ export default function ProductPage() {
       {notice ? <Text className="warning">{notice}</Text> : null}
       <View className="product-detail-price">
         <ServerPrice large text={sku?.priceText || row?.serverPriceText} />
-        {!sku && !row?.serverPriceText ? <Text className="muted">{row?.officialPrices.length ? "官方菜单价，当前不能下单" : "未定价"}</Text> : <Text className="muted">结算金额以服务端报价为准</Text>}
+        {!sku && !row?.serverPriceText ? <Text className="muted">暂无在售报价</Text> : <Text className="muted">结算金额以服务端报价为准</Text>}
       </View>
-      {row?.officialPrices.map((price) => (
-        <View className="receipt-row" key={price.label}>
-          <Text className="muted">{price.label} · 官方菜单 · 未开售</Text>
-          <Text className="price">{officialPriceText(price)}</Text>
-        </View>
-      ))}
       <Field label="烘焙度" value={row?.roastLabel || product?.bakeLevel} />
       <Field label="产地" value={row?.origin} />
       <Field label="处理法" value={row?.process} />

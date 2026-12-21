@@ -16,6 +16,7 @@ async function run({ rpc, params }: Operation) {
   const { data, error } = await supabase.rpc(rpc, params);
   if (error?.code === "42501") return jsonError("FORBIDDEN", "当前账号没有平台管理权限。", 403);
   if (error?.code === "P0002") return jsonError("NOT_FOUND", "找不到该申请或工作室。", 404);
+  if (error?.message === "WORKSPACE_LIMIT") return jsonError("WORKSPACE_LIMIT", "工作室所有者的额度已满，Business 可拥有 3 个工作室。", 409);
   if (error?.code === "23514" || error?.code === "40001") {
     return jsonError("APPLICATION_CONFLICT", "申请或工作室状态已变更，请刷新后重试。", 409);
   }

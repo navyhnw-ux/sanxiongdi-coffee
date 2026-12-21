@@ -1,3 +1,4 @@
+import { syncVerifiedConsult } from "@/services/billing/nowpay-sync";
 import { jsonError, jsonOk } from "@/lib/api";
 import { isSameOriginMutation } from "@/lib/same-origin";
 import { verifiedActiveStudio } from "@/lib/studio-auth-v3";
@@ -31,9 +32,13 @@ export async function POST(request: Request) {
     const consult = verified && config.consultEnabled
       ? await runNowpayProbe(config, selection.plan, context.user.id)
       : null;
+    const entitlement = consult && "decision" in consult ? consult.decision : null;
+    const sync = entitlement && config.ids
+      ? await syncVerifiedConsult(context.supabase, context.user.id, context.active.studioId,
+          selection.plan, config.ids[selection.plan], entitlement) : null;
     const response = jsonOk({
       offerVerified: verified,
-      entitlement: consult && "decision" in consult ? consult.decision : null,
+      entitlement, sync,
     });
     response.headers.set("Cache-Control", "private, no-store");
     return response;

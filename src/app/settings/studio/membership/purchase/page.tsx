@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { StripePurchase } from "@/components/billing/stripe-purchase";
+import { checkoutPrice, client, stripeConfig } from "@/services/billing/stripe-billing";
 import { advertisedPriceMinor, COMMERCIAL_PLANS } from "@/domain/billing/commercial-plans";
 import { checkoutSelection } from "@/domain/billing/checkout-selection";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,6 +21,11 @@ export default async function PurchasePreparationPage({ searchParams }: { search
   const auth = await verifiedActiveStudio();
   const owner = auth.ok && auth.active.role === "owner";
   const price = advertisedPriceMinor(plan, period);
+  const stripe = owner ? stripeConfig() : null;
+  const offer = stripe?.offers.find(item => item.plan === plan && item.period === period);
+  const stripeVerified = stripe && offer
+    ? await checkoutPrice(client(stripe), offer, stripe).catch(() => false)
+    : false;
   return <section className="mx-auto max-w-2xl space-y-5 px-1 py-4">
     <Link href="/pricing" className="text-sm text-primary hover:underline">返回套餐</Link>
     <h1 className="text-2xl font-semibold">会员购买准备</h1>
@@ -33,11 +40,13 @@ export default async function PurchasePreparationPage({ searchParams }: { search
         <dt className="text-text-secondary">支付方式</dt><dd>支付宝 · 即刻收（待开放）</dd>
       </dl>
       <div role="status" className="rounded-lg border border-border bg-bg-subtle p-3 text-sm leading-relaxed">
-        {owner ? "套餐已选择。正式支付及会员授权正在验收，当前页面不会创建订单、扣款或修改会员权益。" :
+        {owner ? "套餐已选择。付款入口待开放。若显示核对按钮，可向支付宝查询档位及已有时长权益。" :
           auth.ok ? "仅工作室所有者可办理套餐升级。当前不支持付款。" : "请先确认登录身份和所属工作室。当前不支持付款。"}
       </div>
       {plan === "business" && period === "yearly" && <p className="text-sm text-text-secondary">商业版年付档位尚待收款平台核验。</p>}
     </div>
+    {owner && stripe && stripeVerified && <StripePurchase key={auth.active.studioId + ":" + plan + ":" + period}
+      studio={auth.active.studioId} plan={plan} period={period} live={stripe.live} />}
     {owner && nowpayQueryConfig() && <NowpayOfferCheck key={auth.active.studioId + ":" + plan + ":" + period}
       plan={plan} period={period} studio={auth.active.studioId} />}
     <div className="flex flex-wrap gap-3">

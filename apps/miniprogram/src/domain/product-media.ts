@@ -1,3 +1,5 @@
+import { detailImageManifest } from "./detail-media";
+
 export type MediaSlot = "pack" | "bean" | "cup";
 
 export type ProductFrame = {
@@ -118,4 +120,10 @@ export function retryLeavesOrderUnconfirmed(detail: string): string {
   return extra
     ? `还不能确认是否已经建单。请先到订单列表核对，不要改商品后再提交。${extra}`
     : "还不能确认是否已经建单。请先到订单列表核对，不要改商品后再提交。";
+}
+
+/** Only reviewed releases receive a media root. Never use a URL supplied by a QR code. */
+export function detailGallery(id: string, root: string | undefined): string[] {
+  const product = detailImageManifest(root).products.find(item => item.productId === id);
+  return product?.images.flatMap(image => image.url === null ? [] : [image.url]) ?? [];
 }

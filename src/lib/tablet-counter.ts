@@ -19,6 +19,18 @@ export type MenuMappingRow = {
   internalSkuId: string | null;
 };
 
+export type CounterBinding = Omit<MenuMappingRow, "productName" | "skuName" | "mpSkuId">;
+
+/** Never present an unbound catalogue fallback as the studio's selling price. */
+export function counterDisplayPrice(mpSkuId: string, binding?: CounterBinding): number | null {
+  const menu = findMenuSku(mpSkuId);
+  if (!menu || !binding?.mapped || !binding.internalSkuId || !binding.internalProductId ||
+      !Number.isSafeInteger(binding.priceMinor) || binding.priceMinor <= 0 ||
+      binding.priceMinor !== menu.priceMinor || binding.netWeightGrams !== menu.netWeightGrams ||
+      binding.unitLabel !== menu.unitLabel) return null;
+  return binding.priceMinor;
+}
+
 export type ReleasedLot = {
   id: string;
   lotCode: string;
@@ -88,11 +100,11 @@ export function quoteCounterLine(
   if (!row) return { ok: false, reason: "请先选择商品规格。" };
   const menu = findMenuSku(row.mpSkuId);
   if (!menu) return { ok: false, reason: "价目上没有这个规格，不能销售。" };
-  if (row.priceMinor !== menu.priceMinor || row.netWeightGrams !== menu.netWeightGrams) {
-    return { ok: false, reason: "规格价格或净含量与官方价目不一致，已停止结算。" };
-  }
-  if (!row.mapped || !row.internalSkuId) {
+  if (!row.mapped || !row.internalSkuId || !row.internalProductId) {
     return { ok: false, reason: "这个规格还没有绑定库存，不能扣减，也不能结算。" };
+  }
+  if (counterDisplayPrice(row.mpSkuId, row) === null) {
+    return { ok: false, reason: "请核对售价、净含量与单位，已停止结算。" };
   }
   if (!Number.isInteger(quantityBags) || quantityBags <= 0) {
     return { ok: false, reason: "袋数须为正整数。" };

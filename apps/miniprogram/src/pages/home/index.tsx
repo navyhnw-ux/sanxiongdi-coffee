@@ -1,13 +1,13 @@
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { openShelf, PhotoFrame, ShelfLine } from "../../components/ui";
-import { confirmedCatalogGap, presentShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
+import { openShelf, ShelfLine } from "../../components/ui";
+import { retailShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
 import { loadSession } from "../../services/session";
 import { api, type CatalogItem, type HomeContent } from "../../services/api";
 
 export default function HomePage() {
-  const [rows, setRows] = useState<ShelfRow[]>(() => presentShelf([]));
+  const [rows, setRows] = useState<ShelfRow[]>(() => retailShelf([]));
   const [story, setStory] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -21,10 +21,10 @@ export default function HomePage() {
     ]).then(([home, catalog]) => {
       if (home.status === "fulfilled") setStory(home.value.story || "");
       if (catalog.status === "fulfilled") {
-        setRows(presentShelf(catalog.value.items, loadSession()?.account ?? null));
+        setRows(retailShelf(catalog.value.items, loadSession()?.account ?? null));
         setError("");
       } else {
-        setRows(presentShelf([]));
+        setRows(retailShelf([]));
         const message = catalog.reason instanceof Error ? catalog.reason.message : "在售目录暂时无法读取";
         setError(message);
       }
@@ -41,7 +41,7 @@ export default function HomePage() {
 
   const selling = rows.filter((row) => (row.offer === "sellable" || row.offer === "server_extra") && row.availability === "in_stock" && !row.hidePrice);
   const seasonal = rows.filter((row) => row.id === "ethiopia_sidama" || row.id === "ethiopia_yirgacheffe");
-  const gap = confirmedCatalogGap();
+
 
   return (
     <View className="page home-page">
@@ -53,9 +53,9 @@ export default function HomePage() {
         <Text className="wordmark">三兄弟咖啡</Text>
         <Text className="brand-rule">小批次烘焙。能买的豆子，以店铺目录和结算报价为准。</Text>
       </View>
-      <PhotoFrame tall title="应季" subtitle="实拍尚未接入" />
-      <Text className="hero-title">{story || "先看现在能买的，再看还在选品中的豆。"}</Text>
-      <Text className="hero-note">官网豆单结构是 {gap.blends} 支拼配、{gap.singles} 支单品，另有 {gap.blindBoxes} 个盲盒。选品中的没有价格。能买的只以店铺目录为准。</Text>
+
+      <Text className="hero-title">{story || "挑一款今天想喝的咖啡。"}</Text>
+      <Text className="hero-note">四款拼配、两款应季单品和一款风味盲盒。</Text>
 
       <Text className="section-title">现在可以买</Text>
       {loading ? <Text className="muted">正在读取店铺目录…</Text> : null}

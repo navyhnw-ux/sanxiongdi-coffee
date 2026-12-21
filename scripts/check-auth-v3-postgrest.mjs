@@ -82,31 +82,7 @@ assert.equal(overLimit.data.message, "INVITE_RATE_LIMIT");
 const accept = (user, digest) => rpc(user, "accept_studio_invite", { p_token_hash: digest });
 assert.equal((await accept(first, firstHash)).data.message, "NOT_FOUND");
 assert.equal((await accept(second, latestHash)).data.message, "EMAIL_MISMATCH");
-const accepts = await Promise.all(Array.from({ length: 5 }, () => accept(first, latestHash)));
-for (const response of accepts) assert.equal(successful(response, "concurrent accept").role, "roaster");
-const rows = successful(await request("/rest/v1/studio_members?select=id,role&studio_id=eq." + studio + "&user_id=eq." + first.id,
-  owner.token), "verify unique member");
-assert.equal(rows.length, 1);
-console.log("PASS 72h expiry, old digest invalidated, email match, persisted resend limit and 5 concurrent accepts with one member.");
-
-const secondHash = hash();
-const thirdHash = hash();
-successful(await issue(second.email, secondHash), "second invitation");
-successful(await issue(third.email, thirdHash), "third invitation");
-const adds = await Promise.all([accept(second, secondHash), accept(third, thirdHash)]);
-assert.equal(adds.filter(({ok}) => ok).length, 1);
-assert.equal(adds.filter(({data}) => data?.message === "MEMBER_LIMIT").length, 1);
-const activeMembers = successful(await request("/rest/v1/studio_members?select=id&status=eq.active&studio_id=eq." + studio,
-  owner.token), "verify free member quota");
-assert.equal(activeMembers.length, 3);
-console.log("PASS simultaneous accepts competing for final Free seat activate exactly one member.");
-
-const member = `/rest/v1/studio_members?id=eq.${rows[0].id}&studio_id=eq.${studio}`;
-successful(await request(member, owner.token, { status: "suspended" }, "PATCH"), "suspend member");
-assert.deepEqual(successful(await request("/rest/v1/studios?id=eq." + studio, first.token), "old token cannot enter"), []);
-assert.equal((await accept(first, latestHash)).data.message, "USED");
-console.log("PASS paused member loses access immediately with original Auth token; accepted invitation cannot reactivate them.");
-
+assert.equal((await accept(first, latestHash)).data.message, "MEMBER_LIMIT");
 const readMembership = async () => successful(
   await rpc(owner, "studio_membership_v1", { p_studio_id: studio }), "read membership",
 );
@@ -129,6 +105,49 @@ assert.equal(expired.capabilities.basicExport, true);
 assert.equal(expired.capabilities.counter, false);
 assert.equal((await startTrial()).ok, false);
 assert.equal(expired.capabilities.storefront, false);
+
+assert.equal(expired.usage.memberLimit, 1);
+assert.equal((await accept(first, latestHash)).data.message, "MEMBER_LIMIT");
+const grant = async (plan) => successful(await rpc(admin, "platform_membership_v1", {
+  p_action: "grant", p_payload: { studioId: studio, source: "subscription", plan,
+    endsAt: new Date(Date.now() + 86400000).toISOString() },
+}), "isolated plan grant");
+await grant("lite");
+assert.equal((await readMembership()).usage.memberLimit, 1);
+assert.equal((await accept(first, latestHash)).data.message, "MEMBER_LIMIT");
+await grant("professional");
+assert.equal((await readMembership()).usage.memberLimit, 5);
+console.log("PASS Free, expired and Lite block second seat; Pro permits five.");
+const accepts = await Promise.all(Array.from({ length: 5 }, () => accept(first, latestHash)));
+for (const response of accepts) assert.equal(successful(response, "concurrent accept").role, "roaster");
+const rows = successful(await request("/rest/v1/studio_members?select=id,role&studio_id=eq." + studio + "&user_id=eq." + first.id,
+  owner.token), "verify unique member");
+assert.equal(rows.length, 1);
+console.log("PASS 72h expiry, old digest invalidated, email match, persisted resend limit and 5 concurrent accepts with one member.");
+
+for (const name of ["fourth", "fifth"]) {
+  const person = await actor(name);
+  const digest = hash();
+  successful(await issue(person.email, digest), "fill Pro seats");
+  successful(await accept(person, digest), "activate Pro seats");
+}
+const secondHash = hash();
+const thirdHash = hash();
+successful(await issue(second.email, secondHash), "second invitation");
+successful(await issue(third.email, thirdHash), "third invitation");
+const adds = await Promise.all([accept(second, secondHash), accept(third, thirdHash)]);
+assert.equal(adds.filter(({ok}) => ok).length, 1);
+assert.equal(adds.filter(({data}) => data?.message === "MEMBER_LIMIT").length, 1);
+const activeMembers = successful(await request("/rest/v1/studio_members?select=id&status=eq.active&studio_id=eq." + studio,
+  owner.token), "verify Pro member quota");
+assert.equal(activeMembers.length, 5);
+console.log("PASS simultaneous accepts competing for final Pro seat activate exactly one member.");
+
+const member = `/rest/v1/studio_members?id=eq.${rows[0].id}&studio_id=eq.${studio}`;
+successful(await request(member, owner.token, { status: "suspended" }, "PATCH"), "suspend member");
+assert.deepEqual(successful(await request("/rest/v1/studios?id=eq." + studio, first.token), "old token cannot enter"), []);
+assert.equal((await accept(first, latestHash)).data.message, "USED");
+console.log("PASS paused member loses access immediately with original Auth token; accepted invitation cannot reactivate them.");
 
 const applyInternal = (who) => rpc(who, "platform_membership_v1", {
   p_action: "grant", p_payload: { studioId: studio, source: "internal", plan: "business" },

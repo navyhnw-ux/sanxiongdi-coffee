@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { listOfficialMenuSkus } from "@/domain/mp/catalog-map";
@@ -16,6 +16,8 @@ import {
   classifyCreateResponse,
   confirmCanContinue,
   counterOrderNotes,
+  counterDisplayPrice,
+  type CounterBinding,
   counterStudioHeaders,
   nextSettlementStep,
   prepareCounterSettlement,
@@ -39,15 +41,20 @@ export function TabletCounterDesk({
   customers,
   lots,
   initialSkuId,
+  snapshot,
 }: {
   customers: CustomerOpt[];
   lots: ReleasedLot[];
   initialSkuId?: string;
+  snapshot?: { studio: string; mappings: Record<string, CounterBinding>;
+    today: { orders: number; bags: number; salesMinor: number } };
 }) {
   const session = useTabletSession();
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const catalog = useMemo(() => listOfficialMenuSkus(), []);
-  const [mappings, setMappings] = useState<Record<string, MenuMappingRow>>({});
+  const [selectedLot, setSelectedLot] = useState("");
+  const [localMappings, setMappings] = useState<Record<string, MenuMappingRow>>({});
   const [mapError, setMapError] = useState<string | null>(null);
   const [skuId, setSkuId] = useState(initialSkuId && findMenuSku(initialSkuId) ? initialSkuId : catalog[0]?.mpSkuId ?? "");
   const [quantity, setQuantity] = useState(1);
@@ -65,9 +72,11 @@ export function TabletCounterDesk({
   const inFlight = useRef(false);
   const scaleConnection = useRef<AbortController | null>(null);
   const { studioId } = session;
-  const loaded = studioId !== null && saved?.studioId === studioId;
+  const mappings = snapshot ? snapshot.mappings : localMappings;
+  const loaded = (!snapshot || snapshot.studio === studioId) && studioId !== null && saved?.studioId === studioId;
   const attempt = loaded ? saved.attempt : null;
-  const canOperate = loaded && canSettleCounter(session.role) && session.canUse("counter") && session.phase === "ready" && session.online;
+  const contextReady = !refreshing && loaded && session.phase === "ready" && session.online;
+  const canOperate = contextReady && canSettleCounter(session.role) && session.canUse("counter");
   const [allowSameKeyRetry, setAllowSameKeyRetry] = useState(false);
 
   useEffect(() => {
@@ -87,7 +96,7 @@ export function TabletCounterDesk({
   }, [studioId]);
 
   useEffect(() => {
-    if (!studioId) return;
+    if (!studioId || snapshot) return;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -114,7 +123,7 @@ export function TabletCounterDesk({
       }
     })();
     return () => controller.abort();
-  }, [studioId]);
+  }, [studioId, snapshot]);
 
   const row = useMemo<MenuMappingRow | null>(() => {
     const menu = findMenuSku(skuId);
@@ -126,13 +135,14 @@ export function TabletCounterDesk({
       skuName: menu.name,
       netWeightGrams: menu.netWeightGrams,
       unitLabel: menu.unitLabel,
-      priceMinor: menu.priceMinor,
-      mapped: Boolean(bound?.mapped && bound.internalSkuId),
+      priceMinor: bound?.priceMinor ?? 0,
+      mapped: Boolean(bound?.mapped && bound.internalSkuId && bound.netWeightGrams === menu.netWeightGrams && bound.unitLabel === menu.unitLabel),
       internalProductId: bound?.internalProductId ?? null,
       internalSkuId: bound?.internalSkuId ?? null,
     };
   }, [mappings, skuId]);
 
+  const displayPrice = counterDisplayPrice(skuId, mappings[skuId]);
   const readingGrams = reading.trim() === "" ? null : Number(reading);
   const weight = row
     ? assessBagWeight({
@@ -142,10 +152,20 @@ export function TabletCounterDesk({
         stable: source === "serial" ? stable : true,
       })
     : null;
+  const matchingLots = lots.filter(lot => !lot.isDemo && lot.skuId === row?.internalSkuId);
+  const saleLots = selectedLot ? matchingLots.filter(lot => lot.id === selectedLot) : matchingLots;
+  function selectSku(id: string) {
+    if (id === skuId) return;
+    setSelectedLot("");
+    setSkuId(id);
+    setReading("");
+    setSource(null);
+    setStable(false);
+  }
   const prepared = prepareCounterSettlement({
     row,
     quantityBags: quantity,
-    lots,
+    lots: saleLots,
     customerId,
     readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
     source,
@@ -259,7 +279,7 @@ export function TabletCounterDesk({
     const plan = prepareCounterSettlement({
       row,
       quantityBags: quantity,
-      lots,
+      lots: saleLots,
       customerId,
       readingGrams: Number.isFinite(readingGrams) ? readingGrams : null,
       source,
@@ -397,7 +417,7 @@ export function TabletCounterDesk({
     if (step === "done") {
       if (!remember({ ...current, phase: "settled" })) return;
       setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
-      router.refresh();
+      startRefresh(() => router.refresh());
       return;
     }
     if (step === "confirm") {
@@ -467,9 +487,12 @@ export function TabletCounterDesk({
     }
     if (!remember({ ...current, phase: "settled" })) return;
     setReceipt(`${productName} 已出库。收款：${COUNTER_PAYMENT_LABEL}。`);
-    router.refresh();
+    startRefresh(() => router.refresh());
   }
 
+  if (snapshot && session.studioId && session.studioId !== snapshot.studio) {
+    return <p role="alert">工作室已切换，请重新打开称重销售台。</p>;
+  }
   return (
     <div className="tablet-counter">
       <section className="border border-border bg-bg-elevated" aria-label="官方价目">
@@ -482,22 +505,22 @@ export function TabletCounterDesk({
         />
         {catalog.filter((sku) => !query || sku.productName.includes(query) || sku.skuName.includes(query)).map((sku) => {
           const selected = sku.mpSkuId === skuId;
-          const bound = mappings[sku.mpSkuId]?.mapped;
+          const binding = mappings[sku.mpSkuId];
+          const price = counterDisplayPrice(sku.mpSkuId, binding);
           return (
             <button
               key={sku.mpSkuId}
               type="button"
               className={selected ? "tablet-sku-row is-selected" : "tablet-sku-row"}
               aria-pressed={selected}
-              onClick={() => setSkuId(sku.mpSkuId)}
+              onClick={() => selectSku(sku.mpSkuId)}
             >
               <span>
                 {sku.productName}
                 <small> {sku.skuName}</small>
               </span>
               <span className="font-num tabular-nums">
-                {formatCnyMinor(sku.priceMinor)}
-                {bound ? "" : " · 待关联库存"}
+                {price !== null ? formatCnyMinor(price) : binding?.mapped ? "待核价" : "待关联库存"}
               </span>
             </button>
           );
@@ -511,7 +534,7 @@ export function TabletCounterDesk({
               key={sku.mpSkuId}
               type="button"
               className={sku.mpSkuId === skuId ? "tablet-button is-primary" : "tablet-button"}
-              onClick={() => setSkuId(sku.mpSkuId)}
+              onClick={() => selectSku(sku.mpSkuId)}
             >
               {sku.skuName}
             </button>
@@ -519,7 +542,7 @@ export function TabletCounterDesk({
         </div>
         {row ? (
           <p className="font-num text-2xl tabular-nums">
-            {formatCnyMinor(row.priceMinor * quantity)}
+            {displayPrice !== null ? formatCnyMinor(displayPrice * quantity) : "暂无有效报价"}
             <span className="ml-2 text-sm text-text-secondary">
               {quantity} {row.unitLabel} · 标称 {row.netWeightGrams} g
             </span>
@@ -530,9 +553,19 @@ export function TabletCounterDesk({
           <span className="font-num min-w-12 text-center text-xl tabular-nums">{quantity}</span>
           <button type="button" className="min-w-11 border border-border" onClick={() => setQuantity((value) => value + 1)} aria-label="增加袋数">+</button>
         </div>
-        <p>电子秤 {peripheralLabel(link)}。重量来源：{weightSourceLabel(source)}。{device}</p>
+        <label className="flex flex-col gap-1 text-sm">成品批次
+          <select className="border border-border bg-background px-2" value={selectedLot}
+            onChange={e => setSelectedLot(e.target.value)}>
+            <option value="">{matchingLots.length ? "自动选择足量批次" : "暂无可售批次"}</option>
+            {matchingLots.map(lot => <option key={lot.id} value={lot.id} disabled={lot.availableBags < quantity}>
+              {lot.lotCode} · 可售 {lot.availableBags} 袋
+            </option>)}
+          </select>
+        </label>
+        <p className="text-sm">{link === "manual" ? "电子秤未连接 · 手动录入" : `电子秤 ${peripheralLabel(link)} · ${weightSourceLabel(source)}`}</p>
+        {link !== "manual" && device !== "电子秤未连接" && <p className="text-sm">{device}</p>}
         <label className="flex flex-col gap-1 text-sm">
-          单袋重量（克）
+          单袋重量（克） · 可手动录入
           <input
             className="border border-border bg-background px-3 tabular-nums"
             inputMode="decimal"
@@ -551,7 +584,18 @@ export function TabletCounterDesk({
         </div>
       </section>
       <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">
-        {weight && !weight.ok ? <TabletAlert tone="warning" title="重量" body={weight.reason} /> : null}
+        {refreshing ? <p role="status">正在刷新库存与销售统计…</p> : snapshot && <p className="text-sm tabular-nums">今日新建并完成 {snapshot.today.orders} 单 · {snapshot.today.bags} 袋 · {formatCnyMinor(snapshot.today.salesMinor)}</p>}
+        <p className="text-xs text-text-secondary">标签打印机未连接，可手写标签或使用系统打印。</p>
+        {prepared.ok && !blocked && attempt?.phase !== "settled" && <details>
+          <summary className="cursor-pointer">标签预览</summary>
+          <div className="counter-print-label my-2 border border-border p-3">
+            <strong>{prepared.quote.productName}</strong>
+            <p>净含量 {prepared.quote.netWeightGrams} g · 批次 {prepared.lot.lotCode}</p>
+          </div>
+          <button type="button" className="tablet-button" onClick={() => window.print()}>系统打印单张标签</button>
+        </details>}
+        {session.phase === "loading" && <p role="status">正在核对工作室与结算权限…</p>}
+        {canOperate && displayPrice !== null && weight && !weight.ok ? <TabletAlert tone="warning" title="重量" body={weight.reason} /> : null}
         {mapError ? <TabletAlert tone="info" title="规格绑定" body={mapError} /> : null}
         {session.phase === "ready" && !session.canUse("counter") ? (
           <TabletAlert tone="info" title="套餐权限" body="当前工作室暂未开通门店结算，历史订单仍可查看。" />
@@ -587,7 +631,7 @@ export function TabletCounterDesk({
           </TabletButton>
         ) : null}
         {receipt ? <TabletAlert tone="info" title="出库已记录" body={receipt} /> : null}
-        {!prepared.ok && !blocked ? <p className="text-sm text-text-secondary">{prepared.reason}</p> : null}
+        {contextReady && session.canUse("counter") && !prepared.ok && !blocked ? <p className="text-sm text-text-secondary">{prepared.reason}</p> : null}
         <TabletButton
           tone="primary"
           busy={busy}
@@ -618,13 +662,14 @@ export function TabletCounterDesk({
           </button>
         ) : null}
         {attempt?.phase === "settled" ? (
-          <button type="button" className="border border-border" onClick={() => {
+          <button type="button" className="border border-border" disabled={refreshing} onClick={() => {
             if (remember(null)) {
               setReading("");
               setSource(null);
               setStable(false);
               setReceipt(null);
               setQuantity(1);
+              setSelectedLot("");
             }
           }}>下一单</button>
         ) : null}

@@ -59,3 +59,21 @@ it("discards even successful responses for a different studio", async () => {
     expect(await response.text()).not.toContain(otherStudio);
   }
 });
+
+it("preserves usage immediately after starting a trial with the legacy RPC", async () => {
+  const snapshot = { studioId, status: "trial", usage: { members: 1, memberLimit: 15 } };
+  backend.rpc.mockResolvedValueOnce({ data: { studioId, status: "trial" } })
+    .mockResolvedValueOnce({ data: snapshot });
+  const response = await trial(studioId);
+  expect(response.status).toBe(200);
+  expect((await response.json()).value).toEqual(snapshot);
+  expect(backend.rpc).toHaveBeenLastCalledWith("studio_membership_v1", { p_studio_id: studioId });
+});
+
+it("discards a mismatched refresh after the trial grant", async () => {
+  backend.rpc.mockResolvedValueOnce({ data: { studioId } })
+    .mockResolvedValueOnce({ data: { studioId: otherStudio, usage: { members: 2 } } });
+  const response = await trial(studioId);
+  expect(response.status).toBe(503);
+  expect(await response.text()).not.toContain(otherStudio);
+});

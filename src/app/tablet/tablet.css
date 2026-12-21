@@ -234,3 +234,10 @@
  .tablet-nav-link { font-size:.72rem; }
  .tablet-ops-panel { padding:.85rem; }
 }
+
+@media print {
+  body:has(details[open] .counter-print-label) * { visibility: hidden; }
+  body:has(details[open] .counter-print-label) .counter-print-label,
+  body:has(details[open] .counter-print-label) .counter-print-label * { visibility: visible; }
+  .counter-print-label { position: fixed; inset: 0 auto auto 0; background: white; color: black; }
+}

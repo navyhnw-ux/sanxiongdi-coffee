@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { CommercialRecords } from "@/components/billing/commercial-records";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { requestPrivateApi } from "@/lib/private-api-client";
 
 type Invoice = { id: string; amountFen: number; refundedFen: number };
-type Billing = { sandboxEnabled: boolean; hasMore: boolean; invoices: Invoice[] };
+type StripeEvent = { id: string; studio_id: string; invoice_id: string | null; event_type: string;
+  amount_paid: number | null; currency: string | null; outcome: string; recorded_at: string };
+type Billing = { sandboxEnabled: boolean; hasMore: boolean; invoices: Invoice[]; stripeEvents: StripeEvent[] | null };
+const stripeOutcome: Record<string, string> = { paid: "已核对", failed: "支付失败", reversed: "退款或争议",
+  review: "待核对", stale: "旧状态", ended: "订阅已结束" };
 const currency = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" });
 const money = (fen: number) => currency.format(fen / 100);
 
@@ -40,6 +45,20 @@ export default function PlatformBillingPage() {
       {error && <p role="alert">{error}</p>}
       {!ledger && !error && <p role="status">正在读取账单…</p>}
       {ledger && <>
+        <CommercialRecords />
+        <section className="grid gap-2 rounded-lg border border-border p-4 text-sm">
+          <h2 className="text-base font-semibold">Stripe 对账记录</h2>
+          <p>最近 50 条相关事件，异常优先。实际结算及退款金额须按发票号与 Stripe 核对。</p>
+          {ledger.stripeEvents === null ? <p role="status">Stripe 对账记录暂不可用。</p> :
+            ledger.stripeEvents.length === 0 ? <p>暂无 Stripe 记录。</p> :
+              <ul className="divide-y divide-border">
+                {ledger.stripeEvents.map(event => <li key={event.id} className="grid gap-1 break-all py-2">
+                  <span>{stripeOutcome[event.outcome] ?? "处理中"} · {event.event_type}
+                    {event.amount_paid !== null && event.currency === "cny" ? " · " + money(event.amount_paid) : ""}</span>
+                  <small>工作室 {event.studio_id} · 发票 {event.invoice_id ?? "未关联"} · 事件 {event.id}</small>
+                </li>)}
+              </ul>}
+        </section>
         <p>{ledger.sandboxEnabled ? "沙箱已启用。以下记录来自测试回调，在线支付未启用。" : "在线支付未启用。"}</p>
         {ledger.sandboxEnabled && ledger.invoices.length === 0 && <p>暂无测试账单。</p>}
         {ledger.invoices.length > 0 && <div className="overflow-x-auto">

@@ -38,3 +38,12 @@ describe("hosted gateway isolation", () => {
     }
   });
 });
+
+it("pins the isolated gateway to the commercial preview only", () => {
+  const ref = { VERCEL_GIT_COMMIT_REF: "codex/v1.2-commercial" };
+  const isolated = { MP_CLOUD_GATEWAY_URL: preview + path + "-v12" };
+  expect(resolveMpGateway({ ...qa, ...ref, ...isolated })).toBe(isolated.MP_CLOUD_GATEWAY_URL);
+  expect(resolveMpGateway({ ...qa, ...isolated })).toBeNull();
+  expect(resolveMpGateway({ ...prod, ...ref, ...isolated })).toBeNull();
+  expect(resolveMpGateway({ ...qa, ...ref })).toBeNull();
+});

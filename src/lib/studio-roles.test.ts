@@ -23,3 +23,8 @@ describe("studio role gates", () => {
     expect(LOCAL_ROAST_API_ENFORCES_ROLE).toBe(false);
   });
 });
+
+it("sales cannot write the general ledger or read recipes", () => {
+  expect(canWriteBusiness("sales")).toBe(false);
+  expect(canReadRecipeDetails("sales")).toBe(false);
+});
