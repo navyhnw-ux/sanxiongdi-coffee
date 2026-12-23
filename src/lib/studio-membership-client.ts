@@ -1,22 +1,5 @@
-import type { StudioRole } from "@/lib/studio-roles";
-
-export type StudioMembership = {
-  studioId: string;
-  studioName: string | null;
-  role: StudioRole;
-  plan: "free" | "professional" | "business";
-  status: "free" | "trial" | "active" | "internal" | "expired";
-  endsAt: string | null;
-  trialAvailable: boolean;
-  trialDays: number;
-  capabilities: {
-    coreWrite: boolean;
-    counter: boolean;
-    storefront: boolean;
-    historyRead: boolean;
-    basicExport: boolean;
-  };
-};
+import type { StudioMembership } from "@/lib/studio-membership";
+export type { StudioMembership } from "@/lib/studio-membership";
 
 type MembershipResult =
   | { ok: true; value: StudioMembership }

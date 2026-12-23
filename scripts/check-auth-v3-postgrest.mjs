@@ -122,11 +122,13 @@ execFileSync("docker", ["exec", container, "psql", "-Xq", "-v", "ON_ERROR_STOP=1
   "-c", `update private.studio_trials set starts_at=now()-interval '16 days', ends_at=now()-interval '2 days' where studio_id='${studio}'`]);
 const expired = await readMembership();
 assert.equal(expired.status, "expired");
+assert.equal(expired.plan, "free");
+assert.equal(expired.capabilities.coreWrite, true);
 assert.equal(expired.capabilities.historyRead, true);
 assert.equal(expired.capabilities.basicExport, true);
 assert.equal(expired.capabilities.counter, false);
 assert.equal((await startTrial()).ok, false);
-assert.equal((await rpc(owner, "r82_create_order_draft", { p_studio_id: studio, p_payload: {} })).data?.message, "ENTITLEMENT_REQUIRED");
+assert.equal(expired.capabilities.storefront, false);
 
 const applyInternal = (who) => rpc(who, "platform_membership_v1", {
   p_action: "grant", p_payload: { studioId: studio, source: "internal", plan: "business" },
@@ -137,4 +139,4 @@ const internal = await readMembership();
 assert.equal(internal.status, "internal");
 assert.equal(internal.capabilities.storefront, true);
 assert.equal(internal.role, "owner");
-console.log("PASS actual Free → one-time trial → expired read/export and write denial → authorized internal Business.");
+console.log("PASS actual Free → one-time trial → expired Free fallback with paid capabilities denied → authorized internal Business.");
