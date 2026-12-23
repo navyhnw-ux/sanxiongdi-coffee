@@ -5,7 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export async function POST(request: NextRequest) {
-  if (!isSameOriginMutation(request)) return new NextResponse("Forbidden", { status: 403 });
+  if (!isSameOriginMutation(request)) return new NextResponse("无法确认请求来源，请返回原页面并刷新后重试。", { status: 403 });
   const origin = request.headers.get("origin")!;
   const login = new URL("/login", origin);
   const type = request.headers.get("content-type") ?? "";
@@ -24,6 +24,9 @@ export async function POST(request: NextRequest) {
     }
   }
   await clearActiveStudioCookie();
+  if (request.headers.get("accept") === "application/json") {
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   return NextResponse.redirect(login, { status: 303, headers: { "Referrer-Policy": "no-referrer" } });
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, Suspense, useRef, useState } from "react";
+import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -20,7 +20,6 @@ const DEMO_ERROR_MESSAGES: Record<string, string> = {
 };
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeLoginDestination(searchParams.get("next"));
   const invite = loginInviteDestination(searchParams.get("invite"), next);
@@ -50,6 +49,14 @@ function LoginForm() {
   const [password, setPassword] = useState(
     demoError && demoErrorKey !== "expired_magic" ? "wrong-password" : "",
   );
+  const [pendingEmail, setPendingEmail] = useState("");
+  const awaitingVerification = Boolean(pendingEmail && pendingEmail === email.trim().toLowerCase());
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = window.setTimeout(() => setSeconds((n) => Math.max(n - 1, 0)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [seconds]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(
     invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null,
@@ -67,6 +74,41 @@ function LoginForm() {
     setShowPassword(false);
   }
 
+  function verificationUrl() {
+    return `${window.location.origin}/auth/verify?next=${encodeURIComponent(destination)}`;
+  }
+
+  function checkInbox(address: string) {
+    setPendingEmail(address);
+    setSeconds(60);
+    setPassword("");
+    setMessage("请查看邮箱，点击验证链接。若已注册，请直接登录。验证后如未自动返回，请在此登录。");
+  }
+
+  async function resendVerification() {
+    if (submission.current || !pendingEmail || seconds) return;
+    submission.current = true;
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { error: failure } = await createBrowserSupabaseClient().auth.resend({
+        type: "signup", email: pendingEmail, options: { emailRedirectTo: verificationUrl() },
+      });
+      if (failure && !["user_already_exists", "email_exists", "user_not_found"].includes(failure.code ?? "")) {
+        setError(authMessage(failure.message, "暂时无法重新发送验证邮件，请稍后再试。"));
+        setSeconds(60);
+        return;
+      }
+      checkInbox(pendingEmail);
+    } catch {
+      setError("网络连接异常，请稍后重新发送。");
+    } finally {
+      submission.current = false;
+      setLoading(false);
+    }
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (submission.current) return;
@@ -78,7 +120,7 @@ function LoginForm() {
       return;
     }
 
-    const trimmed = email.trim();
+    const trimmed = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setError("请输入有效的邮箱地址");
       return;
@@ -90,20 +132,28 @@ function LoginForm() {
       const supabase = createBrowserSupabaseClient();
 
       if (mode === "register") {
+        if (pendingEmail === trimmed) {
+          setError("请先查收验证邮件，或选择重新发送。");
+          return;
+        }
         if (password.length < 12) {
           setError("请使用至少 12 个字符的密码。");
           return;
         }
-        const { error: signupError } = await supabase.auth.signUp({
+        const { data: signup, error: signupError } = await supabase.auth.signUp({
           email: trimmed,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/verify?next=${encodeURIComponent(destination)}` },
+          options: { emailRedirectTo: verificationUrl() },
         });
         if (signupError && !["user_already_exists", "email_exists"].includes(signupError.code ?? "")) {
           setError(authMessage(signupError.message));
           return;
         }
-        setMessage("请查看邮箱。如果此邮箱可以注册，我们会发送验证链接。已有账号可以直接登录。");
+        if (signup?.session && signup.user?.email_confirmed_at) {
+          window.location.replace(destination);
+          return;
+        }
+        checkInbox(trimmed);
         return;
       }
 
@@ -150,13 +200,15 @@ function LoginForm() {
         password,
       });
       if (signError) {
+        if (signError.code === "email_not_confirmed" || /email not confirmed/i.test(signError.message)) {
+          setPendingEmail(trimmed);
+        }
         setError(authMessage(signError.message));
         return;
       }
-      router.replace(destination);
-      router.refresh();
+      window.location.replace(destination);
     } catch (err) {
-      setError(authMessage(err instanceof Error ? err.message : "登录失败"));
+      setError(authMessage(err instanceof Error ? err.message : "登录失败", mode === "register" ? "注册暂不可用，请稍后再试。" : undefined));
     } finally {
       submission.current = false;
       setLoading(false);
@@ -177,7 +229,7 @@ function LoginForm() {
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {configured
             ? invite
-              ? "登录后将加入受邀工作室。"
+              ? "请使用受邀邮箱。验证并登录后，点击「接受邀请」进入工作室，无需另行申请。"
               : "登录后电脑与手机共享同一套台账。"
             : demoError
               ? "登录遇到问题，请根据下方提示处理。"
@@ -248,14 +300,21 @@ function LoginForm() {
                 autoComplete="email"
                 inputMode="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                disabled={loading}
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(null);
+                  setMessage(null);
+                }}
                 placeholder="you@studio.example"
                 required
                 className="min-h-11 rounded-md border border-border-strong bg-bg-elevated px-3 text-sm text-foreground placeholder:text-text-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
               />
             </label>
 
-            {mode === "password" || mode === "register" ? (
+            {mode === "password" || (mode === "register" && !awaitingVerification) ? (
               <div className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
                 <div className="flex items-center justify-between">
                   <label htmlFor="login-password">密码</label>
@@ -268,7 +327,9 @@ function LoginForm() {
                     {showPassword ? "隐藏密码" : "显示密码"}
                   </button>
                 </div>
+                {mode === "register" && <p className="text-xs font-normal text-text-secondary">至少 12 个字符，建议混合使用字母、数字和符号。</p>}
                 <input
+                  disabled={loading}
                   id="login-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete={mode === "register" ? "new-password" : "current-password"}
@@ -298,6 +359,18 @@ function LoginForm() {
               </p>
             ) : null}
 
+            {awaitingVerification && (mode === "password" || mode === "register") && (
+              <button type="button" className="min-h-11 rounded-md border px-3 text-sm disabled:opacity-60"
+                disabled={loading || seconds > 0} onClick={() => void resendVerification()}>
+                {seconds > 0 ? `${seconds} 秒后可重发验证邮件` : "重新发送验证邮件"}
+              </button>
+            )}
+            {mode === "register" && awaitingVerification ? (
+              <button type="button" className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full")}
+                disabled={loading} onClick={() => switchMode("password")}>
+                已完成验证，去登录
+              </button>
+            ) : (
             <button
               type="submit"
               disabled={loading}
@@ -314,6 +387,7 @@ function LoginForm() {
                     ? "发送登录链接"
                     : mode === "register" ? "发送验证邮件" : "登录"}
             </button>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               {mode === "forgot" || mode === "register" ? (

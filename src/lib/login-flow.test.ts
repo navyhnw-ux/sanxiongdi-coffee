@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authMessage, loginHref, loginInviteDestination, safeLoginDestination } from "./login-flow";
+import { inviteLoginHref, pastedInvitePath, authMessage, loginHref, loginInviteDestination, safeLoginDestination } from "./login-flow";
 
 describe("shared Web and iPad login routes", () => {
   it("returns users to the requested workspace, tablet lane or invite", () => {
@@ -47,5 +47,25 @@ describe("shared Web and iPad login routes", () => {
     expect(authMessage("otp_expired")).toContain("过期");
     expect(authMessage("email rate limit exceeded")).toContain("频繁");
     expect(authMessage("Server trace private-identifier")).not.toContain("private-identifier");
+  });
+});
+
+describe("invited users changing accounts", () => {
+  const token = "b".repeat(43);
+  const origin = "https://app.example.test";
+  const invite = "/invite/accept?token=" + token;
+  it.each(["register", "password"] as const)("keeps the invite in %s mode", (mode) => {
+    const url = new URL(inviteLoginHref(token, mode), origin);
+    expect(url.pathname).toBe("/login");
+    expect(url.searchParams.get("mode")).toBe(mode);
+    expect(loginInviteDestination(url.searchParams.get("invite"))).toBe(invite);
+    expect(inviteLoginHref("bad", mode)).toBe("/login");
+  });
+  it("only imports a single same-origin invitation and drops unrelated parameters", () => {
+    expect(pastedInvitePath(origin + invite + "&next=discard", origin)).toBe(invite);
+    for (const bad of ["https://elsewhere.test" + invite, origin + invite + "&token=" + token,
+      origin + "/auth/logout?token=" + token, origin + invite + "extra", "invalid"]) {
+      expect(pastedInvitePath(bad, origin)).toBeNull();
+    }
   });
 });

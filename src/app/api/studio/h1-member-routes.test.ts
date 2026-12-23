@@ -250,6 +250,27 @@ describe("成员 PATCH（mock Supabase，非真实后端）", () => {
 });
 
 describe("邀请接受与撤销（mock Supabase，非真实后端）", () => {
+  it("管理邀请只提交令牌摘要，不接受客户端伪造的角色或工作室", async () => {
+    enqueue("accept_studio_invite", {
+      data: { ok: true, studioId: STUDIO, role: "manager" }, error: null,
+    });
+    const response = await acceptInvite(jsonRequest("http://fixture.local/api/studio/invites/accept", "POST", {
+      token: "m".repeat(43), action: "accept", role: "owner", platformAdmin: true, studioId: INVITE,
+    }));
+    expect((await response.json()).value).toEqual({ message: "已加入工作室", studioId: STUDIO, role: "manager" });
+    expect(state.ops.find((op) => op.table === "accept_studio_invite" && op.payload)?.payload)
+      .toEqual({ p_token_hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
+  });
+
+  it("未验证邮箱无法接受管理邀请", async () => {
+    state.user = { id: "pending" };
+    const response = await acceptInvite(jsonRequest("http://fixture.local/api/studio/invites/accept", "POST", {
+      token: "m".repeat(43),
+    }));
+    expect(response.status).toBe(403);
+    expect(state.ops).toEqual([]);
+  });
+
   it("接受邀请回传 RPC 实际角色", async () => {
     enqueue("accept_studio_invite", {
       data: { ok: true, studioId: STUDIO, role: "owner" },

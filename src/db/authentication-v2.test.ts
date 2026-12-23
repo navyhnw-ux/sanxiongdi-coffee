@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const actors = {
+  manager: "10000000-0000-4000-8000-000000000005",
   owner: "10000000-0000-4000-8000-000000000001",
   member: "10000000-0000-4000-8000-000000000002",
   outsider: "10000000-0000-4000-8000-000000000003",
@@ -219,6 +220,21 @@ describe("Authentication V2 migration (local Postgres-compatible engine)", () =>
       JSON.stringify({ studioId: studio, source: "internal", plan: "business" }),
     ]);
     await expect(as("admin", "select studio_membership_v1($1)", [studio])).rejects.toThrow(/FORBIDDEN/);
+
+    // After the transfer above, "member" is the studio owner.
+    const managerInvite = "f".repeat(64);
+    await as("member", `insert into studio_invites(studio_id,email,role,token_hash,expires_at,invited_by)
+      values ($1,'manager@example.test','manager',$2,now() + interval '1 day',$3)`, [studio, managerInvite, actors.member]);
+    const accepted = await as("manager", "select accept_studio_invite($1) as result", [managerInvite]);
+    expect(accepted.rows).toEqual([{ result: { ok: true, studioId: studio, role: "manager" } }]);
+    const access = await as("manager", "select studio_membership_v1($1) as value", [studio]);
+    expect(access.rows[0]).toMatchObject({ value: { role: "manager", status: "internal",
+      capabilities: { coreWrite: true, counter: true, storefront: true, historyRead: true, basicExport: true } } });
+    await as("manager", "insert into inventory_documents(studio_id) values($1)", [studio]);
+    await expect(as("manager", "select platform_manage_v2('users')")).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("manager", "select platform_membership_v1('config','{}'::jsonb)")).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("manager", "select manage_studio_v2($1,'archive')", [studio])).rejects.toThrow(/FORBIDDEN/);
+    await expect(as("manager", "select studio_membership_v1($1)", [secondStudio])).rejects.toThrow(/FORBIDDEN/);
     await db.query("insert into studio_members(studio_id,user_id,role) values($1,$2,'viewer')", [studio, actors.outsider]);
     const member = await as("outsider", "select studio_membership_v1($1) as value", [studio]);
     expect(member.rows[0]).toMatchObject({ value: { role: "viewer", status: "internal", trialDays: 21 } });
