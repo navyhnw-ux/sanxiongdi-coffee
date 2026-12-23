@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { StudioApplications } from "@/components/settings/studio-applications";
+import { pastedInvitePath } from "@/lib/login-flow";
 import { identityRequest } from "@/lib/identity-client";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -21,6 +22,7 @@ export default function AccountPage() {
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [inviteError, setInviteError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -82,6 +84,26 @@ export default function AccountPage() {
               <Link className="underline" href="/welcome">查看入门与邀请说明</Link>
               {account.platformAdmin && <Link className="underline" href="/platform">平台管理</Link>}
             </div>
+            <details className="border-t pt-3" open={!account.activeStudioId}>
+              <summary className="cursor-pointer font-medium">使用邀请链接加入工作室</summary>
+              <form className="mt-3 grid gap-2" onSubmit={(event) => {
+                event.preventDefault();
+                const link = new FormData(event.currentTarget).get("invite");
+                const path = pastedInvitePath(String(link ?? ""), window.location.origin);
+                if (!path) {
+                  setInviteError("请粘贴本站完整的工作室邀请链接。");
+                  return;
+                }
+                window.location.replace(path);
+              }}>
+                <p className="text-sm text-text-secondary">请确认登录邮箱与受邀邮箱一致。加入已有工作室无需申请入驻。</p>
+                <input type="url" name="invite" aria-label="工作室邀请链接" required autoComplete="off"
+                  placeholder="粘贴完整邀请链接" className="min-h-11 min-w-0 w-full rounded-md border px-3"
+                  onChange={() => setInviteError("")} />
+                {inviteError && <p role="alert" className="text-sm text-status-hold">{inviteError}</p>}
+                <Button type="submit" variant="outline">查看邀请</Button>
+              </form>
+            </details>
             {account.activeStudioId && account.activeStudioId !== account.defaultStudioId && (
               <Button type="button" variant="outline" disabled={busy} onClick={() => void run(async () => {
                 await identityRequest({ action: "default", id: account.activeStudioId });

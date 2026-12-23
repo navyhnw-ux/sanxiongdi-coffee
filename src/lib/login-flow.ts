@@ -40,3 +40,32 @@ export function authMessage(raw: string, fallback = "登录暂不可用，请稍
   if (/password should be|weak.password/.test(message)) return "新密码不符合要求，请尝试更长且不易猜到的密码";
   return fallback;
 }
+
+export function inviteLoginHref(token: string, mode: "password" | "register") {
+  if (!loginInviteDestination(token)) return "/login";
+  return "/login?" + new URLSearchParams({ invite: token, mode }).toString();
+}
+
+export function pastedInvitePath(value: string, origin: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    if (url.origin !== origin || url.username || url.password || url.pathname !== "/invite/accept" ||
+        url.searchParams.getAll("token").length !== 1) return null;
+    return loginInviteDestination(url.searchParams.get("token"));
+  } catch {
+    return null;
+  }
+}
+
+// A form POST from the private invitation page may carry Origin: null.
+// Use a same-origin fetch and never forward the invitation or follow redirects.
+export async function leaveInvitationAccount() {
+  const response = await fetch("/auth/logout", {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    credentials: "same-origin",
+    referrerPolicy: "origin",
+    redirect: "error",
+  });
+  if (!response.ok || !(await response.json()).ok) throw new Error("LOGOUT_FAILED");
+}

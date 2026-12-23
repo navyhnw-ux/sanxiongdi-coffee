@@ -96,7 +96,9 @@ export async function middleware(request: NextRequest) {
   function nextResponse() {
     const next = NextResponse.next({ request: { headers: requestHeaders } });
     if (pathname === "/login" || pathname.startsWith("/invite/") || pathname.startsWith("/auth/")) {
-      next.headers.set("Referrer-Policy", "no-referrer");
+      // The verification form needs a real Origin. Never include query tokens in Referer.
+      next.headers.set("Referrer-Policy", pathname === "/auth/verify" ? "origin" : "no-referrer");
+      next.headers.set("Cache-Control", "private, no-store");
     }
     return next;
   }
@@ -115,6 +117,7 @@ export async function middleware(request: NextRequest) {
           for (const { name, value } of cookiesToSet) {
             request.cookies.set(name, value);
           }
+          requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
           response = nextResponse();
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
@@ -124,9 +127,17 @@ export async function middleware(request: NextRequest) {
     },
   );
 
+  function redirectWithSession(url: URL) {
+    const redirect = NextResponse.redirect(url);
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    redirect.headers.set("Referrer-Policy", "no-referrer");
+    redirect.headers.set("Cache-Control", "private, no-store");
+    return redirect;
+  }
+
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
   if (!user && !isPublicPath(pathname) && !pathname.startsWith("/_next")) {
     if (pathname.startsWith("/api/")) {
@@ -142,7 +153,7 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", safeLoginDestination(pathname + request.nextUrl.search));
-    return NextResponse.redirect(url);
+    return redirectWithSession(url);
   }
 
   if (user && pathname === "/login") {
@@ -150,12 +161,12 @@ export async function middleware(request: NextRequest) {
       request.nextUrl.searchParams.get("invite"),
       request.nextUrl.searchParams.get("next") ?? undefined,
     );
-    if (invite) return NextResponse.redirect(new URL(invite, request.url));
+    if (invite) return redirectWithSession(new URL(invite, request.url));
     const destination = loggedInLoginDestination(request.nextUrl.searchParams.get("next"));
     const url = request.nextUrl.clone();
     url.pathname = destination.pathname;
     url.search = destination.search;
-    return NextResponse.redirect(url);
+    return redirectWithSession(url);
   }
 
   return response;

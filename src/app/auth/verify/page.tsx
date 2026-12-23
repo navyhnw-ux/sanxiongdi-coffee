@@ -14,7 +14,7 @@ async function verifyEmail(form: FormData) {
     redirect(retry);
   }
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.auth.verifyOtp({ token_hash: hash, type: "email" });
+  const { error } = await supabase.auth.verifyOtp({ token_hash: hash, type: "email" }).catch(() => ({ error: true }));
   if (error) redirect(retry);
   redirect(next);
 }
@@ -40,7 +40,7 @@ export default async function VerifyEmailPage({ searchParams }: {
             <button className="min-h-11 rounded bg-primary px-4 text-text-on-primary">确认邮箱</button>
           </form>
         ) : (
-          <p role="alert">验证链接已过期、已使用或无效。请返回登录或重新注册。</p>
+          <p role="alert">验证链接已过期、已使用或无效。请返回登录。若邮箱尚未验证，可在登录页重新发送验证邮件。</p>
         )}
         <Link className="underline" href={`/login?next=${encodeURIComponent(next)}`}>返回登录</Link>
       </section>
