@@ -2,6 +2,8 @@ import Link from "next/link";
 import { advertisedPriceMinor, COMMERCIAL_PLANS } from "@/domain/billing/commercial-plans";
 import { checkoutSelection } from "@/domain/billing/checkout-selection";
 import { buttonVariants } from "@/components/ui/button";
+import { NowpayOfferCheck } from "@/components/billing/nowpay-offer-check";
+import { nowpayQueryConfig } from "@/services/billing/nowpay-probe";
 import { verifiedActiveStudio } from "@/lib/studio-auth-v3";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +38,8 @@ export default async function PurchasePreparationPage({ searchParams }: { search
       </div>
       {plan === "business" && period === "yearly" && <p className="text-sm text-text-secondary">商业版年付档位尚待收款平台核验。</p>}
     </div>
+    {owner && nowpayQueryConfig() && <NowpayOfferCheck key={auth.active.studioId + ":" + plan + ":" + period}
+      plan={plan} period={period} studio={auth.active.studioId} />}
     <div className="flex flex-wrap gap-3">
       <Link href={auth.ok ? "/settings/studio/membership" : "/settings/studio/select"} className={buttonVariants()}>{auth.ok ? "查看当前会员权益" : "选择工作室"}</Link>
       <Link href="/pricing" className={buttonVariants({variant:"outline"})}>更换套餐</Link>
