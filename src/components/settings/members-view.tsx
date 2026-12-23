@@ -224,7 +224,13 @@ export function MembersView() {
       ) : null}
 
       {lastInvite && <section aria-label="最新邀请链接" className="grid gap-2 border bg-bg-elevated p-3 text-sm">
-        <p role="status">{lastInvite.delivery === "sent" ? "邀请邮件已发送。" : "邀请已创建，邮件未发送。请复制链接，或从邀请列表重新发送。"}</p>
+        <p role="status">
+          {lastInvite.delivery === "sent"
+            ? "邮件服务已接收邀请。若对方未收到，请复制下方链接私发给对方。"
+            : lastInvite.delivery === "unconfigured"
+              ? "邀请已创建，邮件服务尚未配置。请复制链接私发给对方。"
+              : "邀请已创建，未能确认邮件发送成功。请复制链接私发给对方。"}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="邀请链接" readOnly value={lastInvite.link} className="min-h-10 w-full max-w-lg rounded border bg-background px-2" />
           <button type="button" className={buttonVariants({ variant: "outline", size: "sm" })} onClick={() => void copyLastInvite()}>复制链接</button>
@@ -345,6 +351,9 @@ export function MembersView() {
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-foreground">待接受邀请</h2>
+        {manage && invites.length > 0 && (
+          <p className="text-sm text-text-secondary">重新发送会生成新链接，旧链接随即失效。</p>
+        )}
         {invites.length === 0 ? (
           <EmptyState title="暂无待处理邀请" />
         ) : (
@@ -409,7 +418,7 @@ export function MembersView() {
           >
             <h3 className="text-base font-semibold text-foreground">邀请成员</h3>
             <p className="mt-1 text-xs text-text-tertiary">
-              邮件发送后仍可复制链接。投递失败时可重新发送。
+              创建后可复制链接。请对方用受邀邮箱注册或登录，再打开链接。
             </p>
             <label className="mt-4 flex flex-col gap-1.5 text-sm font-semibold">
               邮箱
