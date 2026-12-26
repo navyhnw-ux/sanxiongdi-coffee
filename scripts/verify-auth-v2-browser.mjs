@@ -81,7 +81,9 @@ async function api(page, route, payload) {
     const replay = await browser.newPage();
     await replay.goto(actor.link.href);
     await replay.getByRole("button", { name: "确认邮箱" }).click();
-    await replay.getByRole("alert").filter({ hasText: "已过期、已使用或无效" }).waitFor();
+    await replay.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("mode") === "password");
+    await replay.getByRole("status").filter({ hasText: "密码登录" }).waitFor();
+    await replay.getByLabel("密码", { exact: true }).waitFor();
     await replay.close();
     await actor.page.getByLabel("新工作室名称").fill(workspace);
     await actor.page.getByRole("button", { name: "创建工作室" }).click();

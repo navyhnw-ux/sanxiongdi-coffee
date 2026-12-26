@@ -34,7 +34,8 @@ export function authMessage(raw: string, fallback = "登录暂不可用，请稍
   const message = raw.toLowerCase();
   if (/invalid login|invalid credentials/.test(message)) return "邮箱或密码不正确";
   if (/email not confirmed|email_not_confirmed/.test(message)) return "邮箱尚未确认，请查收确认邮件";
-  if (/otp.expired|magic link|token has expired|flow state|session.*missing/.test(message)) return "链接已过期或无法使用，请重新发送";
+  if (/otp.expired|token has expired/.test(message)) return "邮件链接已过期或已使用。请先用密码登录，若邮箱尚未验证，可再发送验证邮件。";
+  if (/magic link|flow state|session.*missing|code.verifier|pkce/.test(message)) return "此浏览器无法自动登录，请使用注册时设置的密码继续。";
   if (/rate limit|too many|over_email_send_rate_limit/.test(message)) return "尝试过于频繁，请稍后再试";
   if (/network|fetch|timeout/.test(message)) return "网络连接异常，请检查连接后重试";
   if (/password should be|weak.password/.test(message)) return "新密码不符合要求，请尝试更长且不易猜到的密码";
@@ -68,4 +69,25 @@ export async function leaveInvitationAccount() {
     redirect: "error",
   });
   if (!response.ok || !(await response.json()).ok) throw new Error("LOGOUT_FAILED");
+}
+
+export type EmailReturn = "password" | "link" | "unavailable";
+
+export function emailReturnReason(code?: string, status?: number): EmailReturn {
+  if (code === "otp_expired") return "link";
+  if (status === 0 || status === 429 || (status !== undefined && status >= 500)) return "unavailable";
+  // A missing PKCE verifier or a spent authorization code says nothing about
+  // whether the email address has already been confirmed.
+  return "password";
+}
+
+export function emailLoginPath(next: string, reason: EmailReturn) {
+  return loginHref(next, "password") + "&email_return=" + reason;
+}
+
+export function emailReturnMessage(reason: string | null): string | null {
+  if (reason === "password") return "此浏览器未能自动登录。请用注册邮箱和密码登录，无需重新注册。";
+  if (reason === "link") return "这封邮件的链接已过期或已使用。请先用密码登录，若邮箱尚未验证，可再发送验证邮件。";
+  if (reason === "unavailable") return "验证服务暂时不可用。请稍后用密码登录，或在原浏览器重试。";
+  return null;
 }
