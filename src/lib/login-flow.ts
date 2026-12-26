@@ -24,7 +24,7 @@ export function loginInviteDestination(invite: string | null, next?: string): st
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? `/invite/accept?token=${token}` : null;
 }
 
-export function loginHref(destination: string, mode?: "password" | "magic" | "forgot") {
+export function loginHref(destination: string, mode?: "password" | "magic" | "forgot" | "verify") {
   const query = new URLSearchParams({ next: safeLoginDestination(destination) });
   if (mode) query.set("mode", mode);
   return `/login?${query}`;
@@ -90,4 +90,36 @@ export function emailReturnMessage(reason: string | null): string | null {
   if (reason === "link") return "这封邮件的链接已过期或已使用。请先用密码登录，若邮箱尚未验证，可再发送验证邮件。";
   if (reason === "unavailable") return "验证服务暂时不可用。请稍后用密码登录，或在原浏览器重试。";
   return null;
+}
+
+export function parseEmailOtp(value: string): string | null {
+  const token = value.trim();
+  return /^[0-9]{6}$/.test(token) ? token : null;
+}
+
+export function signupOtpError(code?: string, status?: number): string {
+  if (status === 429 || code === "over_request_rate_limit" || code === "over_email_send_rate_limit") {
+    return "验证尝试过于频繁，请稍后再试。";
+  }
+  if (status === 0 || (status !== undefined && status >= 500)) {
+    return "验证服务暂时不可用，请稍后重试。";
+  }
+  if (code === "otp_expired" || code === "validation_failed") {
+    return "验证码错误、已使用或过期。请使用最新验证码，或在已验证时直接用密码登录。";
+  }
+  return "暂时无法验证此邮箱。请核对邮箱和最新验证码，或使用密码登录。";
+}
+
+// The template starts at SiteURL and carries the provider-validated RedirectTo.
+// Only extract the local destination, never navigate to the supplied absolute URL.
+export function verificationDestination(next: unknown, redirectTo: unknown): string {
+  if (typeof next === "string") return safeLoginDestination(next);
+  if (typeof redirectTo !== "string") return "/";
+  try {
+    const url = new URL(redirectTo);
+    if (!["http:", "https:"].includes(url.protocol) || url.pathname !== "/auth/verify") return "/";
+    return safeLoginDestination(url.searchParams.get("next"));
+  } catch {
+    return "/";
+  }
 }
