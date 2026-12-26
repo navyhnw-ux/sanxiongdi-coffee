@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteLoginHref, pastedInvitePath, authMessage, loginHref, loginInviteDestination, safeLoginDestination } from "./login-flow";
+import { parseEmailOtp, signupOtpError, verificationDestination, inviteLoginHref, pastedInvitePath, authMessage, loginHref, loginInviteDestination, safeLoginDestination } from "./login-flow";
 
 describe("shared Web and iPad login routes", () => {
   it("returns users to the requested workspace, tablet lane or invite", () => {
@@ -67,5 +67,29 @@ describe("invited users changing accounts", () => {
       origin + "/auth/logout?token=" + token, origin + invite + "extra", "invalid"]) {
       expect(pastedInvitePath(bad, origin)).toBeNull();
     }
+  });
+});
+
+describe("signup email verification with link or code", () => {
+  it("validates six digits without converting leading zeroes", () => {
+    expect(parseEmailOtp(" 012345 ")).toBe("012345");
+    for (const invalid of ["12345", "1234567", "12 345", "1e2345", "１２３４５６", ""]) {
+      expect(parseEmailOtp(invalid)).toBeNull();
+    }
+  });
+  it("keeps a nested invitation in the provider redirect", () => {
+    const invite = "/invite/accept?token=" + "b".repeat(43);
+    const url = "https://app.example.test/auth/verify?next=" + encodeURIComponent(invite);
+    expect(verificationDestination(undefined, url)).toBe(invite);
+    expect(verificationDestination("/tablet", url)).toBe("/tablet");
+    expect(new URL(loginHref(invite, "verify"), "https://app.example.test").searchParams.get("next")).toBe(invite);
+  });
+  it.each(["https://other.example/auth/verify?next=https://evil.example", "https://other.example/auth/verify?next=%2F%2Fevil.example", "https://other.example/wrong?next=/inventory", "not a URL", "javascript:alert(1)", "https://other.example/auth/verify?next=/auth/logout"])("rejects unsafe nested redirect: %s", (value) => {
+    expect(verificationDestination(undefined, value)).toBe("/");
+  });
+  it("explains retry, expiry and service failure without leaking provider data", () => {
+    expect(signupOtpError("otp_expired", 403)).toContain("过期");
+    expect(signupOtpError("over_request_rate_limit", 429)).toContain("频繁");
+    expect(signupOtpError(undefined, 503)).toContain("暂时不可用");
   });
 });

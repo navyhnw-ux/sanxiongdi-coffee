@@ -20,7 +20,7 @@ if (output) mkdirSync(output, { recursive: true });
 const testPassword = `Local fixture ${randomUUID()} A9!`;
 const suffix = Date.now().toString(36);
 
-async function confirmationLink(email) {
+async function confirmationEmail(email) {
   for (let attempt = 0; attempt < 60; attempt++) {
     const results = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent("to:" + email)}`).then((r) => r.json());
     for (const message of results.messages ?? []) {
@@ -30,7 +30,9 @@ async function confirmationLink(email) {
       if (link) {
         const parsed = new URL(link);
         assert.equal(parsed.origin, origin);
-        return parsed.href;
+        const otp = String(body.HTML ?? "").match(/id="signup-otp"[^>]*>\s*([0-9]{6})\s*<\/p>/)?.[1];
+        assert.ok(otp, "Signup email contains a six-digit code.");
+        return { link: parsed.href, otp };
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -54,7 +56,7 @@ async function ok(page, path, body, method) {
   return result.data.value;
 }
 
-async function signup(browser, email, invite) {
+async function signup(browser, email, invite, viaOtp = false) {
   const page = await browser.newPage();
   const search = new URLSearchParams({ mode: "register" });
   if (invite) search.set("invite", invite);
@@ -64,8 +66,27 @@ async function signup(browser, email, invite) {
   await page.getByRole("button", { name: "发送验证邮件" }).click();
   await page.getByRole("status").filter({ hasText: "请查看邮箱" }).waitFor();
   assert.equal((await call(page, "/api/orders")).status, 401);
+  const { link, otp } = await confirmationEmail(email);
+  // A mail scanner may open the link in an unrelated browser. GET must not consume it.
+  const scanner = await browser.newPage();
+  await scanner.goto(link);
+  await scanner.getByRole("button", { name: "确认邮箱" }).waitFor();
+  assert.equal((await call(scanner, "/api/orders")).status, 401);
+  await scanner.close();
+  if (viaOtp) {
+    const wrong = otp === "000000" ? "000001" : "000000";
+    await page.getByLabel("邮箱验证码").fill(wrong);
+    await page.getByRole("button", { name: "验证并登录" }).click();
+    await page.getByRole("alert").filter({ hasText: /验证码错误|暂时无法验证/ }).waitFor();
+    assert.equal((await call(page, "/api/orders")).status, 401);
+    await page.getByLabel("邮箱验证码").fill(otp);
+    await page.getByRole("button", { name: "验证并登录" }).click();
+    await page.waitForURL((url) => url.pathname !== "/login");
+    if (invite) assert.equal(new URL(page.url()).searchParams.get("token"), invite);
+    return page;
+  }
   const verified = await browser.newPage();
-  await verified.goto(await confirmationLink(email));
+  await verified.goto(link);
   await verified.getByRole("button", { name: "确认邮箱" }).click();
   await verified.waitForURL((url) => url.pathname !== "/auth/verify");
   await page.close();
@@ -123,7 +144,7 @@ try {
   const token = invite.searchParams.get("token");
   assert.ok(token);
   assert.equal((await call(other, "/api/studio/invites/accept", { token, action: "accept" })).status, 403);
-  const staff = await signup(browser, staffEmail, token);
+  const staff = await signup(browser, staffEmail, token, true);
   const joined = await Promise.all([
     ok(staff, "/api/studio/invites/accept", { token, action: "accept" }),
     ok(staff, "/api/studio/invites/accept", { token, action: "accept" }),
@@ -139,7 +160,7 @@ try {
     await owner.screenshot({ path: join(output, "owner-account.png"), fullPage: true });
     await admin.screenshot({ path: join(output, "platform-applications.png"), fullPage: true });
   }
-  console.log("PASS: actual Auth and Mailpit signup, rejected/resubmitted applications, concurrent approvals, two studios, wrong invite email, concurrent invite replay, role and workspace denials.");
+  console.log("PASS: actual Auth and Mailpit link and OTP signup after scanner GET, rejected/resubmitted applications, concurrent approvals, two studios, wrong invite email, concurrent invite replay, role and workspace denials.");
 } finally {
   await browser.close();
 }

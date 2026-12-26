@@ -1,10 +1,15 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><title>验证三兄弟咖啡 OS 邮箱</title></head>
-<body style="background:#f6f1e8;color:#213830;font-family:sans-serif;padding:24px">
-  <h1 style="font-size:22px">验证你的邮箱</h1>
-  <p>请验证此邮箱，完成三兄弟咖啡 OS 注册。</p>
-  <p><a style="background:#213830;color:#fff;padding:12px 16px;display:inline-block" href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}">打开验证页面</a></p>
-  <p>如果你没有申请注册，可以忽略这封邮件。</p>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>验证三兄弟咖啡 OS 邮箱</title></head>
+<body style="margin:0;background:#f6f5ef;color:#24221f;font-family:Arial,'PingFang SC',sans-serif;padding:24px 16px">
+  <div style="max-width:480px;margin:auto;background:#fbfaf5;border:1px solid #deddd2;padding:24px">
+    <p style="margin:0 0 12px;font-size:12px;color:#314235;font-weight:bold;letter-spacing:1px">三兄弟咖啡 OS</p>
+    <h1 style="margin:0 0 12px;font-size:22px">验证你的邮箱</h1>
+    <p style="font-size:15px;line-height:1.7">请在注册页面输入以下 6 位验证码，或使用确认链接完成注册。</p>
+    <p id="signup-otp" style="font-size:32px;font-weight:bold;letter-spacing:5px;color:#314235;text-align:center;background:#eeeee6;padding:16px;margin:20px 0">{{ .Token }}</p>
+    <p style="text-align:center;margin:24px 0"><a style="background:#314235;color:#fff;padding:14px 30px;display:inline-block;text-decoration:none;border-radius:7px;font-weight:bold" href="{{ .SiteURL }}/auth/verify?token_hash={{ .TokenHash }}&amp;redirect_to={{ .RedirectTo }}">打开验证页面</a></p>
+    <p style="font-size:13px;line-height:1.65;color:#615f54">打开链接后，请在 OS 页面点击确认邮箱。验证码与链接均为一次性凭证，请勿转发。如果已完成验证，可直接用密码登录。</p>
+    <p style="font-size:13px;color:#615f54;border-top:1px solid #deddd2;padding-top:16px">如非本人操作，请忽略此邮件。</p>
+  </div>
 </body>
 </html>
