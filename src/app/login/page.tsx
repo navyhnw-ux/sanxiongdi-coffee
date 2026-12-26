@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { authMessage, loginInviteDestination, safeLoginDestination } from "@/lib/login-flow";
+import { emailReturnMessage, authMessage, loginInviteDestination, safeLoginDestination } from "@/lib/login-flow";
 import { cn } from "@/lib/utils";
 
 type Mode = "password" | "magic" | "forgot" | "register";
@@ -25,7 +25,8 @@ function LoginForm() {
   const invite = loginInviteDestination(searchParams.get("invite"), next);
   const destination = invite ?? next;
   const isTablet = /^\/tablet(?:[/?#]|$)/.test(next);
-  const urlError = searchParams.get("error");
+  const urlError = searchParams.get("error_code") || searchParams.get("error");
+  const emailNotice = emailReturnMessage(searchParams.get("email_return"));
   const demoErrorKey = process.env.NODE_ENV === "development" ? searchParams.get("demoError") : null;
 
   const configured = isSupabaseConfigured();
@@ -59,7 +60,7 @@ function LoginForm() {
   }, [seconds]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(
-    invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null,
+    emailNotice ?? (invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null),
   );
   const [error, setError] = useState<string | null>(
     demoError ?? (urlError ? authMessage(urlError, "登录链接无法使用，请重新发送") : null),
@@ -82,7 +83,7 @@ function LoginForm() {
     setPendingEmail(address);
     setSeconds(60);
     setPassword("");
-    setMessage("请查看邮箱，点击验证链接。若已注册，请直接登录。验证后如未自动返回，请在此登录。");
+    setMessage("请查看邮箱并打开最新验证邮件。若在其他浏览器完成验证，请回到这里用密码登录。已有账号可直接登录。");
   }
 
   async function resendVerification() {
@@ -186,7 +187,7 @@ function LoginForm() {
           setError(authMessage(magicError.message));
           return;
         }
-        setMessage("如果此邮箱可以登录，你会收到一封邮件。");
+        setMessage("如果此邮箱可以登录，你会收到一封邮件。请在发起登录的浏览器中打开最新链接，也可以切换到密码登录。");
         return;
       }
 
@@ -236,8 +237,13 @@ function LoginForm() {
               : "当前未连接云端，可先离线预览。"}
         </p>
 
-        {!invite && <Link href="/pricing" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">查看会员套餐与定价</Link>}
+        {!invite && !emailNotice && <Link href="/pricing" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">查看会员套餐与定价</Link>}
 
+        {emailNotice && message === emailNotice && (
+          <p role="status" className="mt-4 rounded-md border bg-bg-subtle px-3 py-2.5 text-sm leading-relaxed">
+            {emailNotice}
+          </p>
+        )}
         {!showForm ? (
           <div className="mt-5 flex flex-col gap-3" role="status">
             <p className="text-sm font-semibold text-foreground">离线预览</p>
@@ -350,7 +356,7 @@ function LoginForm() {
                 {error}
               </p>
             ) : null}
-            {message ? (
+            {message && message !== emailNotice ? (
               <p
                 className="rounded-md bg-status-pass-bg px-3 py-2.5 text-sm text-status-pass"
                 role="status"
