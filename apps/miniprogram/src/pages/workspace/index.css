@@ -32,3 +32,5 @@
 .os-error { color: #8e3a2c; background: #f9ebe7; }
 .os-message { color: #173f35; background: #e8ece4; }
 .os-footer { margin-top: 24px; flex-wrap: wrap; }
+
+.os-picker { box-sizing: border-box; min-height: 80px; padding: 20px 22px; border: 1px solid #deddd4; border-radius: 8px; background: #f7f6f0; font-size: 28px; color: #333b31; }

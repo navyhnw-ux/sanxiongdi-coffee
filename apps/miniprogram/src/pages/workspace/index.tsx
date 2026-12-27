@@ -1,21 +1,22 @@
-import { Button, Input, Text, View } from "@tarojs/components";
+import { Button, Input, Picker, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from "@tarojs/taro";
 import { useRef, useState } from "react";
 import {
-  clearStaffSession, getStaffSession, listStaffWorkspaces, loginStaff, logoutStaff,
+  clearStaffSession, getStaffSession, listStaffWorkspaces, loginStaff, logoutStaff, registerStaff, resendStaffVerification, verifyStaffEmail, recoverStaffPassword, listStaffApplications,
   staffGet, staffPost, StaffApiError,
   type Workspace, type StaffContext, type StaffResponse, type GreenLot,
-  type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt,
+  type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt, type ReceiptOptions, type RoastTask, type StudioApplication,
 } from "../../services/staff-api";
 import { staffRoleLabels, qualityLabels, modeLabels, versionLabels, weight, matchesSearch, parseGrams } from "../../domain/staff-view";
 import "./index.css";
 
-type Tab = "green" | "roasted" | "recipes" | "receipts";
+type Tab = "green" | "roasted" | "recipes" | "receipts" | "roastTasks";
 type Data = { tab: "green"; list: GreenLot[] } | { tab: "roasted"; stock: RoastedStock }
-  | { tab: "recipes"; list: RecipeSummary[] } | { tab: "receipts"; list: Receipt[] };
-const tabs: Array<[Tab, string]> = [["green", "生豆"], ["roasted", "熟豆"], ["recipes", "配方"], ["receipts", "入库单"]];
+  | { tab: "recipes"; list: RecipeSummary[] } | { tab: "receipts"; list: Receipt[]; options: ReceiptOptions | null } | { tab: "roastTasks"; list: RoastTask[] };
+const tabs: Array<[Tab, string]> = [["green", "生豆"], ["roasted", "熟豆"], ["recipes", "配方"], ["receipts", "入库"], ["roastTasks", "领料"]];
 const quality = (status: string) => qualityLabels[status] ?? status;
 const date = (value: string | null) => value?.slice(0,10) ?? "未记录";
+const operationKey = () => `mp-staff:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`;
 const web = () => Taro.setClipboardData({ data: "https://app.tbcoffeeos.com" });
 
 function Empty({ text }: { text: string }) {
@@ -27,6 +28,14 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export default function WorkspacePage() {
+  const [authMode, setAuthMode] = useState<"login" | "register" | "verify" | "forgot">("login");
+  const [otp, setOtp] = useState("");
+  const [resendAfter, setResendAfter] = useState(0);
+  const [invite, setInvite] = useState("");
+  const [applications, setApplications] = useState<StudioApplication[]>([]);
+  const [applicationName, setApplicationName] = useState("");
+  const [applicationDetails, setApplicationDetails] = useState("");
+  const pendingApplication = useRef<{id:string; name:string; details:string} | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [account, setAccount] = useState(getStaffSession()?.email ?? "");
@@ -38,6 +47,13 @@ export default function WorkspacePage() {
   const [version, setVersion] = useState<RecipeVersion | null>(null);
   const [plan, setPlan] = useState<RecipePlan | null>(null);
   const [grams, setGrams] = useState("");
+  const [receiptLot, setReceiptLot] = useState("");
+  const [receiptLocation, setReceiptLocation] = useState("");
+  const [receiptGrams, setReceiptGrams] = useState("");
+  const [receiptQuality, setReceiptQuality] = useState<"pending" | "released">("pending");
+  const [receiptNotes, setReceiptNotes] = useState("");
+  const [pendingReceipt, setPendingReceipt] = useState<{studioId: string; payload: Record<string, unknown>; summary: string} | null>(null);
+  const [actual, setActual] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState("");
   const [roastedType, setRoastedType] = useState<"roasted" | "finished">("roasted");
@@ -56,6 +72,8 @@ export default function WorkspacePage() {
     setVersion(null);
     setPlan(null);
     setGrams("");
+    setActual({});
+    setReceiptLot(""); setReceiptLocation(""); setReceiptGrams(""); setReceiptQuality("pending"); setReceiptNotes("");
     setExpanded("");
     setSearch("");
     setLimit(50);
@@ -70,7 +88,7 @@ export default function WorkspacePage() {
   function handleError(cause: unknown, requestSerial?: number) {
     if (requestSerial !== undefined && requestSerial !== serial.current) return;
     if (!getStaffSession()) {
-      setAccount(""); setWorkspaces([]); resetWorkspace();
+      setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); resetWorkspace();
     }
     setError(cause instanceof Error ? cause.message : "操作失败，请重试。");
   }
@@ -80,11 +98,12 @@ export default function WorkspacePage() {
     setLoading(true); setError("");
     try {
       const accountSession = getStaffSession();
-      if (!accountSession) { setAccount(""); setWorkspaces([]); resetWorkspace(); setLoading(false); return; }
+      if (!accountSession) { setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); resetWorkspace(); setLoading(false); return; }
       const list = await listStaffWorkspaces();
+      const apps = await listStaffApplications().catch(() => null);
       if (id !== serial.current) return;
       setAccount(getStaffSession()?.email ?? "");
-      setWorkspaces(list);
+      setWorkspaces(list); if (apps) setApplications(apps);
       // Always require an explicit selection; no first-row/default inference.
     } catch (cause) { handleError(cause, id); }
     finally { if (id === serial.current) setLoading(false); }
@@ -99,7 +118,7 @@ export default function WorkspacePage() {
       if (id !== serial.current) return;
       if (live.studioId !== workspace.id) throw new Error("工作室上下文不一致，请重新选择。");
       setContext(live);
-      const target = next === "recipes" && !live.canReadRecipes ? "green" : next;
+      const target = (next === "recipes" || next === "roastTasks") && !live.canReadRecipes ? "green" : next;
       selectedTab.current = target; setTab(target);
       let value: Data;
       let verified: StaffContext;
@@ -112,9 +131,15 @@ export default function WorkspacePage() {
       } else if (target === "recipes") {
         const response = await staffGet<StaffResponse<RecipeSummary[]>>(target, workspace.id);
         value = { tab: target, list: response.items }; verified = response.context;
+      } else if (target === "roastTasks") {
+        const response = await staffGet<StaffResponse<RoastTask[]>>(target, workspace.id);
+        value = { tab: target, list: response.items }; verified = response.context;
       } else {
         const response = await staffGet<StaffResponse<Receipt[]>>(target, workspace.id);
-        value = { tab: target, list: response.items }; verified = response.context;
+        const options = response.context.canWrite
+          ? await staffGet<StaffResponse<ReceiptOptions>>("receiptOptions", workspace.id) : null;
+        if (options && options.context.studioId !== workspace.id) throw new Error("工作室上下文不一致。");
+        value = { tab: target, list: response.items, options: options?.items ?? null }; verified = options?.context ?? response.context;
       }
       if (id !== serial.current) return;
       if (verified.studioId !== workspace.id) throw new Error("工作室已切换，请重新选择。");
@@ -145,29 +170,98 @@ export default function WorkspacePage() {
   });
   usePullDownRefresh(() => { void refresh().finally(() => Taro.stopPullDownRefresh()); });
 
+  function switchAuth(mode: typeof authMode) {
+    if (action.current) return;
+    setAuthMode(mode); setPassword(""); setOtp(""); setError(""); setMessage("");
+  }
+
   async function signIn() {
-    if (action.current || !email.trim() || !password) return;
-    action.current = true; setBusy(true); setError("");
+    if (action.current || !email.trim()) return;
+    if ((authMode === "login" || authMode === "register") && !password) return;
+    if (authMode === "register" && password.length < 12) { setError("密码至少 12 个字符。"); return; }
+    if (authMode === "verify" && !/^\d{6}$/.test(otp)) { setError("请输入 6 位验证码。"); return; }
+    action.current = true; setBusy(true); setError(""); setMessage("");
     const id = ++serial.current;
+    const address = email.trim().toLowerCase();
     try {
-      const value = await loginStaff(email.trim(), password);
+      if (authMode === "register") {
+        await registerStaff(address,password);
+        if (id === serial.current) { setAuthMode("verify"); setOtp(""); setResendAfter(Date.now()+60000); setMessage("请查看最新邮件，在这里输入 6 位验证码。若已经点击确认链接，直接使用密码登录。"); }
+        return;
+      }
+      if (authMode === "forgot") {
+        await recoverStaffPassword(address);
+        if (id === serial.current) setMessage("若邮箱可重置密码，将收到邮件。请通过邮件在 Web OS 完成重置，然后回到小程序登录。");
+        return;
+      }
+      const value = authMode === "verify" ? await verifyStaffEmail(address,otp) : await loginStaff(address,password);
       if (id !== serial.current) { clearStaffSession(); return; }
-      setAccount(value.email);
-      setPassword("");
+      setAccount(value.email); setPassword(""); setOtp(""); setAuthMode("login");
       resetWorkspace();
       await loadWorkspaces();
-    } catch (cause) { handleError(cause, id); }
-    finally { setPassword(""); action.current = false; setBusy(false); }
+    } catch (cause) {
+      if (id === serial.current && cause instanceof StaffApiError && cause.code === "EMAIL_UNVERIFIED") setAuthMode("verify");
+      handleError(cause, id);
+    } finally { setPassword(""); setOtp(""); action.current = false; setBusy(false); }
+  }
+
+  async function resend() {
+    if (action.current || !email.trim()) return;
+    if (Date.now() < resendAfter) { setError("请在上次发送 60 秒后再重试。"); return; }
+    action.current = true; setBusy(true); setError(""); setMessage("");
+    try {
+      await resendStaffVerification(email.trim().toLowerCase());
+      setResendAfter(Date.now()+60000); setMessage("若需要邮件验证，请使用最新邮件中的验证码。");
+    } catch(cause) { handleError(cause); }
+    finally { action.current = false; setBusy(false); }
+  }
+
+  async function acceptInvite() {
+    if (action.current || !invite.trim() || !getStaffSession()) return;
+    action.current=true; setBusy(true); setError(""); setMessage("");
+    const id=serial.current;
+    try {
+      const result=await Taro.showModal({title:"加入邀请工作室",content:`当前账号：${account}。确认接受此账号收到的邀请？`,confirmText:"接受邀请"});
+      if (!result.confirm || id!==serial.current) return;
+      await staffPost<{studioId:string;role:string}>({action:"acceptInvite",invite:invite.trim()});
+      setInvite("");
+      if (id===serial.current) { await loadWorkspaces(); setMessage("已加入工作室，请从列表选择。"); }
+    } catch(cause) { handleError(cause,id); }
+    finally { action.current=false; setBusy(false); }
+  }
+
+  async function applyStudio() {
+    if (action.current || !getStaffSession() || !applicationName.trim()) return;
+    if (applications.some(app=>app.status==="pending")) {setError("已有待审核申请，请先等待平台处理。");return;}
+    const id=serial.current;
+    const prior=pendingApplication.current;
+    const name=applicationName.trim(), details=applicationDetails.trim();
+    if (prior && (prior.name!==name || prior.details!==details)) {setError("上次申请结果未确认，请刷新并保持原申请内容重试。");return;}
+    // Random request ID is an idempotency key, never a credential.
+    const requestId=prior?.id ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,ch=>{const r=Math.floor(Math.random()*16);return (ch==="x"?r:(r&3)|8).toString(16);});
+    pendingApplication.current={id:requestId,name,details};
+    action.current=true;setBusy(true);setError("");setMessage("");
+    try {
+      await staffPost({action:"applyStudio",requestId,name,details});
+      pendingApplication.current=null;setApplicationName("");setApplicationDetails("");
+      if(id===serial.current){await loadWorkspaces();setMessage("工作室申请已提交，审核结果将与 Web OS 同步。");}
+    } catch(cause) {handleError(cause,id);}
+    finally {action.current=false;setBusy(false);}
   }
 
   async function signOut() {
     if (action.current) return;
     action.current = true; setBusy(true); setError("");
+    if (pendingReceipt) {
+      const confirmation = await Taro.showModal({title: "有未确认的入库请求", content: "退出后将清除本机重试信息。请先在 Web 核对流水，避免重复建单。", confirmText: "仍然退出"});
+      if (!confirmation.confirm) { action.current = false; setBusy(false); return; }
+    }
+    setPendingReceipt(null);
     resetWorkspace();
     try { await logoutStaff(); }
     catch { setMessage("已退出本机员工账号，云端会话撤销暂未确认。"); }
     finally {
-      setAccount(""); setEmail(""); setPassword(""); setWorkspaces([]);
+      setAccount(""); setEmail(""); setPassword(""); setOtp(""); setWorkspaces([]); setApplications([]); setInvite(""); setApplicationName(""); setApplicationDetails(""); pendingApplication.current=null; setAuthMode("login");
       setLoading(false); setBusy(false); action.current = false;
     }
   }
@@ -196,7 +290,7 @@ export default function WorkspacePage() {
     const total = parseGrams(grams);
     if (!active || !currentVersion || action.current) return;
     if (!total) { setError("请输入有效的整数克数。"); return; }
-    action.current = true; setBusy(true); setError(""); setPlan(null);
+    action.current = true; setBusy(true); setError(""); setPlan(null); setActual({});
     const id = serial.current;
     try {
       const result = await staffPost<RecipePlan>({ action: "plan", studioId: active.id, versionId: currentVersion.id, grams: total });
@@ -230,6 +324,66 @@ export default function WorkspacePage() {
     } finally { action.current = false; setBusy(false); }
   }
 
+  async function createReceipt() {
+    const active = selected.current;
+    if (!active || !context?.canWrite || action.current || data?.tab !== "receipts") return;
+    if (pendingReceipt && pendingReceipt.studioId !== active.id) {
+      setError("另一个工作室有未确认入库，请切回原工作室核对。"); return;
+    }
+    const quantity = parseGrams(receiptGrams);
+    if (!pendingReceipt && (!quantity || !receiptLot || !receiptLocation)) {
+      setError("请选择批次、仓位并填写整数克数。"); return;
+    }
+    const lotName = data.options?.lots.find(l => l.id === receiptLot)?.name ?? "";
+    const locationName = data.options?.locations.find(l => l.id === receiptLocation)?.name ?? "";
+    const pending = pendingReceipt ?? {
+      studioId: active.id,
+      payload: { action: "createReceipt", studioId: active.id, idempotencyKey: operationKey(),
+        notes: receiptNotes.trim(), lines: [{ greenBeanLotId: receiptLot, locationId: receiptLocation,
+          quantityGrams: quantity, qualityStatus: receiptQuality }] },
+      summary: `${lotName} · ${locationName} · ${quantity} g · ${quality(receiptQuality)}`,
+    };
+    action.current = true; setBusy(true); setError("");
+    const id = serial.current;
+    try {
+      const confirm = await Taro.showModal({title: "确认新建并过账", content: `${active.name} · ${pending.summary}。将写入库存流水。`, confirmText: "确认入库"});
+      if (!confirm.confirm || id !== serial.current) return;
+      setPendingReceipt(pending);
+      const result = await staffPost<{ documentId: string; posted: boolean }>(pending.payload);
+      if (!result.posted || !result.documentId) throw new Error("入库结果未确认。");
+      setPendingReceipt(null);
+      if (id !== serial.current) return;
+      await loadTab(active, "receipts");
+      if (selected.current?.id === active.id) setMessage(`已入库 · 单号 ${result.documentId.slice(0,8)}。可切换生豆核对。`);
+    } catch (cause) {
+      if (!pendingReceipt && cause instanceof StaffApiError && [400,403,404,409,422].includes(cause.status)) setPendingReceipt(null);
+      handleError(cause, id);
+      if (id === serial.current) setMessage("若请求中断，请使用原请求重试；退出前请在 Web 核对流水，勿重复建单。");
+    } finally { action.current = false; setBusy(false); }
+  }
+
+  async function issueTask(task: RoastTask) {
+    const active = selected.current;
+    if (!active || !context?.canWrite || action.current || task.status !== "draft" || !task.lines.length ||
+        !task.lines.every(line => line.valid && parseGrams(actual[line.id] ?? "") === line.grams)) return;
+    const expectedLines = task.lines.map(line => ({id: line.id, grams: line.grams}));
+    action.current = true; setBusy(true); setError("");
+    const id = serial.current;
+    try {
+      const confirm = await Taro.showModal({title: "确认烘焙领料", content: `${active.name} · ${task.code} · ${weight(task.lines.reduce((sum,line) => sum + line.grams,0))}。逐项称量已核对，确认后扣减可用生豆。`, confirmText: "确认领料"});
+      if (!confirm.confirm || id !== serial.current) return;
+      const result = await staffPost<{batchId: string; status: string}>({action:"issueRoastBatch", studioId:active.id,
+        batchId:task.id, idempotencyKey:operationKey(), expectedLines});
+      if (result.batchId !== task.id || !["ready","roasting"].includes(result.status)) throw new Error("领料未确认，请刷新。");
+      if (id !== serial.current) return;
+      await loadTab(active,"roastTasks");
+      if (selected.current?.id === active.id) setMessage("领料成功，烘焙炉次已就绪。");
+    } catch (cause) {
+      handleError(cause,id);
+      if (id === serial.current) setMessage("结果未确认时请刷新炉次；同一炉次不会重复扣减。");
+    } finally { action.current = false; setBusy(false); }
+  }
+
   function updateSearch(value: string) {
     setSearch(value); setLimit(50); setExpanded("");
   }
@@ -244,16 +398,29 @@ export default function WorkspacePage() {
   if (!account) return (
     <View className="os-page">
       <Text className="os-title">经营工作台</Text>
-      <Text className="os-sub">使用已验证的 Coffee OS 工作室账号登录。与顾客微信账号独立。</Text>
+      <Text className="os-sub">使用与网页版相同的 Coffee OS 账号，顾客微信账号独立。</Text>
       {errorBlock}{messageBlock}
       <View className="os-card">
+        <Text className="os-heading">{authMode === "login" ? "登录工作室" : authMode === "register" ? "注册 OS 账号" : authMode === "verify" ? "验证邮箱" : "找回密码"}</Text>
         <Text className="os-label">邮箱</Text>
-        <Input className="os-input" value={email} placeholder="工作室账号邮箱" onInput={e => setEmail(e.detail.value)} />
-        <Text className="os-label">密码</Text>
-        <Input className="os-input" password value={password} placeholder="请输入密码" onInput={e => setPassword(e.detail.value)} />
-        <Button className="os-primary" disabled={busy || !email.trim() || !password} loading={busy} onClick={() => void signIn()}>登录</Button>
-        <Text className="os-sub">注册、邮箱验证、接受邀请及找回密码在 Web OS 完成。</Text>
-        <Button className="os-secondary" onClick={() => void web()}>复制 Web OS 地址</Button>
+        <Input className="os-input" value={email} disabled={busy} placeholder="工作室账号邮箱" onInput={e => setEmail(e.detail.value)} />
+        {authMode==="login" || authMode==="register" ? <View>
+          <Text className="os-label">密码</Text>
+          <Input className="os-input" password value={password} disabled={busy} placeholder={authMode==="register"?"至少 12 个字符":"请输入密码"} onInput={e => setPassword(e.detail.value)} />
+        </View> : null}
+        {authMode==="verify" ? <View>
+          <Text className="os-label">邮件验证码</Text>
+          <Input className="os-input" type="number" maxlength={6} value={otp} disabled={busy} placeholder="6 位数字" onInput={e=>setOtp(e.detail.value.replace(/[^0-9]/g,"").slice(0,6))}/>
+          <Text className="os-sub">使用最新邮件验证码，无需点击一次性确认链接。如果已通过链接验证，直接用密码登录。</Text>
+        </View> : null}
+        <Button className="os-primary" disabled={busy || !email.trim() || ((authMode==="login"||authMode==="register")&&!password) || (authMode==="verify"&&!/^\d{6}$/.test(otp))} loading={busy} onClick={() => void signIn()}>{authMode==="login"?"登录":authMode==="register"?"发送注册验证码":authMode==="verify"?"验证并登录":"发送重置邮件"}</Button>
+        {authMode==="verify" ? <Button className="os-secondary" disabled={busy} onClick={()=>void resend()}>重新发送验证码</Button> : null}
+        {authMode==="login" ? <View>
+          <Button className="os-secondary" disabled={busy} onClick={()=>switchAuth("register")}>注册新账号</Button>
+          <View className="os-row"><Button className="os-link" disabled={busy} onClick={()=>switchAuth("verify")}>输入注册验证码</Button><Button className="os-link" disabled={busy} onClick={()=>switchAuth("forgot")}>忘记密码</Button></View>
+        </View> : <Button className="os-secondary" disabled={busy} onClick={()=>switchAuth("login")}>返回密码登录</Button>}
+        <Text className="os-sub">已收到工作室邀请？使用受邀邮箱登录或注册，验证后在工作室选择页粘贴邀请链接。</Text>
+        <Button className="os-link" onClick={() => void web()}>复制 Web OS 地址</Button>
       </View>
     </View>
   );
@@ -267,7 +434,22 @@ export default function WorkspacePage() {
         <View className="os-card os-switch" key={workspace.id} onClick={() => { if (!busy && !loading) void selectWorkspace(workspace); }}>
           <View><Text className="os-heading">{workspace.name}</Text><Text className="os-sub">{staffRoleLabels[workspace.role]}</Text></View><Text>进入 ›</Text>
         </View>
-      )) : <Empty text="暂无有效工作室。请先在 Web OS 接受邀请或完成入驻。" />}
+      )) : <Empty text="暂无有效工作室。可接受邀请或申请新工作室。" />}
+      <View className="os-card">
+        <Text className="os-heading">加入已有工作室</Text>
+        <Text className="os-sub">使用受邀邮箱登录，粘贴邀请链接。成功后无需再次申请。</Text>
+        <Input className="os-input" value={invite} disabled={busy} placeholder="粘贴 OS 邀请链接" onInput={e=>setInvite(e.detail.value)} />
+        <Button className="os-primary" disabled={busy||!invite.trim()} onClick={()=>void acceptInvite()}>接受邀请</Button>
+      </View>
+      <View className="os-card">
+        <Text className="os-heading">申请新工作室</Text>
+        {applications.map(app=><View key={app.id} className="os-row"><View className="os-grow"><Text>{app.name}</Text><Text className="os-sub">{date(app.submittedAt)}{app.reason? ` · ${app.reason}`:""}</Text></View><Text>{app.status==="pending"?"审核中":app.status==="approved"?"已通过":app.status==="rejected"?"未通过":app.status}</Text></View>)}
+        {!applications.some(app=>app.status==="pending") ? <View>
+          <Text className="os-label">工作室名称</Text><Input className="os-input" maxlength={80} value={applicationName} disabled={busy} placeholder="工作室名称" onInput={e=>setApplicationName(e.detail.value)}/>
+          <Text className="os-label">申请说明（选填）</Text><Input className="os-input" value={applicationDetails} disabled={busy} placeholder="经营范围" onInput={e=>setApplicationDetails(e.detail.value)}/>
+          <Button className="os-secondary" disabled={busy||!applicationName.trim()} onClick={()=>void applyStudio()}>提交申请</Button>
+        </View>:<Text className="os-sub">审核进度与 Web OS 同步。</Text>}
+      </View>
       <Button className="os-secondary" disabled={busy || loading} onClick={() => void refresh()}>刷新工作室</Button>
       <Button className="os-secondary" onClick={() => void web()}>复制 Web OS 地址</Button>
       <Button className="os-link" disabled={busy} onClick={() => void signOut()}>退出员工账号</Button>
@@ -284,7 +466,7 @@ export default function WorkspacePage() {
         <Button className="os-small" disabled={busy} onClick={() => { resetWorkspace(); void loadWorkspaces(); }}>切换</Button>
       </View>
       <View className="os-tabs">
-        {tabs.filter(([key]) => key !== "recipes" || context?.canReadRecipes).map(([key, label]) => (
+        {tabs.filter(([key]) => (key !== "recipes" && key !== "roastTasks") || context?.canReadRecipes).map(([key, label]) => (
           <View className={`os-tab ${key === tab ? "os-selected" : ""}`} key={key}
             onClick={() => { if (!busy && key !== tab && selected.current) void loadTab(selected.current, key); }}><Text>{label}</Text></View>
         ))}
@@ -353,7 +535,7 @@ export default function WorkspacePage() {
             <Text className="os-label">目标投入重量（克）</Text>
             <Input className="os-input" type="number" value={grams} onInput={e => {setGrams(e.detail.value);setPlan(null);}} />
             <Button className="os-primary" disabled={busy || !parseGrams(grams)} loading={busy} onClick={() => void calculate()}>计算配料用量</Button>
-            {plan ? <View className="os-detail"><Text className="os-heading">{plan.basis} · {weight(plan.grams)}</Text>{plan.lines.map(line => <View className="os-row" key={line.lineNo}><Text>{line.name}</Text><Text>{line.plannedGrams} g</Text></View>)}<Text className="os-sub">仅称量计划，不扣减库存。</Text></View> : null}
+            {plan ? <View className="os-detail"><Text className="os-heading">{plan.basis} · {weight(plan.grams)}</Text>{plan.lines.map(line => <View className="os-detail" key={line.lineNo}><View className="os-row"><Text>{line.name}</Text><Text>目标 {line.plannedGrams} g</Text></View><Input className="os-input" type="number" placeholder="记录实际克数" value={actual[`recipe-${line.lineNo}`] ?? ""} onInput={e => setActual(old => ({...old,[`recipe-${line.lineNo}`]:e.detail.value}))}/><Text className="os-sub">{actual[`recipe-${line.lineNo}`] === undefined || actual[`recipe-${line.lineNo}`] === "" ? "待称量" : Number(actual[`recipe-${line.lineNo}`]) === line.plannedGrams ? "已达目标" : `偏差 ${Number(actual[`recipe-${line.lineNo}`]) - line.plannedGrams} g`}</Text></View>)}<Text className="os-sub">临时称量核对，不保存、不扣减库存。</Text></View> : null}
           </View> : <Text className="os-sub">未发布或包装配方请在 Web OS 管理。</Text>}
         </View>
       ) : (() => {
@@ -367,7 +549,27 @@ export default function WorkspacePage() {
       })() : null}
 
       {data?.tab === "receipts" ? <View>
-        <Text className="os-sub">审核已有入库草稿并确认过账；新建批次、修改和冲销在 Web OS 完成。</Text>
+        {context?.canWrite && data.options ? <View className="os-card">
+          <Text className="os-heading">生豆到货入库</Text>
+          {pendingReceipt ? <View>
+            <Text className="os-sub">{pendingReceipt.studioId === studio.id ? `未确认：${pendingReceipt.summary}` : "另一个工作室有未确认的入库请求，请切回核对。"}</Text>
+            <Button className="os-primary" disabled={busy || pendingReceipt.studioId !== studio.id} onClick={() => void createReceipt()}>使用原请求重试</Button>
+            {pendingReceipt.studioId === studio.id ? <Button className="os-link" disabled={busy} onClick={() => {void Taro.showModal({title:"清除重试信息",content:"仅在 Web OS 已核实原入库流水后清除。清除不撤销已过账单据。",confirmText:"已核对"}).then(result=>{if(result.confirm)setPendingReceipt(null);});}}>已在 Web 核对，清除重试信息</Button>:null}
+          </View> : data.options.lots.length && data.options.locations.length ? <View>
+            <Text className="os-label">生豆批次</Text>
+            <Picker mode="selector" range={data.options.lots.map(l => l.name)} disabled={busy} onChange={e => setReceiptLot(data.options?.lots[Number(e.detail.value)]?.id ?? "")}><View className="os-picker">{data.options.lots.find(l => l.id === receiptLot)?.name ?? "选择已有批次 ›"}</View></Picker>
+            <Text className="os-label">库位</Text>
+            <Picker mode="selector" range={data.options.locations.map(l => l.name)} disabled={busy} onChange={e => setReceiptLocation(data.options?.locations[Number(e.detail.value)]?.id ?? "")}><View className="os-picker">{data.options.locations.find(l => l.id === receiptLocation)?.name ?? "选择库位 ›"}</View></Picker>
+            <Text className="os-label">入库重量（克）</Text>
+            <Input className="os-input" type="number" value={receiptGrams} disabled={busy} placeholder="例如 5000" onInput={e => setReceiptGrams(e.detail.value)}/>
+            <Text className="os-label">初始质量</Text>
+            <Picker mode="selector" range={["待检","已放行"]} value={receiptQuality === "pending" ? 0 : 1} disabled={busy} onChange={e => setReceiptQuality(Number(e.detail.value) === 1 ? "released" : "pending")}><View className="os-picker">{quality(receiptQuality)} ›</View></Picker>
+            <Text className="os-label">备注（可选）</Text>
+            <Input className="os-input" value={receiptNotes} disabled={busy} placeholder="到货说明" onInput={e => setReceiptNotes(e.detail.value)}/>
+            <Button className="os-primary" disabled={busy || !receiptLot || !receiptLocation || !parseGrams(receiptGrams)} loading={busy} onClick={() => void createReceipt()}>新建并过账</Button>
+          </View> : <Text className="os-sub">请先在 Web OS 建立生豆批次与库位。</Text>}
+        </View> : null}
+        <Text className="os-heading">待过账单据</Text><Text className="os-sub">新建批次、修改和冲销在 Web OS 完成。</Text>
         {data.list.length ? data.list.slice(0,limit).map(receipt => (
           <View className="os-card" key={receipt.id}>
             <Text className="os-heading">{date(receipt.createdAt)} · 待过账</Text><Text className="os-sub">{receipt.notes ?? "生豆入库单"} · {receipt.id.slice(0,8)}</Text>
@@ -376,6 +578,17 @@ export default function WorkspacePage() {
           </View>
         )) : <Empty text="暂无待过账入库单。" />}
         {showMore(data.list.length)}
+      </View> : null}
+      {data?.tab === "roastTasks" && context?.canReadRecipes ? <View>
+        <Text className="os-sub">按库位取豆、逐项称量，确认后进入烘焙。只扣减已放行的可用生豆。</Text>
+        {data.list.length ? data.list.slice(0,limit).map(task => <View className="os-card" key={task.id}>
+          <View className="os-head"><Text className="os-heading">{task.code}</Text><Text className="os-status">{task.status === "draft" ? "待领料" : task.status === "ready" ? "已就绪" : "烘焙中"}</Text></View>
+          {task.lines.length ? task.lines.map(line => <View className="os-detail" key={line.id}>
+            <Text>{line.name}</Text><View className="os-row"><Text className="os-sub">{line.location}</Text><Text>目标 {weight(line.grams)}</Text></View>
+            {task.status === "draft" && context.canWrite && line.valid ? <View><Input className="os-input" type="number" disabled={busy} placeholder="实际称量（克）" value={actual[line.id] ?? ""} onInput={e => setActual(old => ({...old,[line.id]:e.detail.value}))}/><Text className="os-sub">{parseGrams(actual[line.id] ?? "") === line.grams ? "已核对" : "实际克数须与计划一致"}</Text></View> : <Text className="os-sub">已领 {weight(line.issued)}{task.status === "draft" ? " · 请在 Web 核对" : ""}</Text>}
+          </View>) : <Text className="os-sub">尚无投入明细。</Text>}
+          {task.status === "draft" && context.canWrite ? <Button className="os-primary" loading={busy} disabled={busy || !task.lines.length || !task.lines.every(line => line.valid && parseGrams(actual[line.id] ?? "") === line.grams)} onClick={() => void issueTask(task)}>确认领料并扣库</Button> : null}
+        </View>) : <Empty text="暂无待领料或生产中的烘焙任务。请在 Web 创建炉次。" />}{showMore(data.list.length)}
       </View> : null}
       <View className="os-footer"><Button className="os-link" onClick={() => void web()}>复制完整 Web OS 地址</Button><Button className="os-link" disabled={busy} onClick={() => void signOut()}>退出员工账号</Button></View>
     </View>

@@ -182,3 +182,39 @@ export async function readReceipts(client: SupabaseClient, studioId: string) {
     })),
   })).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+export async function readReceiptOptions(client: SupabaseClient, studioId: string) {
+  const [lots, profiles, locations] = await Promise.all([
+    rows<Lot>(client, studioId, "green_bean_lots", "id,profile_id,supplier_id,supplier_lot_code,received_date"),
+    rows<Profile>(client, studioId, "green_bean_profiles", "id,name,origin_country,region,process_method,variety"),
+    rows<Named>(client, studioId, "locations", "id,name"),
+  ]);
+  const names = index(profiles);
+  return {
+    lots: lots.map(lot => ({ id: lot.id, name: `${names.get(lot.profile_id)?.name ?? "未命名"} · ${lot.supplier_lot_code}` })),
+    locations,
+  };
+}
+
+type TaskInput = { id: string; roast_batch_id: string; green_bean_lot_id: string; location_id: string; planned_grams: number; issued_grams: number; issue_document_id: string | null };
+export async function readRoastTasks(client: SupabaseClient, studioId: string) {
+  const [drafts, ready, roasting, inputs, lots, locations, profiles] = await Promise.all([
+    rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "draft"]),
+    rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "ready"]),
+    rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "roasting"]),
+    rows<TaskInput>(client, studioId, "roast_batch_inputs", "id,roast_batch_id,green_bean_lot_id,location_id,planned_grams,issued_grams,issue_document_id"),
+    rows<Lot>(client, studioId, "green_bean_lots", "id,profile_id,supplier_id,supplier_lot_code,received_date"),
+    rows<Named>(client, studioId, "locations", "id,name"),
+    rows<Profile>(client, studioId, "green_bean_profiles", "id,name,origin_country,region,process_method,variety"),
+  ]);
+  const byBatch = group(inputs, input => input.roast_batch_id), byLot = index(lots), byLocation = index(locations), byProfile = index(profiles);
+  return [...drafts, ...ready, ...roasting].map(batch => ({
+    id: batch.id, code: batch.batch_code, status: batch.status,
+    lines: (byBatch.get(batch.id) ?? []).map(line => {
+      const lot = byLot.get(line.green_bean_lot_id), location = byLocation.get(line.location_id);
+      return { id: line.id, name: lot ? `${byProfile.get(lot.profile_id)?.name ?? "未命名"} · ${lot.supplier_lot_code}` : "未知批次",
+        location: location?.name ?? "未知库位", grams: line.planned_grams, issued: line.issued_grams,
+        valid: !!lot && !!location && !line.issue_document_id && line.issued_grams === 0 };
+    }),
+  }));
+}

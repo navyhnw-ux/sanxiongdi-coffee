@@ -120,3 +120,28 @@ export async function logoutStaff() {
     clearStaffSession();
   }
 }
+
+export type ReceiptOptions = { lots: Array<{id: string; name: string}>; locations: Array<{id: string; name: string}> };
+export type RoastTask = { id: string; code: string; status: string; lines: Array<{id: string; name: string; location: string; grams: number; issued: number; valid: boolean}> };
+
+export async function registerStaff(email: string, password: string) {
+  return request<{verificationRequired: boolean}>("/auth", "POST", {action:"register", email, password});
+}
+export async function resendStaffVerification(email: string) {
+  return request<{verificationRequired: boolean}>("/auth", "POST", {action:"resend", email});
+}
+export async function verifyStaffEmail(email: string, otp: string) {
+  clearStaffSession();
+  const currentGeneration = generation;
+  const value = await request<StaffSession>("/auth","POST",{action:"verify",email,otp});
+  if (generation !== currentGeneration) throw new StaffApiError("SESSION_CHANGED","验证已取消。",401);
+  session = value;
+  return value;
+}
+export async function recoverStaffPassword(email: string) {
+  return request<{recoveryRequested:boolean}>("/auth","POST",{action:"forgot",email});
+}
+export type StudioApplication = {id: string; name: string; status: string; reason: string | null; submittedAt: string};
+export function listStaffApplications() {
+  return authorized<StudioApplication[]>("?resource=applications","GET");
+}
