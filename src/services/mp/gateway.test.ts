@@ -233,12 +233,13 @@ describe("mp preview gateway", () => {
     expect(JSON.stringify(me.value)).not.toContain("owner");
   });
 
-  it("keeps the mini-program implementation off Supabase auth and service role", () => {
+  it("keeps the consumer mini-program implementation off employee Supabase auth and service role", () => {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const staffRoot = path.join(root, "app/api/mp/staff");
     const files = [
       ...walk(path.join(root, "domain/mp")),
       ...walk(path.join(root, "services/mp")),
-      ...walk(path.join(root, "app/api/mp")),
+      ...walk(path.join(root, "app/api/mp")).filter(file => !file.startsWith(staffRoot + path.sep)),
     ];
     const source = files
       .filter((file) => !file.endsWith(`${path.sep}whitelist.ts`))
@@ -247,6 +248,21 @@ describe("mp preview gateway", () => {
     expect(source).not.toMatch(
       /handle_new_user|SUPABASE_SERVICE_ROLE|createServerSupabaseClient|withStudioDb|studioApi\(|\.auth\.signUp\(/,
     );
+    expect(source).not.toMatch(/@\/lib\/mp-staff|staffClient\(/);
     expect(source).toContain("assertNoServiceRoleInEnv");
+  });
+
+  it("lets only the isolated staff auth endpoint use Supabase signup, without service roles or Web cookie sessions", () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const staffRoot = path.join(root, "app/api/mp/staff");
+    const authRoute = path.join(staffRoot, "v1/auth/route.ts");
+    const files = [...walk(staffRoot), ...walk(path.join(root, "lib/mp-staff"))];
+    const all = files.map(file => readFileSync(file, "utf8")).join("\n");
+    expect(all).not.toMatch(/handle_new_user|SUPABASE_SERVICE_ROLE|createServerSupabaseClient|withStudioDb|studioApi\(/);
+    expect(all).toContain("assertNoServiceRoleInEnv");
+    expect(all).toContain("authenticateStaff");
+    expect(readFileSync(authRoute, "utf8")).toMatch(/\.auth\.signUp\(/);
+    const other = files.filter(file => file !== authRoute).map(file => readFileSync(file,"utf8")).join("\n");
+    expect(other).not.toMatch(/\.auth\.signUp\(/);
   });
 });

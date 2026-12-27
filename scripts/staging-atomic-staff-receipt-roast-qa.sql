@@ -2,10 +2,10 @@
 do $qa$
 declare
   u uuid := gen_random_uuid(); viewer uuid := gen_random_uuid(); vsess uuid := gen_random_uuid(); sess uuid := gen_random_uuid(); own uuid := gen_random_uuid(); foreign_studio uuid := gen_random_uuid();
-  l text := gen_random_uuid()::text; l2 text := gen_random_uuid()::text; f text := gen_random_uuid()::text;
+  l text := 'qa-a-'||gen_random_uuid()::text; l2 text := 'qa-b-'||gen_random_uuid()::text;
   p text := gen_random_uuid()::text; s text := gen_random_uuid()::text; pos text := gen_random_uuid()::text;
   b text := gen_random_uuid()::text; i1 text := gen_random_uuid()::text; i2 text := gen_random_uuid()::text;
-  req jsonb; r jsonb; d text; plan jsonb; oldqty integer;
+  req jsonb; r jsonb; d text; plan jsonb;
   k text := 'qa-'||gen_random_uuid()::text;
 begin
   begin
@@ -36,6 +36,10 @@ begin
     insert into public.roast_batch_inputs(id,studio_id,roast_batch_id,line_no,green_bean_lot_id,location_id,planned_grams)
       values(i1,own,b,1,l,pos,500),(i2,own,b,2,l2,pos,400);
     plan:=jsonb_build_array(jsonb_build_object('id',i1,'grams',500),jsonb_build_object('id',i2,'grams',400));
+    begin
+      perform public.r82_issue_roast_batch(own,jsonb_build_object('batchId',b,'idempotencyKey',k,'expectedLines',jsonb_set(plan,'{0,grams}','501')));
+      raise exception 'QA expected changed plan rejection' using errcode='P7778';
+    exception when raise_exception then if sqlerrm not like '%CONFLICT%' then raise; end if; end;
     begin
       perform public.r82_issue_roast_batch(own,jsonb_build_object('batchId',b,'idempotencyKey',k,'expectedLines',plan));
       raise exception 'QA expected insufficient stock' using errcode='P7778';

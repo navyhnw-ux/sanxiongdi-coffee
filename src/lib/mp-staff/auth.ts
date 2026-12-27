@@ -49,7 +49,7 @@ export function verifyStaffUser(user: User | null | undefined): User {
   if (user.banned_until && Date.parse(user.banned_until) > Date.now()) {
     throw new StaffError("FORBIDDEN", "账号已停用。", 403);
   }
-  if (!user.email_confirmed_at) throw new StaffError("EMAIL_UNVERIFIED", "请先在 Web OS 验证邮箱。", 403);
+  if (!user.email_confirmed_at) throw new StaffError("EMAIL_UNVERIFIED", "请先完成邮箱验证。", 403);
   return user;
 }
 
@@ -73,7 +73,7 @@ export function staffSession(session: Session | null) {
 }
 
 export function authFailure(error: { code?: string; status?: number } | null) {
-  if (error?.code === "email_not_confirmed") return new StaffError("EMAIL_UNVERIFIED", "请先在 Web OS 完成邮箱验证。", 403);
+  if (error?.code === "email_not_confirmed") return new StaffError("EMAIL_UNVERIFIED", "请先输入邮件中的验证码，或在 Web OS 完成邮箱验证。", 403);
   if (error?.code === "user_banned") return new StaffError("FORBIDDEN", "账号已停用。", 403);
   if (error?.status === 429) return new StaffError("RATE_LIMITED", "操作过于频繁，请稍后重试。", 429);
   if (!error?.status || error.status >= 500) return new StaffError("AUTH_UNAVAILABLE", "认证服务暂不可用，请稍后重试。", 503);
