@@ -11,6 +11,7 @@ const links = [
   ["/pages/cart/index", "购物袋"],
   ["/pages/service/index", "客服"],
   ["/pages/privacy/index", "隐私说明"],
+  ["/pages/workspace/index", "经营工作台（员工）"],
 ] as const;
 
 export default function MinePage() {
@@ -139,3 +140,4 @@ export default function MinePage() {
     </View>
   );
 }
+
