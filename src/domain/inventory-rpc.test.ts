@@ -37,13 +37,15 @@ describe("inventory-rpc 约定", () => {
     const releaseSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261213010200_release_finished_lot.sql"), "utf8");
     const counterSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261213012704_atomic_counter_stock.sql"), "utf8");
     const staffSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261227161903_atomic_staff_receipt_roast_issue.sql"), "utf8");
+    const productionSql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261228162542_staff_production_disambiguate_variables.sql"), "utf8");
+    expect(productionSql).toMatch(/security invoker/i);
     expect(staffSql).toMatch(/security invoker/i);
     expect(staffSql).toMatch(/revoke all on function/i);
     expect(sql + releaseSql).toMatch(/security definer/i);
     expect(sql).toMatch(/private\.has_studio_role/);
     for (const op of INVENTORY_RPC_OPS) {
       const fn = inventoryRpcFunctionName(op);
-      expect(sql + releaseSql + counterSql + staffSql, `缺少 ${fn}`).toMatch(
+      expect(sql + releaseSql + counterSql + staffSql + productionSql, `缺少 ${fn}`).toMatch(
         new RegExp(`create or replace function public\\.${fn}`, "i"),
       );
     }

@@ -122,7 +122,7 @@ export async function logoutStaff() {
 }
 
 export type ReceiptOptions = { lots: Array<{id: string; name: string}>; locations: Array<{id: string; name: string}> };
-export type RoastTask = { id: string; code: string; status: string; lines: Array<{id: string; name: string; location: string; grams: number; issued: number; valid: boolean}> };
+export type RoastTask = { id: string; code: string; status: string; events: string[]; lines: Array<{id: string; name: string; location: string; grams: number; issued: number; returned: number; valid: boolean}> };
 
 export async function registerStaff(email: string, password: string) {
   return request<{verificationRequired: boolean}>("/auth", "POST", {action:"register", email, password});
@@ -145,3 +145,14 @@ export type StudioApplication = {id: string; name: string; status: string; reaso
 export function listStaffApplications() {
   return authorized<StudioApplication[]>("?resource=applications","GET");
 }
+export type ProductionWorkspace = {
+  stock: RoastedStock;
+  tasks: RoastTask[];
+  options: ReceiptOptions;
+  machines: Array<{id:string;name:string}>;
+  recipes: RecipeSummary[];
+  versions: Array<{id:string;name:string;label:string;status:string;baseWeight:number;mode:string;demo:boolean;lines:Array<{id:string;name:string;ratioBps:number}>}>;
+  balances: Array<Stock & {lotId:string;locationId:string;released:number}>;
+  boms: Array<{id:string;name:string;netWeight:number;lossBps:number}>;
+  templates: Array<{id:string;name:string;attributes:Array<{key:string;labelZh:string;min:number;max:number;step:number}>}>;
+};

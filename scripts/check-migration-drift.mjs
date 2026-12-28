@@ -46,6 +46,8 @@ const CANONICAL_FILES = [
   "20261213012704_atomic_counter_stock.sql",
   "20261218081000_mp_order_positive_price.sql",
   "20261227161903_atomic_staff_receipt_roast_issue.sql",
+  "20261228162417_atomic_staff_production_workflow.sql",
+  "20261228162542_staff_production_disambiguate_variables.sql",
 ];
 
 /**

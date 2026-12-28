@@ -196,25 +196,51 @@ export async function readReceiptOptions(client: SupabaseClient, studioId: strin
   };
 }
 
-type TaskInput = { id: string; roast_batch_id: string; green_bean_lot_id: string; location_id: string; planned_grams: number; issued_grams: number; issue_document_id: string | null };
+type TaskInput = { id: string; roast_batch_id: string; green_bean_lot_id: string; location_id: string; planned_grams: number; issued_grams: number; returned_grams: number; issue_document_id: string | null };
 export async function readRoastTasks(client: SupabaseClient, studioId: string) {
-  const [drafts, ready, roasting, inputs, lots, locations, profiles] = await Promise.all([
+  const [drafts, ready, roasting, review, inputs, lots, locations, profiles, events] = await Promise.all([
     rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "draft"]),
     rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "ready"]),
     rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "roasting"]),
-    rows<TaskInput>(client, studioId, "roast_batch_inputs", "id,roast_batch_id,green_bean_lot_id,location_id,planned_grams,issued_grams,issue_document_id"),
+    rows<RoastBatch>(client, studioId, "roast_batches", "id,batch_code,status", ["status", "awaiting_review"]),
+    rows<TaskInput>(client, studioId, "roast_batch_inputs", "id,roast_batch_id,green_bean_lot_id,location_id,planned_grams,issued_grams,returned_grams,issue_document_id"),
     rows<Lot>(client, studioId, "green_bean_lots", "id,profile_id,supplier_id,supplier_lot_code,received_date"),
     rows<Named>(client, studioId, "locations", "id,name"),
     rows<Profile>(client, studioId, "green_bean_profiles", "id,name,origin_country,region,process_method,variety"),
+    rows<{id:string;roast_batch_id:string;event_type:string}>(client, studioId, "roast_batch_events", "id,roast_batch_id,event_type"),
   ]);
   const byBatch = group(inputs, input => input.roast_batch_id), byLot = index(lots), byLocation = index(locations), byProfile = index(profiles);
-  return [...drafts, ...ready, ...roasting].map(batch => ({
-    id: batch.id, code: batch.batch_code, status: batch.status,
+  return [...drafts, ...ready, ...roasting, ...review].map(batch => ({
+    id: batch.id, code: batch.batch_code, status: batch.status, events: events.filter(e => e.roast_batch_id === batch.id).map(e => e.event_type),
     lines: (byBatch.get(batch.id) ?? []).map(line => {
       const lot = byLot.get(line.green_bean_lot_id), location = byLocation.get(line.location_id);
       return { id: line.id, name: lot ? `${byProfile.get(lot.profile_id)?.name ?? "未命名"} · ${lot.supplier_lot_code}` : "未知批次",
-        location: location?.name ?? "未知库位", grams: line.planned_grams, issued: line.issued_grams,
+        location: location?.name ?? "未知库位", grams: line.planned_grams, issued: line.issued_grams, returned: line.returned_grams,
         valid: !!lot && !!location && !line.issue_document_id && line.issued_grams === 0 };
     }),
   }));
+}
+
+export async function readProductionWorkspace(client: SupabaseClient, studioId: string) {
+  const [stock, tasks, options, balances, recipes, ingredients, boms, skus, templates, templateVersions, machines] = await Promise.all([
+    readRoasted(client, studioId), readRoastTasks(client, studioId), readReceiptOptions(client, studioId),
+    rows<Balance>(client, studioId, "inventory_balances", "id,green_bean_lot_id,location_id,on_hand_grams,released_qty,reserved_qty,pending_qty,rejected_qty,quarantined_qty"),
+    readRecipes(client, studioId),
+    rows<Ingredient>(client, studioId, "recipe_ingredients", "id,recipe_version_id,line_no,display_name,ingredient_kind,target_ratio_bps"),
+    rows<{id:string;recipe_version_id:string;sku_id:string;net_weight_grams:number;allowed_loss_bps:number}>(client, studioId, "packaging_boms", "id,recipe_version_id,sku_id,net_weight_grams,allowed_loss_bps"),
+    rows<Sku>(client, studioId, "skus", "id,name,code,net_weight_grams"),
+    rows<Named>(client, studioId, "cupping_templates", "id,name"),
+    rows<{id:string;template_id:string;version_label:string;attributes_json:string;is_active:boolean}>(client, studioId, "cupping_template_versions", "id,template_id,version_label,attributes_json,is_active"),
+    rows<Named>(client, studioId, "roaster_machines", "id,name"),
+  ]);
+  const skuNames = index(skus), templateNames = index(templates), byVersion = group(ingredients, i => i.recipe_version_id);
+  const versions = recipes.flatMap(r => r.versions.map(v => ({...v, name:r.name, mode:r.mode, demo:r.demo,
+    lines:(byVersion.get(v.id) ?? []).sort((a,b)=>a.line_no-b.line_no).map(i=>({id:i.id,name:i.display_name,ratioBps:i.target_ratio_bps}))})));
+  return {
+    stock, tasks, options, machines, recipes, versions,
+    balances: balances.map(b=>({lotId:b.green_bean_lot_id, locationId:b.location_id, ...greenBalance(b)})),
+    boms: boms.filter(b=>versions.some(v=>v.id===b.recipe_version_id && v.status==="published" && !v.demo)).map(b=>({id:b.id,name:skuNames.get(b.sku_id)?.name ?? b.sku_id,netWeight:b.net_weight_grams,lossBps:b.allowed_loss_bps})),
+    templates: templateVersions.filter(v=>v.is_active).map(v=>({id:v.id,name:(templateNames.get(v.template_id)?.name ?? "杯测模板")+" "+v.version_label,
+      attributes:JSON.parse(v.attributes_json) as Array<{key:string;labelZh:string;min:number;max:number;step:number}>})),
+  };
 }

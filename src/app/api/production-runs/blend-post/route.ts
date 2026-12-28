@@ -1,6 +1,8 @@
-import { studioLedgerWrite } from "@/db/runtime";
-import { jsonError } from "@/lib/api";
-import { runPostRoastBlend } from "@/services/production-service";
+import { studioApiRecipeRead, studioLedgerWrite } from "@/db/runtime";
+import { jsonError, jsonOk } from "@/lib/api";
+import { getProductionRunDetail, runPostRoastBlend } from "@/services/production-service";
+
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const runtime = "nodejs";
 
@@ -22,19 +24,11 @@ export async function POST(req: Request) {
   ) {
     return jsonError("INVALID_INPUT", "拼配参数不完整");
   }
-  return studioLedgerWrite(
-    "post_blend",
-    () => ({
-      title: body.title,
-      outputGrams: body.targetInputGrams,
-      idempotencyKey: body.idempotencyKey,
-      inputs: body.lots!.map((lot) => ({
-        roastedLotId: lot.roastedLotId,
-        grams: Math.floor(
-          (body.targetInputGrams! || 0) / Math.max(body.lots!.length, 1),
-        ),
-      })),
-    }),
+  const response = await studioLedgerWrite(
+    "staff_production",
+    () => ({ operation: "blend", recipeVersionId: body.recipeVersionId,
+      title: body.title, targetInputGrams: body.targetInputGrams, lots: body.lots,
+      idempotencyKey: body.idempotencyKey }),
     (db, ownerId) =>
       runPostRoastBlend(
         db,
@@ -50,4 +44,12 @@ export async function POST(req: Request) {
       ),
     201,
   );
+  if (!response.ok || !isSupabaseConfigured()) return response;
+  const result = await response.json() as { value?: { runId?: string } };
+  const runId = result.value?.runId;
+  if (!runId) return jsonError("RPC_FAILED", "生产结果未确认，请使用原请求重试。", 503);
+  return studioApiRecipeRead((db, ownerId) => {
+    const detail = getProductionRunDetail(db, runId, ownerId);
+    return detail ? jsonOk(detail, 201) : jsonError("RPC_FAILED", "拼配已提交，请刷新生产记录。", 503);
+  });
 }

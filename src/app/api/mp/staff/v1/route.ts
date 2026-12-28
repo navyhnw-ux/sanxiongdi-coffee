@@ -1,5 +1,5 @@
 import { authenticateStaff, StaffError, staffFailure, staffOk, staffStudio, staffWorkspaces, staffDataOwner } from "@/lib/mp-staff/auth";
-import { readGreen, readRoasted, readRecipes, readVersion, planVersion, readReceipts, readReceiptOptions, readRoastTasks } from "@/lib/mp-staff/data";
+import { readGreen, readRoasted, readRecipes, readVersion, planVersion, readReceipts, readReceiptOptions, readRoastTasks, readProductionWorkspace } from "@/lib/mp-staff/data";
 import { hashInviteToken } from "@/lib/invite-token";
 import { readRetainedAcceptRole } from "@/lib/h1-member-compat";
 import { loginInviteDestination } from "@/lib/login-flow";
@@ -43,6 +43,10 @@ export async function GET(request: Request) {
     if (resource === "roastTasks") {
       recipeAccess(studio);
       return staffOk({ context, items: await readRoastTasks(client, studio.id) });
+    }
+    if (resource === "production") {
+      recipeAccess(studio);
+      return staffOk({ context, items: await readProductionWorkspace(client, studio.id) });
     }
     if (resource === "recipes") {
       recipeAccess(studio);
@@ -110,6 +114,27 @@ export async function POST(request: Request) {
       recipeAccess(studio);
       if (typeof body.grams !== "number") throw new StaffError("INVALID_INPUT", "克数无效。", 400);
       return staffOk(await planVersion(client, studio.id, identifier(body.versionId), body.grams));
+    }
+    if (body.action === "production") {
+      recipeAccess(studio);
+      if (!studio.canWrite) throw new StaffError("FORBIDDEN", "当前角色或套餐不可写入。", 403);
+      const allowed = ["createRoast","startRoast","roastEvent","returnRoast","finishRoast","cancelRoast","releaseGreen","cupRoast","releaseFinished","createRecipeVersion","publishRecipeVersion","blend","package"];
+      if (typeof body.operation !== "string" || !allowed.includes(body.operation) || typeof body.idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(body.idempotencyKey) || JSON.stringify(body).length > 50000) {
+        throw new StaffError("INVALID_INPUT", "生产请求无效。", 400);
+      }
+      await assertStudioCapability(client, studio.id, "coreWrite");
+      const { action: _action, studioId: _studio, ownerId: _owner, ...payload } = body;
+      const result = await invokeInventoryRpc(client, studio.id, "staff_production", payload);
+      if (!result.ok) {
+        const code = result.error.code;
+        if (code === "FORBIDDEN" || code === "ENTITLEMENT_REQUIRED") throw new StaffError(code,"当前权限不可执行。",403);
+        if (code === "NOT_FOUND") throw new StaffError(code,"找不到工作室记录。",404);
+        if (["CONFLICT","INSUFFICIENT_STOCK","QUALITY_BLOCKED"].includes(code)) throw new StaffError(code,"单据、质量或库存状态已变化，请刷新核对。",409);
+        if (code === "INVALID_INPUT") throw new StaffError(code,"输入无效或成本资料不完整，请核对实际数据。",422);
+        throw new StaffError("WRITE_UNCONFIRMED","未能确认写入，请使用原请求重试。",503);
+      }
+      if (result.value.ok !== true) throw new StaffError("WRITE_UNCONFIRMED","未能确认写入，请使用原请求重试。",503);
+      return staffOk(result.value);
     }
     if (body.action === "createReceipt" || body.action === "issueRoastBatch") {
       if (!studio.canWrite) throw new StaffError("FORBIDDEN", "当前角色或套餐不可写入。", 403);

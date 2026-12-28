@@ -5,15 +5,16 @@ import {
   clearStaffSession, getStaffSession, listStaffWorkspaces, loginStaff, logoutStaff, registerStaff, resendStaffVerification, verifyStaffEmail, recoverStaffPassword, listStaffApplications,
   staffGet, staffPost, StaffApiError,
   type Workspace, type StaffContext, type StaffResponse, type GreenLot,
-  type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt, type ReceiptOptions, type RoastTask, type StudioApplication,
+  type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt, type ReceiptOptions, type RoastTask, type StudioApplication, type ProductionWorkspace,
 } from "../../services/staff-api";
 import { staffRoleLabels, qualityLabels, modeLabels, versionLabels, weight, matchesSearch, parseGrams } from "../../domain/staff-view";
 import "./index.css";
+import ProductionPanel from "./production-panel";
 
-type Tab = "green" | "roasted" | "recipes" | "receipts" | "roastTasks";
+type Tab = "green" | "roasted" | "recipes" | "receipts" | "roastTasks" | "production";
 type Data = { tab: "green"; list: GreenLot[] } | { tab: "roasted"; stock: RoastedStock }
-  | { tab: "recipes"; list: RecipeSummary[] } | { tab: "receipts"; list: Receipt[]; options: ReceiptOptions | null } | { tab: "roastTasks"; list: RoastTask[] };
-const tabs: Array<[Tab, string]> = [["green", "生豆"], ["roasted", "熟豆"], ["recipes", "配方"], ["receipts", "入库"], ["roastTasks", "领料"]];
+  | { tab: "recipes"; list: RecipeSummary[] } | { tab: "receipts"; list: Receipt[]; options: ReceiptOptions | null } | { tab: "roastTasks"; list: RoastTask[] } | { tab: "production"; workspace: ProductionWorkspace };
+const tabs: Array<[Tab, string]> = [["green", "生豆"], ["roasted", "熟豆"], ["recipes", "配方"], ["receipts", "入库"], ["roastTasks", "领料"], ["production", "生产"]];
 const quality = (status: string) => qualityLabels[status] ?? status;
 const date = (value: string | null) => value?.slice(0,10) ?? "未记录";
 const operationKey = () => `mp-staff:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`;
@@ -53,6 +54,7 @@ export default function WorkspacePage() {
   const [receiptQuality, setReceiptQuality] = useState<"pending" | "released">("pending");
   const [receiptNotes, setReceiptNotes] = useState("");
   const [pendingReceipt, setPendingReceipt] = useState<{studioId: string; payload: Record<string, unknown>; summary: string} | null>(null);
+  const [pendingProduction,setPendingProduction]=useState<{studioId:string;payload:Record<string,unknown>;summary:string}|null>(null);
   const [actual, setActual] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState("");
@@ -88,7 +90,7 @@ export default function WorkspacePage() {
   function handleError(cause: unknown, requestSerial?: number) {
     if (requestSerial !== undefined && requestSerial !== serial.current) return;
     if (!getStaffSession()) {
-      setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); resetWorkspace();
+      setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); setPendingProduction(null); resetWorkspace();
     }
     setError(cause instanceof Error ? cause.message : "操作失败，请重试。");
   }
@@ -98,7 +100,7 @@ export default function WorkspacePage() {
     setLoading(true); setError("");
     try {
       const accountSession = getStaffSession();
-      if (!accountSession) { setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); resetWorkspace(); setLoading(false); return; }
+      if (!accountSession) { setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); setPendingProduction(null); resetWorkspace(); setLoading(false); return; }
       const list = await listStaffWorkspaces();
       const apps = await listStaffApplications().catch(() => null);
       if (id !== serial.current) return;
@@ -118,7 +120,7 @@ export default function WorkspacePage() {
       if (id !== serial.current) return;
       if (live.studioId !== workspace.id) throw new Error("工作室上下文不一致，请重新选择。");
       setContext(live);
-      const target = (next === "recipes" || next === "roastTasks") && !live.canReadRecipes ? "green" : next;
+      const target = (next === "recipes" || next === "roastTasks" || next === "production") && !live.canReadRecipes ? "green" : next;
       selectedTab.current = target; setTab(target);
       let value: Data;
       let verified: StaffContext;
@@ -131,6 +133,9 @@ export default function WorkspacePage() {
       } else if (target === "recipes") {
         const response = await staffGet<StaffResponse<RecipeSummary[]>>(target, workspace.id);
         value = { tab: target, list: response.items }; verified = response.context;
+      } else if (target === "production") {
+        const response=await staffGet<StaffResponse<ProductionWorkspace>>("production", workspace.id);
+        value={tab:target,workspace:response.items}; verified=response.context;
       } else if (target === "roastTasks") {
         const response = await staffGet<StaffResponse<RoastTask[]>>(target, workspace.id);
         value = { tab: target, list: response.items }; verified = response.context;
@@ -252,11 +257,11 @@ export default function WorkspacePage() {
   async function signOut() {
     if (action.current) return;
     action.current = true; setBusy(true); setError("");
-    if (pendingReceipt) {
-      const confirmation = await Taro.showModal({title: "有未确认的入库请求", content: "退出后将清除本机重试信息。请先在 Web 核对流水，避免重复建单。", confirmText: "仍然退出"});
+    if (pendingReceipt || pendingProduction) {
+      const confirmation = await Taro.showModal({title: "有未确认的经营请求", content: "退出后将清除本机重试信息。请先在 Web 核对流水，避免重复建单。", confirmText: "仍然退出"});
       if (!confirmation.confirm) { action.current = false; setBusy(false); return; }
     }
-    setPendingReceipt(null);
+    setPendingReceipt(null); setPendingProduction(null);
     resetWorkspace();
     try { await logoutStaff(); }
     catch { setMessage("已退出本机员工账号，云端会话撤销暂未确认。"); }
@@ -384,6 +389,29 @@ export default function WorkspacePage() {
     } finally { action.current = false; setBusy(false); }
   }
 
+  async function runProduction(payload?:Record<string,unknown>, summary="") {
+    const active=selected.current;
+    if(!active||!context?.canWrite||action.current) return;
+    if(pendingProduction && pendingProduction.studioId!==active.id){setError("另一个工作室有未确认请求，请切回核对。");return;}
+    if(pendingProduction && payload){setError("先处理上一次未确认的生产请求。");return;}
+    const pending=pendingProduction??(payload?{studioId:active.id,payload:{...payload,action:"production",studioId:active.id,idempotencyKey:operationKey()},summary}:null);
+    if(!pending)return;
+    action.current=true;setBusy(true);setError("");setMessage("");
+    const id=serial.current;
+    try {
+      const confirm=await Taro.showModal({title:"确认经营操作",content:active.name+" · "+pending.summary,confirmText:"确认提交"});
+      if(!confirm.confirm||id!==serial.current)return;
+      setPendingProduction(pending);
+      const result=await staffPost<{ok:boolean;status?:string}>(pending.payload);
+      if(!result.ok)throw new Error("未确认结果");
+      setPendingProduction(null);
+      if(id===serial.current){await loadTab(active,"production");if(selected.current?.id===active.id)setMessage("操作成功，网页版与小程序云端数据已同步。");}
+    } catch(cause) {
+      if(!pendingProduction && cause instanceof StaffApiError && [400,403,404,409,422].includes(cause.status))setPendingProduction(null);
+      handleError(cause,id);
+      if(id===serial.current)setMessage("若结果未确认，请使用原请求重试，不要重复建单。");
+    } finally {action.current=false;setBusy(false);}
+  }
   function updateSearch(value: string) {
     setSearch(value); setLimit(50); setExpanded("");
   }
@@ -466,7 +494,7 @@ export default function WorkspacePage() {
         <Button className="os-small" disabled={busy} onClick={() => { resetWorkspace(); void loadWorkspaces(); }}>切换</Button>
       </View>
       <View className="os-tabs">
-        {tabs.filter(([key]) => (key !== "recipes" && key !== "roastTasks") || context?.canReadRecipes).map(([key, label]) => (
+        {tabs.filter(([key]) => (key !== "recipes" && key !== "roastTasks" && key !== "production") || context?.canReadRecipes).map(([key, label]) => (
           <View className={`os-tab ${key === tab ? "os-selected" : ""}`} key={key}
             onClick={() => { if (!busy && key !== tab && selected.current) void loadTab(selected.current, key); }}><Text>{label}</Text></View>
         ))}
@@ -552,7 +580,7 @@ export default function WorkspacePage() {
         {context?.canWrite && data.options ? <View className="os-card">
           <Text className="os-heading">生豆到货入库</Text>
           {pendingReceipt ? <View>
-            <Text className="os-sub">{pendingReceipt.studioId === studio.id ? `未确认：${pendingReceipt.summary}` : "另一个工作室有未确认的入库请求，请切回核对。"}</Text>
+            <Text className="os-sub">{pendingReceipt.studioId === studio.id ? `未确认：${pendingReceipt.summary}` : "另一个工作室有未确认的经营请求，请切回核对。"}</Text>
             <Button className="os-primary" disabled={busy || pendingReceipt.studioId !== studio.id} onClick={() => void createReceipt()}>使用原请求重试</Button>
             {pendingReceipt.studioId === studio.id ? <Button className="os-link" disabled={busy} onClick={() => {void Taro.showModal({title:"清除重试信息",content:"仅在 Web OS 已核实原入库流水后清除。清除不撤销已过账单据。",confirmText:"已核对"}).then(result=>{if(result.confirm)setPendingReceipt(null);});}}>已在 Web 核对，清除重试信息</Button>:null}
           </View> : data.options.lots.length && data.options.locations.length ? <View>
@@ -579,10 +607,12 @@ export default function WorkspacePage() {
         )) : <Empty text="暂无待过账入库单。" />}
         {showMore(data.list.length)}
       </View> : null}
+      {pendingProduction?<View className="os-card"><Text className="os-heading">未确认的生产操作</Text><Text className="os-sub">{pendingProduction.studioId===studio.id?pendingProduction.summary:"请切换回发起操作的工作室。"}</Text><Button className="os-primary" disabled={busy||pendingProduction.studioId!==studio.id||!context?.canWrite} onClick={()=>void runProduction()}>原请求重试</Button><Button className="os-link" disabled={busy} onClick={()=>void Taro.showModal({title:"清除重试信息",content:"仅在已于 Web OS 核对真实流水后清除，清除不会撤销单据。",confirmText:"已核对"}).then(r=>{if(r.confirm)setPendingProduction(null);})}>已核对，清除重试信息</Button></View>:null}
+      {data?.tab === "production" && context?.canReadRecipes ? <ProductionPanel data={data.workspace} context={context} busy={busy||!!pendingProduction} run={(payload,summary)=>void runProduction(payload,summary)}/>:null}
       {data?.tab === "roastTasks" && context?.canReadRecipes ? <View>
         <Text className="os-sub">按库位取豆、逐项称量，确认后进入烘焙。只扣减已放行的可用生豆。</Text>
         {data.list.length ? data.list.slice(0,limit).map(task => <View className="os-card" key={task.id}>
-          <View className="os-head"><Text className="os-heading">{task.code}</Text><Text className="os-status">{task.status === "draft" ? "待领料" : task.status === "ready" ? "已就绪" : "烘焙中"}</Text></View>
+          <View className="os-head"><Text className="os-heading">{task.code}</Text><Text className="os-status">{task.status === "draft" ? "待领料" : task.status === "ready" ? "已就绪" : task.status === "awaiting_review" ? "待复核" : "烘焙中"}</Text></View>
           {task.lines.length ? task.lines.map(line => <View className="os-detail" key={line.id}>
             <Text>{line.name}</Text><View className="os-row"><Text className="os-sub">{line.location}</Text><Text>目标 {weight(line.grams)}</Text></View>
             {task.status === "draft" && context.canWrite && line.valid ? <View><Input className="os-input" type="number" disabled={busy} placeholder="实际称量（克）" value={actual[line.id] ?? ""} onInput={e => setActual(old => ({...old,[line.id]:e.detail.value}))}/><Text className="os-sub">{parseGrams(actual[line.id] ?? "") === line.grams ? "已核对" : "实际克数须与计划一致"}</Text></View> : <Text className="os-sub">已领 {weight(line.issued)}{task.status === "draft" ? " · 请在 Web 核对" : ""}</Text>}

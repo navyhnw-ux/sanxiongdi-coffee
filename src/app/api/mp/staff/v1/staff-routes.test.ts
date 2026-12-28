@@ -5,7 +5,7 @@ const fake = vi.hoisted(() => ({
   readGreen: vi.fn(), readRoasted: vi.fn(), readRecipes: vi.fn(), readVersion: vi.fn(),
   planVersion: vi.fn(), readReceipts: vi.fn(), rpc: vi.fn(), capability: vi.fn(),
   from: vi.fn(), dbRpc: vi.fn(), dataOwner: vi.fn(), signIn: vi.fn(), signUp: vi.fn(), verifyOtp: vi.fn(), resend: vi.fn(), signOut: vi.fn(), resetPassword: vi.fn(),
-  receiptOptions: vi.fn(), roastTasks: vi.fn(),
+  receiptOptions: vi.fn(), roastTasks: vi.fn(), production: vi.fn(),
 }));
 vi.mock("@/lib/mp-staff/auth", async importOriginal => {
   const actual = await importOriginal<typeof import("@/lib/mp-staff/auth")>();
@@ -17,7 +17,7 @@ vi.mock("@/lib/mp-staff/data", async importOriginal => {
   const actual = await importOriginal<typeof import("@/lib/mp-staff/data")>();
   return { ...actual, readGreen: fake.readGreen, readRoasted: fake.readRoasted,
     readRecipes: fake.readRecipes, readVersion: fake.readVersion, planVersion: fake.planVersion,
-    readReceipts: fake.readReceipts, readReceiptOptions: fake.receiptOptions, readRoastTasks: fake.roastTasks };
+    readReceipts: fake.readReceipts, readReceiptOptions: fake.receiptOptions, readRoastTasks: fake.roastTasks, readProductionWorkspace: fake.production };
 });
 vi.mock("@/lib/inventory-rpc-client", () => ({ invokeInventoryRpc: fake.rpc }));
 vi.mock("@/lib/studio-membership", async importOriginal => ({
@@ -205,5 +205,36 @@ describe("staff signup, OTP, invitations and transactional writes", () => {
     expect((await GET(req("roastTasks"))).status).toBe(403);
     expect((await GET(req("receiptOptions"))).status).toBe(403);
     expect(fake.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("staff production operations", () => {
+  it("reads only the selected studio production workspace", async () => {
+    fake.production.mockResolvedValue({ tasks: [], recipes: [] });
+    const response=await GET(req("production"));
+    expect(response.status).toBe(200);
+    expect(fake.production).toHaveBeenCalledWith(client,studioId);
+    expect((await response.json()).value.context.studioId).toBe(studioId);
+  });
+  it("forbids viewer reads and writes, even with a supplied owner", async () => {
+    fake.staffStudio.mockResolvedValue({id:studioId,role:"viewer",canWrite:false,canReadRecipes:false});
+    expect((await GET(req("production"))).status).toBe(403);
+    expect((await POST(post({action:"production",studioId,operation:"finishRoast",ownerId:"foreign",idempotencyKey:"production-123"}))).status).toBe(403);
+    expect(fake.production).not.toHaveBeenCalled();expect(fake.rpc).not.toHaveBeenCalled();
+  });
+  it("requires a known operation and idempotency key, strips injected owner, and returns confirmed result", async () => {
+    const payload={action:"production",studioId,ownerId:"foreign",operation:"finishRoast",batchId:"batch-1",actualInputGrams:1000,dropOutputGrams:850,idempotencyKey:"production-123"};
+    expect((await POST(post({...payload,operation:"deleteStudio"}))).status).toBe(400);
+    expect((await POST(post({...payload,idempotencyKey:"x"}))).status).toBe(400);
+    fake.rpc.mockResolvedValue({ok:true,value:{ok:true,status:"completed",batchId:"batch-1"}});
+    expect((await POST(post(payload))).status).toBe(200);
+    expect(fake.rpc).toHaveBeenCalledWith(client,studioId,"staff_production",{operation:"finishRoast",batchId:"batch-1",actualInputGrams:1000,dropOutputGrams:850,idempotencyKey:"production-123"});
+  });
+  it("returns rejected or unconfirmed writes without pretending to succeed", async () => {
+    const payload={action:"production",studioId,operation:"package",idempotencyKey:"production-123"};
+    fake.rpc.mockResolvedValue({ok:false,error:{code:"INSUFFICIENT_STOCK"}});
+    expect((await POST(post(payload))).status).toBe(409);
+    fake.rpc.mockResolvedValue({ok:true,value:{ok:false}});
+    expect((await POST(post(payload))).status).toBe(503);
   });
 });

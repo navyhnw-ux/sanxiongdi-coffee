@@ -18,6 +18,7 @@ export const INVENTORY_RPC_OPS = [
   "release_green_reservation",
   "roast_issue",
   "issue_roast_batch",
+  "staff_production",
   "roast_return",
   "finish_roast_batch",
   "post_blend",

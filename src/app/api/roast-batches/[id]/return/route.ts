@@ -1,13 +1,14 @@
 export const runtime = "nodejs";
 
-import { studioApi } from "@/db/runtime";
+import { studioApiRecipeRead, studioLedgerWrite } from "@/db/runtime";
 import { jsonError, jsonResult } from "@/lib/api";
-import { returnRoastMaterial } from "@/services/roast-service";
+import { getRoastBatchDetail, returnRoastMaterial } from "@/services/roast-service";
+
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Params) {
-  return studioApi(async (db, ownerId) => {
     const { id } = await params;
     const body = (await request.json().catch(() => null)) as {
       inputLineId?: string;
@@ -24,14 +25,14 @@ export async function POST(request: Request, { params }: Params) {
         "inputLineId、quantityGrams、idempotencyKey 必填",
       );
     }
-    return jsonResult(
-      returnRoastMaterial(db, {
+    const input = {
         batchId: id,
         inputLineId: body.inputLineId,
         quantityGrams: body.quantityGrams,
         idempotencyKey: body.idempotencyKey,
-      }, ownerId),
-    );
+      };
+    const response = await studioLedgerWrite("staff_production",()=>({...input,operation:"returnRoast"}),(db,ownerId)=>returnRoastMaterial(db,input,ownerId));
+    if (!response.ok || !isSupabaseConfigured()) return response;
+    return studioApiRecipeRead((db,ownerId)=>jsonResult(getRoastBatchDetail(db,id,ownerId)));
 
-  });
 }
