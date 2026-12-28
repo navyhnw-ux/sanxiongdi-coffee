@@ -57,7 +57,9 @@ PR #47：新增生产工作台，保留顾客商城独立账号。
 - Staging 已按远程版本安装 `20261228162417_atomic_staff_production_workflow.sql`、`20261228162542_staff_production_disambiguate_variables.sql`；第二项解决首轮实跑的 PL/pgSQL 变量歧义。两项应依次应用，不可盲目 db push。
 - `scripts/staging-atomic-staff-production-qa.sql` 已在隔离环境实跑通过：创建/取消、待检生豆放行、退料、炉次事件与出豆、同请求重放与变更内容拒绝、杯测、70/30 配方、包材不足回滚、正常包装重放、成品放行、跨工作室/只读阻断；合成数据全回滚。
 - 仍需正式库迁移审批、生产冒烟、真实 QQ/其他邮箱注册邀请、微信真机与发布手续；员工端在微信进程重启后并不持久化会话或未确认请求，发生断网/退出应先核对流水。
-- 简化版明确保留完整 Web 的包装 BOM 与包材维护、复杂杯测模板、烘焙曲线/设备、财务及冲销管理。旧原子 RPC 的直接访问及历史 Web 快照写路径需要复核后才能声明整套商业级并发安全。
+- 简化版明确保留完整 Web 的包装 BOM 与包材维护、复杂杯测模板、烘焙曲线/设备、财务及冲销管理。历史 Web 快照写路径的全量并发仍需复核后才能声明整套商业级安全。
 
 - Staging `20261228163314_atomic_staff_master_data.sql` 在原有生产事务之后增加 owner/manager 的建档操作：新建/选择豆档案与供应商、新批次（库存为零）、新建/选择商品及配方主体。请求键复用同一幂等命名空间；配方模式限制在单品及前/后拼配；小程序入库可填写真实采购成本。库位及复杂 BOM 在 Web 配置。
 - Staging `20261228163457_staff_issue_known_cost_lineage.sql` 将既有唯一、完整、CNY 的已过账批次/库位采购单价保存在领料单中；未知或混合成本保持空值，不用零替代。隔离 QA 验证退料后的烘焙实际成本自动进入后拼配、再进入包装成本。
+
+- 安全复核：`20261228163949_staff_retire_unsafe_legacy_production_rpc.sql` 在替代 API 已部署至隔离预览后应用于 Staging。撤销匿名/普通认证角色对旧的 raw roast_issue、roast_return、finish_roast_batch、post_blend、post_packaging 函数的执行权，保留新版 issue_roast_batch/staff_production；生豆放行通过新的 invoker/私有受控实现派生实际 data_owner、校验批次与仓位、锁定与原请求重试、记录单据/明细/流水/审计。旧版客户端应在新 API 可用后再关闭旧转换入口，正式环境不得提前执行最后一项。Staging 权限元数据验证 5 个旧 RPC 对 authenticated/anon 都不可执行，完整业务 QA 再次通过。其他历史 Web 业务并发仍需真实跨端验收。

@@ -111,6 +111,7 @@ function main() {
   "20261228162542_staff_production_disambiguate_variables.sql",
   "20261228163314_atomic_staff_master_data.sql",
   "20261228163457_staff_issue_known_cost_lineage.sql",
+  "20261228163949_staff_retire_unsafe_legacy_production_rpc.sql",
   ].includes(file);
   const pendingApply = missingOnRemote.filter(planned);
   const unexplainedMissing = missingOnRemote.filter((file) => !planned(file));

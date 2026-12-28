@@ -16,6 +16,12 @@ begin
     insert into public.studios(id,name,created_by,data_owner_id) values(own,'ROLLBACK QA ONLY',u,u),(foreign_studio,'ROLLBACK QA FOREIGN',viewer,viewer);
     insert into public.studio_members(studio_id,user_id,role,status) values(own,u,'owner','active'),(own,viewer,'viewer','active') on conflict do nothing;
     insert into private.studio_trials(studio_id,starts_at,ends_at) values(own,now(),now()+interval '1 day') on conflict do nothing;
+    if has_function_privilege('authenticated','public.r82_post_blend(uuid,jsonb)','execute') or
+       has_function_privilege('authenticated','public.r82_post_packaging(uuid,jsonb)','execute') or
+       has_function_privilege('authenticated','public.r82_roast_issue(uuid,jsonb)','execute') or
+       has_function_privilege('authenticated','public.r82_roast_return(uuid,jsonb)','execute') or
+       has_function_privilege('authenticated','public.r82_finish_roast_batch(uuid,jsonb)','execute') or
+       has_function_privilege('anon','public.r82_staff_production(uuid,jsonb)','execute') then raise exception 'QA raw client RPC remains accessible';end if;
     -- Only synthetic identity; never borrow a live user's session.
     perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sess,'role','authenticated')::text,true);
     perform set_config('request.jwt.claim.sub',u::text,true);
@@ -137,4 +143,4 @@ begin
   end;
 end
 $qa$;
-select 'PASS: new bean/recipe master replay, receipt, issue, create/cancel roast, green release, return, roast finish, conflict replay, cupping, 70/30 blend, receipt-to-issue cost lineage, packaging rollback/replay, finished release, tenant and viewer guards; all fixture changes rolled back' as result;
+select 'PASS: new bean/recipe master replay, receipt, issue, create/cancel roast, green release, return, roast finish, conflict replay, cupping, 70/30 blend, receipt-to-issue cost lineage, packaging rollback/replay, finished release, tenant/viewer guards and legacy RPC denial; all fixture changes rolled back' as result;
