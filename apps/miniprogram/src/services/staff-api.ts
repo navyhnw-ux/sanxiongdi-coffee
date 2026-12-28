@@ -150,6 +150,9 @@ export type ProductionWorkspace = {
   tasks: RoastTask[];
   options: ReceiptOptions;
   machines: Array<{id:string;name:string}>;
+  profiles: Array<{id:string;name:string}>;
+  suppliers: Array<{id:string;name:string}>;
+  products: Array<{id:string;name:string}>;
   recipes: RecipeSummary[];
   versions: Array<{id:string;name:string;label:string;status:string;baseWeight:number;mode:string;demo:boolean;lines:Array<{id:string;name:string;ratioBps:number}>}>;
   balances: Array<Stock & {lotId:string;locationId:string;released:number}>;

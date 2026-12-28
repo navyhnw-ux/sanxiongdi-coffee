@@ -222,7 +222,7 @@ export async function readRoastTasks(client: SupabaseClient, studioId: string) {
 }
 
 export async function readProductionWorkspace(client: SupabaseClient, studioId: string) {
-  const [stock, tasks, options, balances, recipes, ingredients, boms, skus, templates, templateVersions, machines] = await Promise.all([
+  const [stock, tasks, options, balances, recipes, ingredients, boms, skus, templates, templateVersions, machines, profiles, localSuppliers, products] = await Promise.all([
     readRoasted(client, studioId), readRoastTasks(client, studioId), readReceiptOptions(client, studioId),
     rows<Balance>(client, studioId, "inventory_balances", "id,green_bean_lot_id,location_id,on_hand_grams,released_qty,reserved_qty,pending_qty,rejected_qty,quarantined_qty"),
     readRecipes(client, studioId),
@@ -232,12 +232,15 @@ export async function readProductionWorkspace(client: SupabaseClient, studioId: 
     rows<Named>(client, studioId, "cupping_templates", "id,name"),
     rows<{id:string;template_id:string;version_label:string;attributes_json:string;is_active:boolean}>(client, studioId, "cupping_template_versions", "id,template_id,version_label,attributes_json,is_active"),
     rows<Named>(client, studioId, "roaster_machines", "id,name"),
+    rows<Named>(client, studioId, "green_bean_profiles", "id,name"),
+    rows<Named>(client, studioId, "suppliers", "id,name"),
+    rows<Named & {is_demo:boolean}>(client, studioId, "products", "id,name,is_demo"),
   ]);
   const skuNames = index(skus), templateNames = index(templates), byVersion = group(ingredients, i => i.recipe_version_id);
   const versions = recipes.flatMap(r => r.versions.map(v => ({...v, name:r.name, mode:r.mode, demo:r.demo,
     lines:(byVersion.get(v.id) ?? []).sort((a,b)=>a.line_no-b.line_no).map(i=>({id:i.id,name:i.display_name,ratioBps:i.target_ratio_bps}))})));
   return {
-    stock, tasks, options, machines, recipes, versions,
+    stock, tasks, options, machines, recipes, versions, profiles, suppliers:localSuppliers, products:products.filter(p=>!p.is_demo).map(({id,name})=>({id,name})),
     balances: balances.map(b=>({lotId:b.green_bean_lot_id, locationId:b.location_id, ...greenBalance(b)})),
     boms: boms.filter(b=>versions.some(v=>v.id===b.recipe_version_id && v.status==="published" && !v.demo)).map(b=>({id:b.id,name:skuNames.get(b.sku_id)?.name ?? b.sku_id,netWeight:b.net_weight_grams,lossBps:b.allowed_loss_bps})),
     templates: templateVersions.filter(v=>v.is_active).map(v=>({id:v.id,name:(templateNames.get(v.template_id)?.name ?? "杯测模板")+" "+v.version_label,

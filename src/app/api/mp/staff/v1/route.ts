@@ -118,7 +118,7 @@ export async function POST(request: Request) {
     if (body.action === "production") {
       recipeAccess(studio);
       if (!studio.canWrite) throw new StaffError("FORBIDDEN", "当前角色或套餐不可写入。", 403);
-      const allowed = ["createRoast","startRoast","roastEvent","returnRoast","finishRoast","cancelRoast","releaseGreen","cupRoast","releaseFinished","createRecipeVersion","publishRecipeVersion","blend","package"];
+      const allowed = ["createGreenLot","createRecipe","createRoast","startRoast","roastEvent","returnRoast","finishRoast","cancelRoast","releaseGreen","cupRoast","releaseFinished","createRecipeVersion","publishRecipeVersion","blend","package"];
       if (typeof body.operation !== "string" || !allowed.includes(body.operation) || typeof body.idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(body.idempotencyKey) || JSON.stringify(body).length > 50000) {
         throw new StaffError("INVALID_INPUT", "生产请求无效。", 400);
       }
@@ -156,8 +156,12 @@ export async function POST(request: Request) {
               !["pending", "released"].includes(line.qualityStatus)) {
             throw new StaffError("INVALID_INPUT", "克数或质量状态无效。", 400);
           }
+          if (line.unitCostPerGramMinor !== undefined && (!Number.isSafeInteger(line.unitCostPerGramMinor) || line.unitCostPerGramMinor < 0 || line.unitCostPerGramMinor > 10000000)) {
+            throw new StaffError("INVALID_INPUT", "成本分/克无效。", 400);
+          }
           return { greenBeanLotId: identifier(line.greenBeanLotId), locationId: identifier(line.locationId),
-            quantityGrams: line.quantityGrams, qualityStatus: line.qualityStatus };
+            quantityGrams: line.quantityGrams, qualityStatus: line.qualityStatus,
+            ...(line.unitCostPerGramMinor !== undefined ? {unitCostPerGramMinor:line.unitCostPerGramMinor,currencyCode:"CNY"} : {}) };
         });
         payload = { action: "draft_and_post", idempotencyKey: key, notes: body.notes, lines };
       } else {

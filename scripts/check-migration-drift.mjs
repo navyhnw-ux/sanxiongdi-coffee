@@ -48,6 +48,8 @@ const CANONICAL_FILES = [
   "20261227161903_atomic_staff_receipt_roast_issue.sql",
   "20261228162417_atomic_staff_production_workflow.sql",
   "20261228162542_staff_production_disambiguate_variables.sql",
+  "20261228163314_atomic_staff_master_data.sql",
+  "20261228163457_staff_issue_known_cost_lineage.sql",
 ];
 
 /**

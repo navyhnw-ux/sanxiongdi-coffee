@@ -21,6 +21,20 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
   const [mode,setMode]=useState("roast");
   const [lines,setLines]=useState<Line[]>([{lot:"",location:"",grams:""}]);
   const [machine,setMachine]=useState("");
+  const [profileId,setProfileId]=useState("");
+  const [profileName,setProfileName]=useState("");
+  const [country,setCountry]=useState("");
+  const [region,setRegion]=useState("");
+  const [process,setProcess]=useState("");
+  const [variety,setVariety]=useState("");
+  const [supplierId,setSupplierId]=useState("");
+  const [supplierName,setSupplierName]=useState("");
+  const [lotCode,setLotCode]=useState("");
+  const [receivedAt,setReceivedAt]=useState("");
+  const [newRecipeName,setNewRecipeName]=useState("");
+  const [newRecipeMode,setNewRecipeMode]=useState("single_origin");
+  const [productId,setProductId]=useState("");
+  const [productName,setProductName]=useState("");
   const [batchId,setBatchId]=useState("");
   const [inputId,setInputId]=useState("");
   const [ret,setRet]=useState("");
@@ -64,10 +78,20 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
   function optionLotName(id:string){return data.options.lots.find(l=>l.id===id)?.name??id;}
   function optionLocationName(id:string){return data.options.locations.find(l=>l.id===id)?.name??id;}
   function changeLine(index:number,patch:Partial<Line>){setLines(old=>old.map((l,i)=>i===index?{...l,...patch}:l));}
-  const tabs=[["roast","烘焙"],["quality","质检"],["recipe","配方版本"],["blend","后拼配"],["package","包装"]];
+  const tabs=[["catalog","豆档案"],["roast","烘焙"],["quality","质检"],["recipe","配方版本"],["blend","后拼配"],["package","包装"]];
   return <View>
     <View className="os-tabs">{tabs.map(([id,name])=><View key={id} className={"os-tab "+(mode===id?"os-selected":"")} onClick={()=>{if(!busy){setMode(id);setVersionId("");setTitle("");setLossReason("");}}}><Text>{name}</Text></View>)}</View>
     {!context.canWrite?<Text className="os-sub">当前账号仅可查看，不可提交生产。</Text>:null}
+    {mode==="catalog"?<View className="os-card">
+      <Text className="os-heading">新增生豆批次</Text><Text className="os-sub">先建真实档案与供应商，再到「入库」录入实际克数及成本。</Text>
+      <Choice options={[{id:"",name:"新建豆档案"},...data.profiles]} value={profileId} onChange={setProfileId} placeholder="选择豆档案" busy={!write||!manager}/>
+      {!profileId?<View><Field label="生豆名称" value={profileName} onChange={setProfileName} busy={!write||!manager}/><Field label="产地国家" value={country} onChange={setCountry} busy={!write||!manager}/><Field label="产区（选填）" value={region} onChange={setRegion} busy={!write||!manager}/><Field label="处理法（选填）" value={process} onChange={setProcess} busy={!write||!manager}/><Field label="品种（选填）" value={variety} onChange={setVariety} busy={!write||!manager}/></View>:null}
+      <Choice options={[{id:"",name:"新建供应商"},...data.suppliers]} value={supplierId} onChange={setSupplierId} placeholder="选择供应商" busy={!write||!manager}/>
+      {!supplierId?<Field label="供应商名称" value={supplierName} onChange={setSupplierName} busy={!write||!manager}/>:null}
+      <Field label="供应商批次编号" value={lotCode} onChange={setLotCode} busy={!write||!manager}/>
+      <Picker mode="date" value={receivedAt||undefined} disabled={!write||!manager} onChange={e=>setReceivedAt(String(e.detail.value))}><View className="os-picker">{receivedAt||"到货日期（可选）"}</View></Picker>
+      <Button className="os-primary" disabled={!write||!manager||!lotCode.trim()||(!profileId&&(!profileName.trim()||!country.trim()))||(!supplierId&&!supplierName.trim())} onClick={()=>send("createGreenLot",{profileId:profileId||undefined,profileName,originCountry:country,region,processMethod:process,variety,supplierId:supplierId||undefined,supplierName,lotCode,receivedDate:receivedAt||undefined},"创建生豆批次 "+lotCode+"（不增加库存）")}>创建批次档案</Button>
+    </View>:null}
     {mode==="roast"?<View>
       <View className="os-card">
         <Text className="os-heading">新建炉次</Text>
@@ -128,7 +152,14 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
       </View>
       <View className="os-card"><Text className="os-heading">包装成品放行</Text><Choice options={pending} value={finishedId} onChange={setFinishedId} placeholder="选择待检成品" busy={!write}/><Button className="os-primary" disabled={!write||!finishedId} onClick={()=>send("releaseFinished",{finishedLotId:finishedId,confirm:true},"确认整批待检包装成品合格放行")}>确认成品放行</Button></View>
     </View>:null}
-    {mode==="recipe"?<View className="os-card">
+    {mode==="recipe"?<View><View className="os-card">
+      <Text className="os-heading">新建配方主体</Text>
+      <Choice options={[{id:"",name:"新建商品"},...data.products]} value={productId} onChange={setProductId} placeholder="关联商品" busy={!write||!manager}/>
+      {!productId?<Field label="商品名称" value={productName} onChange={setProductName} busy={!write||!manager}/>:null}
+      <Field label="配方名称" value={newRecipeName} onChange={setNewRecipeName} busy={!write||!manager}/>
+      <Choice options={[{id:"single_origin",name:"单品"},{id:"pre_roast_blend",name:"烘焙前拼配"},{id:"post_roast_blend",name:"烘焙后拼配"}]} value={newRecipeMode} onChange={setNewRecipeMode} placeholder="选择配方类型" busy={!write||!manager}/>
+      <Button className="os-primary" disabled={!write||!manager||!newRecipeName.trim()||(!productId&&!productName.trim())} onClick={()=>send("createRecipe",{productId:productId||undefined,productName,name:newRecipeName,mode:newRecipeMode},"创建配方 "+newRecipeName+"，之后请新建配方版本")}>创建配方</Button>
+    </View><View className="os-card">
       <Text className="os-heading">新建配方版本</Text><Text className="os-sub">已发布版本不可在小程序覆盖。新建草稿，核对后发布。</Text>
       <Choice options={data.recipes.filter(r=>!r.demo&&["single_origin","pre_roast_blend","post_roast_blend"].includes(r.mode)).map(r=>({id:r.id,name:r.name}))} value={recipeId} onChange={setRecipeId} placeholder="选择已有配方" busy={!write||!manager}/>
       <Field label="版本名称" value={label} onChange={setLabel} busy={!write||!manager}/>
@@ -138,7 +169,7 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
       <Button className="os-secondary" disabled={!write||!manager||ratios.length>=30} onClick={()=>setRatios(old=>[...old,{name:"",ratio:""}])}>增加原料</Button>
       <Button className="os-primary" disabled={!write||!manager||!recipeId||!label.trim()||!parseGrams(baseWeight)||!ratios.every(r=>r.name.trim()&&ratioBps(r.ratio)>0)||ratios.reduce((sum,r)=>sum+ratioBps(r.ratio),0)!==10000} onClick={()=>send("createRecipeVersion",{recipeId,label,baseWeight:Number(baseWeight),lines:ratios.map(r=>({name:r.name,ratioBps:ratioBps(r.ratio)}))},"新建配方草稿 "+label)}>保存草稿</Button>
       {data.versions.filter(v=>!v.demo&&v.status==="draft").map(v=><View className="os-detail" key={v.id}><Text>{v.name} · {v.label}</Text>{v.lines.map(l=><Text className="os-sub" key={l.id}>{l.name} · {l.ratioBps/100}%</Text>)}<Button className="os-secondary" disabled={!write||!manager} onClick={()=>send("publishRecipeVersion",{versionId:v.id},"发布 "+v.name+" · "+v.label+"，旧版本保留")}>发布此版本</Button></View>)}
-    </View>:null}
+    </View></View>:null}
     {mode==="blend"?<View className="os-card">
       <Text className="os-heading">后拼配过账</Text><Text className="os-sub">严格按已发布配方扣减已放行熟豆。成本优先沿用真实账本；缺成本时填写实际分/克（1 分/克=10 元/kg）。</Text>
       <Choice options={data.versions.filter(v=>!v.demo&&v.status==="published"&&v.mode==="post_roast_blend").map(v=>({id:v.id,name:v.name+" · "+v.label}))} value={versionId} onChange={id=>{setVersionId(id);setChosenLots({});setCosts({});}} placeholder="选择已发布后拼配配方" busy={!write}/>
@@ -160,6 +191,6 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
       {bom&&parseGrams(goodBags)?<Text className="os-sub">合格产出 {Number(goodBags)*bom.netWeight} g · 另计损耗 {loss||0} g · 最大损耗 {Math.floor(Number(goodBags)*bom.netWeight*bom.lossBps/10000)} g</Text>:null}
       <Button className="os-primary" disabled={!write||!bom||!packLot||!title.trim()||!parseGrams(bags)||!parseGrams(goodBags)||Number(goodBags)>Number(bags)||integer(loss)===null||(Number(loss)>0&&!lossReason.trim())||(!!packCost&&integer(packCost)===null)} onClick={()=>send("package",{title,packagingBomId:bomId,roastedLotId:packLot,targetBags:Number(bags),goodBags:Number(goodBags),lossGrams:Number(loss),lossReason,roastedUnitCostPerGramMinor:packCost?Number(packCost):undefined},"包装 "+goodBags+" 袋；扣除实际熟豆和包材")}>确认包装过账</Button>
     </View>:null}
-    <Text className="os-sub">包装 BOM、复杂配方、批次档案、历史曲线和冲销仍在完整 Web OS 管理。</Text>
+    <Text className="os-sub">包装 BOM、复杂配方、历史曲线、设备和冲销仍在完整 Web OS 管理。</Text>
   </View>;
 }

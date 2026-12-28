@@ -24,7 +24,15 @@ begin
     insert into public.green_bean_lots(id,studio_id,owner_id,profile_id,supplier_id,supplier_lot_code)
       values(l,own,u,p,s,'QA-1'),(l2,own,u,p,s,'QA-2');
     insert into public.locations(id,studio_id,owner_id,code,name) values(pos,own,u,'QA','QA fixture');
-    req:=jsonb_build_object('action','draft_and_post','idempotencyKey',k,'lines',jsonb_build_array(jsonb_build_object('greenBeanLotId',l,'locationId',pos,'quantityGrams',1000,'qualityStatus','released')));
+    req:=jsonb_build_object('operation','createGreenLot','idempotencyKey',k||'-master','profileName','QA new coffee','originCountry','QA','supplierName','QA new supplier','lotCode','QA-new');
+    r:=public.r82_staff_production(own,req);d:=r->>'greenBeanLotId';
+    r:=public.r82_staff_production(own,req);
+    if r->>'greenBeanLotId' is distinct from d or r->>'idempotent'<>'true' or exists(select 1 from public.inventory_balances where green_bean_lot_id=d) then raise exception 'QA green master replay';end if;
+    req:=jsonb_build_object('operation','createRecipe','idempotencyKey',k||'-master-recipe','productName','QA new product','name','QA new recipe','mode','single_origin');
+    r:=public.r82_staff_production(own,req);d:=r->>'recipeId';
+    r:=public.r82_staff_production(own,req);
+    if r->>'recipeId' is distinct from d or r->>'idempotent'<>'true' or (select production_mode from public.recipes where id=d)<>'single_origin' then raise exception 'QA recipe master replay';end if;
+    req:=jsonb_build_object('action','draft_and_post','idempotencyKey',k,'lines',jsonb_build_array(jsonb_build_object('greenBeanLotId',l,'locationId',pos,'quantityGrams',1000,'qualityStatus','released','unitCostPerGramMinor',2)));
     r:=public.r82_create_goods_receipt(own,req); d:=r->>'documentId';
     if r->>'status' <> 'posted' then raise exception 'QA receipt status'; end if;
     r:=public.r82_create_goods_receipt(own,req);
@@ -48,7 +56,7 @@ begin
     if (select on_hand_grams from public.inventory_balances where studio_id=own and green_bean_lot_id=l)<>1000
        or exists(select 1 from public.roast_batch_inputs where roast_batch_id=b and (issued_grams<>0 or issue_document_id is not null))
        or (select status from public.roast_batches where id=b)<>'draft' then raise exception 'QA incomplete rollback'; end if;
-    perform public.r82_create_goods_receipt(own,jsonb_build_object('action','draft_and_post','idempotencyKey',k||'-2','lines',jsonb_build_array(jsonb_build_object('greenBeanLotId',l2,'locationId',pos,'quantityGrams',800,'qualityStatus','released'))));
+    perform public.r82_create_goods_receipt(own,jsonb_build_object('action','draft_and_post','idempotencyKey',k||'-2','lines',jsonb_build_array(jsonb_build_object('greenBeanLotId',l2,'locationId',pos,'quantityGrams',800,'qualityStatus','released','unitCostPerGramMinor',3))));
     r:=public.r82_issue_roast_batch(own,jsonb_build_object('batchId',b,'idempotencyKey',k,'expectedLines',plan));
     if r->>'status' <> 'ready' then raise exception 'QA issue status'; end if;
     r:=public.r82_issue_roast_batch(own,jsonb_build_object('batchId',b,'idempotencyKey',k||'-retry','expectedLines',plan));
@@ -85,8 +93,9 @@ begin
     r:=public.r82_staff_production(own,jsonb_build_object('operation','createRecipeVersion','idempotencyKey',k||'-version','recipeId',recipe,'baseWeight',1000,'label','v1','lines',jsonb_build_array(jsonb_build_object('name','A','ratioBps',7000),jsonb_build_object('name','B','ratioBps',3000))));
     ver:=r->>'versionId';
     perform public.r82_staff_production(own,jsonb_build_object('operation','publishRecipeVersion','idempotencyKey',k||'-publish','versionId',ver));
-    req:=jsonb_build_object('operation','blend','idempotencyKey',k||'-blend','recipeVersionId',ver,'title','QA blend','targetInputGrams',501,'lots',jsonb_build_array(jsonb_build_object('roastedLotId',lot1,'unitCostPerGramMinor',1),jsonb_build_object('roastedLotId',lot2,'unitCostPerGramMinor',2)));
+    req:=jsonb_build_object('operation','blend','idempotencyKey',k||'-blend','recipeVersionId',ver,'title','QA blend','targetInputGrams',501,'lots',jsonb_build_array(jsonb_build_object('roastedLotId',lot1),jsonb_build_object('roastedLotId',lot2,'unitCostPerGramMinor',2)));
     r:=public.r82_staff_production(own,req); blend:=r->>'outputLotId';
+    if (select unit_cost_minor from public.production_inputs where production_run_id=r->>'runId' and roasted_lot_id=lot1)<>3 then raise exception 'QA actual roast cost lineage';end if;
     if (select on_hand_grams from public.roasted_lots where id=lot1)<>329 or (select on_hand_grams from public.roasted_lots where id=lot2)<>350 or (select on_hand_grams from public.roasted_lots where id=blend)<>501 then raise exception 'QA 70/30 ratio';end if;
     perform public.r82_staff_production(own,jsonb_build_object('operation','cupRoast','idempotencyKey',k||'-cup2','roastedLotId',blend,'templateVersionId',tv,'decision','released','confirm',true,'scores',jsonb_build_array(jsonb_build_object('attributeKey','flavor','score',8))));
     insert into public.skus(id,studio_id,owner_id,product_id,code,name,net_weight_grams) values(sku,own,u,prod,'QA','QA',100);
@@ -128,4 +137,4 @@ begin
   end;
 end
 $qa$;
-select 'PASS: receipt, issue, create/cancel roast, green release, return, roast finish, conflict replay, cupping, 70/30 blend, packaging rollback/replay, finished release, tenant and viewer guards; all fixture changes rolled back' as result;
+select 'PASS: new bean/recipe master replay, receipt, issue, create/cancel roast, green release, return, roast finish, conflict replay, cupping, 70/30 blend, receipt-to-issue cost lineage, packaging rollback/replay, finished release, tenant and viewer guards; all fixture changes rolled back' as result;

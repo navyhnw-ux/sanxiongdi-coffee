@@ -51,6 +51,7 @@ export default function WorkspacePage() {
   const [receiptLot, setReceiptLot] = useState("");
   const [receiptLocation, setReceiptLocation] = useState("");
   const [receiptGrams, setReceiptGrams] = useState("");
+  const [receiptCost,setReceiptCost] = useState("");
   const [receiptQuality, setReceiptQuality] = useState<"pending" | "released">("pending");
   const [receiptNotes, setReceiptNotes] = useState("");
   const [pendingReceipt, setPendingReceipt] = useState<{studioId: string; payload: Record<string, unknown>; summary: string} | null>(null);
@@ -75,7 +76,7 @@ export default function WorkspacePage() {
     setPlan(null);
     setGrams("");
     setActual({});
-    setReceiptLot(""); setReceiptLocation(""); setReceiptGrams(""); setReceiptQuality("pending"); setReceiptNotes("");
+    setReceiptLot(""); setReceiptLocation(""); setReceiptGrams(""); setReceiptCost(""); setReceiptQuality("pending"); setReceiptNotes("");
     setExpanded("");
     setSearch("");
     setLimit(50);
@@ -336,7 +337,7 @@ export default function WorkspacePage() {
       setError("另一个工作室有未确认入库，请切回原工作室核对。"); return;
     }
     const quantity = parseGrams(receiptGrams);
-    if (!pendingReceipt && (!quantity || !receiptLot || !receiptLocation)) {
+    if (!pendingReceipt && (!quantity || !receiptLot || !receiptLocation || (receiptCost!=="" && (!/^\d+$/.test(receiptCost) || Number(receiptCost)>10000000)))) {
       setError("请选择批次、仓位并填写整数克数。"); return;
     }
     const lotName = data.options?.lots.find(l => l.id === receiptLot)?.name ?? "";
@@ -345,7 +346,7 @@ export default function WorkspacePage() {
       studioId: active.id,
       payload: { action: "createReceipt", studioId: active.id, idempotencyKey: operationKey(),
         notes: receiptNotes.trim(), lines: [{ greenBeanLotId: receiptLot, locationId: receiptLocation,
-          quantityGrams: quantity, qualityStatus: receiptQuality }] },
+          quantityGrams: quantity, qualityStatus: receiptQuality, ...(receiptCost!==""?{unitCostPerGramMinor:Number(receiptCost)}:{}) }] },
       summary: `${lotName} · ${locationName} · ${quantity} g · ${quality(receiptQuality)}`,
     };
     action.current = true; setBusy(true); setError("");
@@ -515,7 +516,7 @@ export default function WorkspacePage() {
             <Metric label="在库生豆" value={weight(data.list.reduce((sum, lot) => sum + lot.onHand, 0))} />
             <Metric label="可用生豆" value={weight(data.list.reduce((sum, lot) => sum + lot.available, 0))} />
           </View>
-          {!filtered.length ? <Empty text={search ? "未找到匹配批次。" : "暂无生豆批次，请在 Web OS 创建批次与入库单。"} /> : filtered.slice(0, limit).map(lot => (
+          {!filtered.length ? <Empty text={search ? "未找到匹配批次。" : "暂无生豆批次，请在生产→豆档案创建批次，再入库。"} /> : filtered.slice(0, limit).map(lot => (
             <View className="os-card" key={lot.id}>
               <View className="os-head" onClick={() => setExpanded(expanded === lot.id ? "" : lot.id)}>
                 <View className="os-grow"><Text className="os-heading">{lot.name}</Text><Text className="os-sub">{lot.code} · {lot.origin || "产地未填"}</Text></View>
@@ -590,12 +591,14 @@ export default function WorkspacePage() {
             <Picker mode="selector" range={data.options.locations.map(l => l.name)} disabled={busy} onChange={e => setReceiptLocation(data.options?.locations[Number(e.detail.value)]?.id ?? "")}><View className="os-picker">{data.options.locations.find(l => l.id === receiptLocation)?.name ?? "选择库位 ›"}</View></Picker>
             <Text className="os-label">入库重量（克）</Text>
             <Input className="os-input" type="number" value={receiptGrams} disabled={busy} placeholder="例如 5000" onInput={e => setReceiptGrams(e.detail.value)}/>
+            <Text className="os-label">采购单位成本（分/克，选填）</Text>
+            <Input className="os-input" type="number" value={receiptCost} disabled={busy} placeholder="1 分/克 = 10 元/kg" onInput={e=>setReceiptCost(e.detail.value)}/>
             <Text className="os-label">初始质量</Text>
             <Picker mode="selector" range={["待检","已放行"]} value={receiptQuality === "pending" ? 0 : 1} disabled={busy} onChange={e => setReceiptQuality(Number(e.detail.value) === 1 ? "released" : "pending")}><View className="os-picker">{quality(receiptQuality)} ›</View></Picker>
             <Text className="os-label">备注（可选）</Text>
             <Input className="os-input" value={receiptNotes} disabled={busy} placeholder="到货说明" onInput={e => setReceiptNotes(e.detail.value)}/>
             <Button className="os-primary" disabled={busy || !receiptLot || !receiptLocation || !parseGrams(receiptGrams)} loading={busy} onClick={() => void createReceipt()}>新建并过账</Button>
-          </View> : <Text className="os-sub">请先在 Web OS 建立生豆批次与库位。</Text>}
+          </View> : <Text className="os-sub">请在生产→豆档案创建批次；库位在 Web OS 配置。</Text>}
         </View> : null}
         <Text className="os-heading">待过账单据</Text><Text className="os-sub">新建批次、修改和冲销在 Web OS 完成。</Text>
         {data.list.length ? data.list.slice(0,limit).map(receipt => (
