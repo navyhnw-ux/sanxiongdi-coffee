@@ -1,0 +1,41 @@
+apps/miniprogram/src/app.css
+  FAIL 48 :6 colour literal #173f35 outside tokens (--cc-forest on :root, page, body) | fix: Lift the value into the token block
+  FAIL 48 :7 colour literal #202722 outside tokens (--cc-ink on :root, page, body)
+  FAIL 48 :8 colour literal #4e5a53 outside tokens (--cc-muted on :root, page, body)
+  FAIL 48 :9 colour literal #f7f5ef outside tokens (--cc-paper on :root, page, body)
+  FAIL 48 :10 colour literal #fffefa outside tokens (--cc-surface on :root, page, body)
+  FAIL 48 :11 colour literal #d6dad1 outside tokens (--cc-line on :root, page, body)
+  FAIL 48 :12 colour literal #e8ece4 outside tokens (--cc-pale on :root, page, body)
+  FAIL 48 :13 colour literal #d8ded5 outside tokens (--cc-disabled on :root, page, body)
+  FAIL 48 :14 colour literal #795548 outside tokens (--cc-brown on :root, page, body)
+  FAIL 48 :15 colour literal #9a3412 outside tokens (--cc-amber on :root, page, body)
+  FAIL 48 :16 colour literal #91372f outside tokens (--cc-error on :root, page, body)
+  FAIL 48 :17 colour literal #fff5e6 outside tokens (--cc-warning on :root, page, body)
+  FAIL 48 :18 colour literal #f9ebe7 outside tokens (--cc-rose on :root, page, body)
+  FAIL 48 :19 colour literal #efece4 outside tokens (--cc-stone on :root, page, body)
+  REFLEX 24b :635 padding-block: 18px (off the 4px scale) on .btn, .btn-secondary, .btn-quiet | fix: Use the 4px spacing scale
+  REFLEX 24b :637 padding-block: 18px (off the 4px scale) on .cart-link, .text-link
+  REFLEX 24b :638 gap: 14px (off the 4px scale) on .shop-actions
+  REFLEX 24b :638 margin: 18px 0 46px (off the 4px scale) on .shop-actions
+  REFLEX 24b :642 padding: 46px 0 (off the 4px scale) on .home-page .brand-lockup
+  REFLEX 24b :643 margin: 32px 0 14px (off the 4px scale) on .home-page .hero-title
+  WARN F3 :87 no text-wrap: balance on any display head (1 head rule(s), e.g. .wordmark) | fix: Add text-wrap: balance to h1/h2-level heads
+  WARN F6 :128 numeric selector .lede, .prose, .hero-note, .trace-b… at display size without tabular figures | fix: Add font-variant-numeric: tabular-nums
+  WARN F6 :261 numeric selector .price-lg at display size without tabular figures
+apps/miniprogram/src/pages/workspace/index.css
+  REFLEX 24b :2 padding: 32px 30px 72px (off the 4px scale) on .os-page
+  REFLEX 24b :5 margin-top: 6px (off the 4px scale) on .os-sub
+  REFLEX 24b :6 gap: 14px (off the 4px scale) on .os-head, .os-switch, .os-row, .os-stockline, .os-footer
+  REFLEX 24b :8 margin: 12px 0 18px (off the 4px scale) on .os-tools
+  REFLEX 24b :14 margin-top: 18px (off the 4px scale) on .os-stockline
+  REFLEX 24b :16 padding: 18px 0 (off the 4px scale) on .os-row
+  REFLEX 24b :22 margin: 16px 0 6px (off the 4px scale) on .os-label
+  REFLEX 24b :23 padding: 18px 20px (off the 4px scale) on .os-input
+  REFLEX 24b :28 padding: 12px 18px (off the 4px scale) on .os-small, .os-link
+  REFLEX 24b :31 padding: 34px 24px (off the 4px scale) on .os-empty
+  REFLEX 24b :32 padding: 18px (off the 4px scale) on .os-error, .os-message
+  REFLEX 24b :37 padding: 20px 22px (off the 4px scale) on .os-picker
+  REFLEX 24b :65 margin: 24px 0 10px (off the 4px scale) on .os-label
+  REFLEX 24b :76 margin-top: 14px (off the 4px scale) on .os-access .os-sub
+  WARN F6 :18 numeric selector .os-status at display size without tabular figures
+sloplint: 14 FAIL, 20 REFLEX, 4 WARN across 22 file(s).

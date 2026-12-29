@@ -1,0 +1,17 @@
+
+> sanxiongdi-miniprogram@0.1.0 test:release
+> node --test scripts/release-config.test.mjs
+
+✔ accepts confirmed production origin (43.502101ms)
+✔ rejects unsafe and compile-only origins (0.782503ms)
+✔ rejects missing confirmations and mismatched channels (0.604914ms)
+✔ experience separates API from production (0.217879ms)
+✔ build wrapper guards and separates candidate from compiler output (1038.534326ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1324.9741

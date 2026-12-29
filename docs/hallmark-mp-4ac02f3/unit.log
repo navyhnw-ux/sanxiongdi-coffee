@@ -1,0 +1,79 @@
+
+> sanxiongdi-miniprogram@0.1.0 test
+> node --experimental-strip-types --import ./scripts/domain-test-register.mjs --test src/domain/*.test.ts
+
+▶ official menu prices
+  ✔ keeps the confirmed retail bands and the blind box (15.318238ms)
+  ✔ prices only the official menu and keeps the ten candidates unpriced (0.620419ms)
+  ✔ uses the website catalog process on the menu Yirgacheffe (0.20486ms)
+✔ official menu prices (18.32637ms)
+▶ shelf purchase boundary
+  ✔ maps only matching storefront IDs and blocks candidates (2.626314ms)
+  ✔ rejects conflicting links and opens only the selected stable ID (0.456851ms)
+  ✔ requires a confirmed positive price and live SKU-level availability (0.344301ms)
+  ✔ hides a wholesale price from a retail viewer and hides menu prices from a wholesale viewer (2.06186ms)
+  ✔ filters by confirmed flavor without inventing a match (12.775831ms)
+✔ shelf purchase boundary (24.448593ms)
+▶ payment copy
+  ✔ never allows a client payment and does not treat paid as WeChat success (1.042007ms)
+✔ payment copy (1.321059ms)
+▶ trace timeline
+  ✔ fills missing stages with 暂无记录 and drops scores, recipes and curves (8.171985ms)
+✔ trace timeline (8.423666ms)
+▶ scene token
+  ✔ accepts only a short token (3.385362ms)
+✔ scene token (3.586316ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 断网后重放完全相同的原单，其他结算页不能覆盖或清除 (7.473188ms)
+✔ 不同账号和店铺不得复用上次提交 (0.667439ms)
+✔ 损坏、缺报价、静默写失败都停止下单 (1.217652ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 只放行原始购物袋的有效报价，允许免运费 (10.538145ms)
+✔ 可售标记不能覆盖缺货、库存未知或服务端问题 (0.365714ms)
+✔ 拒绝恢复旧版零金额未确认单 (0.334647ms)
+✔ 在售筛选排除库存待确认、缺货与未定价项 (1.894987ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ miniprogram color tokens
+  ✔ meets WCAG AA for the text pairs on the rice background (2.079406ms)
+✔ miniprogram color tokens (3.409719ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ request failures
+  ✔ keeps retry, stock, delist, login, 503 and server price distinct (2.694082ms)
+  ✔ does not turn payment cancel, failure or pending into success (0.456329ms)
+  ✔ blocks a second in-flight submit and asks login before checkout (0.791356ms)
+✔ request failures (9.46756ms)
+▶ home catalog intent
+  ✔ accepts only known filters (0.974794ms)
+✔ home catalog intent (1.162497ms)
+▶ replaceable brand catalog
+  ✔ uses only the configured entries and restores the confirmed list (1.109697ms)
+  ✔ groups only flavors that already exist on a coffee (1.029536ms)
+✔ replaceable brand catalog (2.484265ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ product media adapter
+  ✔ matches all sixteen named coffees to three distinct bundled WebP assets (5.103293ms)
+✔ product media adapter (8.339474ms)
+▶ uncertain checkout
+  ✔ does not claim the server already deduped the order (0.261365ms)
+✔ uncertain checkout (0.447877ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ staff search matches lot code, name and Chinese origin (11.46555ms)
+✔ staff weight preserves integer grams and kg display (0.905198ms)
+✔ staff scale target rejects invalid or fractional weight (0.28417ms)
+✔ resend cooldown rounds partial seconds up and expires after suspension (0.1194ms)
+✔ weighing gives an actionable difference only for valid whole grams (0.291401ms)
+✔ receipt estimate keeps blank distinct from zero and formats minor units (0.158359ms)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 33
+ℹ suites 11
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11136.853695
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
