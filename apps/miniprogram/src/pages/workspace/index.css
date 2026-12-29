@@ -81,3 +81,14 @@
 .os-message, .os-error, .os-empty { border-radius: 0; line-height: 1.6; }
 .os-input:focus-within { border-color: var(--cc-forest); }
 .os-small:active, .os-link:active { background: var(--cc-pale); }
+.os-scale-readout {
+  display: block;
+  padding: 16px 20px;
+  margin-top: 8px;
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background: var(--cc-pale);
+  color: var(--cc-forest);
+}

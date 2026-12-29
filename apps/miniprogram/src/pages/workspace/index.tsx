@@ -7,7 +7,7 @@ import {
   type Workspace, type StaffContext, type StaffResponse, type GreenLot,
   type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt, type ReceiptOptions, type RoastTask, type StudioApplication, type ProductionWorkspace,
 } from "../../services/staff-api";
-import { staffRoleLabels, qualityLabels, modeLabels, versionLabels, weight, matchesSearch, parseGrams, resendSeconds } from "../../domain/staff-view";
+import { staffRoleLabels, qualityLabels, modeLabels, versionLabels, weight, matchesSearch, parseGrams, resendSeconds, weighingFeedback, receiptEstimate } from "../../domain/staff-view";
 import "./index.css";
 import ProductionPanel from "./production-panel";
 
@@ -586,7 +586,7 @@ export default function WorkspacePage() {
             <Text className="os-label">目标投入重量（克）</Text>
             <Input cursorSpacing={32} className="os-input" type="number" value={grams} onInput={e => {setGrams(e.detail.value);setPlan(null);}} />
             <Button className="os-primary" disabled={busy || !parseGrams(grams)} loading={busy} onClick={() => void calculate()}>计算配料用量</Button>
-            {plan ? <View className="os-detail"><Text className="os-heading">{plan.basis}，{weight(plan.grams)}</Text>{plan.lines.map(line => <View className="os-detail" key={line.lineNo}><View className="os-row"><Text>{line.name}</Text><Text>目标 {line.plannedGrams} g</Text></View><Input cursorSpacing={32} className="os-input" type="number" placeholder="记录实际克数" value={actual[`recipe-${line.lineNo}`] ?? ""} onInput={e => setActual(old => ({...old,[`recipe-${line.lineNo}`]:e.detail.value}))}/><Text className="os-sub">{actual[`recipe-${line.lineNo}`] === undefined || actual[`recipe-${line.lineNo}`] === "" ? "待称量" : Number(actual[`recipe-${line.lineNo}`]) === line.plannedGrams ? "已达目标" : `偏差 ${Number(actual[`recipe-${line.lineNo}`]) - line.plannedGrams} g`}</Text></View>)}<Text className="os-sub">临时称量核对，不保存、不扣减库存。</Text></View> : null}
+            {plan ? <View className="os-detail"><Text className="os-heading">{plan.basis}，{weight(plan.grams)}</Text>{plan.lines.map(line => <View className="os-detail" key={line.lineNo}><View className="os-row"><Text>{line.name}</Text><Text>目标 {line.plannedGrams} g</Text></View><Input cursorSpacing={32} className="os-input" type="number" placeholder="记录实际克数" value={actual[`recipe-${line.lineNo}`] ?? ""} onInput={e => setActual(old => ({...old,[`recipe-${line.lineNo}`]:e.detail.value}))}/><Text className="os-scale-readout">{weighingFeedback(actual[`recipe-${line.lineNo}`], line.plannedGrams)}</Text></View>)}<Text className="os-sub">临时称量核对，不保存、不扣减库存。</Text></View> : null}
           </View> : <Text className="os-sub">未发布或包装配方请在 Web OS 管理。</Text>}
         </View>
       ) : (() => {
@@ -615,6 +615,7 @@ export default function WorkspacePage() {
             <Input cursorSpacing={32} className="os-input" type="number" value={receiptGrams} disabled={busy} placeholder="例如 5000" onInput={e => setReceiptGrams(e.detail.value)}/>
             <Text className="os-label">采购单位成本（分/克，选填）</Text>
             <Input cursorSpacing={32} className="os-input" type="number" value={receiptCost} disabled={busy} placeholder="1 分/克 = 10 元/kg" onInput={e=>setReceiptCost(e.detail.value)}/>
+            {receiptCost !== "" && <Text className="os-scale-readout">{receiptEstimate(receiptGrams, receiptCost)}</Text>}
             <Text className="os-label">初始质量</Text>
             <Picker mode="selector" range={["待检","已放行"]} value={receiptQuality === "pending" ? 0 : 1} disabled={busy} onChange={e => setReceiptQuality(Number(e.detail.value) === 1 ? "released" : "pending")}><View className="os-picker">{quality(receiptQuality)} ›</View></Picker>
             <Text className="os-label">备注（可选）</Text>

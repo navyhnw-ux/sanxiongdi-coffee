@@ -53,7 +53,10 @@ export default function CartPage() {
   return (
     <View className="page">
       <PageHeading kicker="购物袋" title="核对这一袋" body="库存和应付金额以服务端报价为准。这台设备只暂存商品。" />
-      {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
+      {lines.length === 0 ? <View>
+        <Empty title="购物袋还是空的" />
+        <Button className="btn" onClick={() => Taro.switchTab({ url: "/pages/catalog/index" })}>浏览本季豆单</Button>
+      </View> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
         const issue = preview?.issues.find((item) => item.skuId === line.skuId);
@@ -70,7 +73,7 @@ export default function CartPage() {
                 −
               </Button>
               <Text className="qty">{line.quantity}</Text>
-              <Button className="stepper-btn" onClick={() => change(line.skuId, Math.min(99, line.quantity + 1))}>
+              <Button className="stepper-btn" disabled={line.quantity >= 99} onClick={() => change(line.skuId, Math.min(99, line.quantity + 1))}>
                 +
               </Button>
             </View>

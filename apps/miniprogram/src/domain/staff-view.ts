@@ -17,3 +17,21 @@ export function parseGrams(value: string) {
 export function resendSeconds(deadline: number, now: number) {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
+
+export function weighingFeedback(raw: string | undefined, target: number) {
+  if (!raw?.trim()) return "待称量";
+  const grams = parseGrams(raw);
+  if (grams === null) return "请输入有效的正整数克重";
+  const delta = target - grams;
+  if (delta === 0) return "已达目标";
+  return delta > 0 ? `还需添加 ${delta} g` : `超出目标 ${-delta} g`;
+}
+
+export function receiptEstimate(raw: string, cost: string) {
+  const grams = parseGrams(raw);
+  if (cost === "") return "";
+  if (!/^\d+$/.test(cost) || Number(cost) > 10000000) return "单位成本须为 0 至 10000000 的整数";
+  if (!grams) return "";
+  const cents = grams * Number(cost);
+  return `预计采购成本 ¥${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}

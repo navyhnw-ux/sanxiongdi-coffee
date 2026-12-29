@@ -25,3 +25,19 @@ test("resend cooldown rounds partial seconds up and expires after suspension", (
   assert.equal(resendSeconds(61000, 61000), 0);
   assert.equal(resendSeconds(61000, 300000), 0);
 });
+
+import { receiptEstimate, weighingFeedback } from "./staff-view.ts";
+test("weighing gives an actionable difference only for valid whole grams", () => {
+  assert.equal(weighingFeedback(undefined, 100), "待称量");
+  assert.equal(weighingFeedback("090", 100), "还需添加 10 g");
+  assert.equal(weighingFeedback("120", 100), "超出目标 20 g");
+  assert.equal(weighingFeedback("100", 100), "已达目标");
+  assert.match(weighingFeedback("1.25", 100), /正整数/);
+});
+test("receipt estimate keeps blank distinct from zero and formats minor units", () => {
+  assert.equal(receiptEstimate("100", ""), "");
+  assert.equal(receiptEstimate("100", "0"), "预计采购成本 ¥0.00");
+  assert.equal(receiptEstimate("101", "3"), "预计采购成本 ¥3.03");
+  assert.match(receiptEstimate("101", "10000001"), /整数/);
+  assert.equal(receiptEstimate("-10", "3"), "");
+});
