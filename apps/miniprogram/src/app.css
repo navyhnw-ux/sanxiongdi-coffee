@@ -1,14 +1,32 @@
-/*
-  小程序客户端 token。对照 Issue #18 comment 7475378739。
-  暖米白 #F7F5EF，森林绿 #173F35，咖啡棕 #795548，正文 #202722，边框 #DEDED5。
-  提醒 #9A3412，异常 #B7473C。二者因对比度从更亮的橙/红收深，仍只用于状态。
-  占位不使用渐变，避免被看成真实豆色。
-*/
+/* Hallmark · Three Brothers · custom · app */
+:root, page, body {
+  --cc-sans: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --cc-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  --cc-mono: ui-monospace, monospace;
+  --cc-forest: #173f35;
+  --cc-ink: #202722;
+  --cc-muted: #4e5a53;
+  --cc-paper: #f7f5ef;
+  --cc-surface: #fffefa;
+  --cc-line: #d6dad1;
+  --cc-pale: #e8ece4;
+  --cc-disabled: #d8ded5;
+  --cc-brown: #795548;
+  --cc-amber: #9a3412;
+  --cc-error: #91372f;
+  --cc-warning: #fff5e6;
+  --cc-rose: #f9ebe7;
+  --cc-stone: #efece4;
+}
+/* #ifdef H5 */
+html, body { overflow-x: clip; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cc-forest); }
+/* #endif */
 page,
 body {
-  background: #f7f5ef;
-  color: #202722;
-  font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  background: var(--cc-paper);
+  color: var(--cc-ink);
+  font-family: var(--cc-sans);
   font-size: 28px;
   line-height: 1.5;
 }
@@ -45,9 +63,9 @@ body {
 .brand-en,
 .footer-wordmark {
   display: block;
-  color: #795548;
+  color: var(--cc-brown);
   font-size: 22px;
-  letter-spacing: 4px;
+  letter-spacing: normal;
 }
 
 .wordmark,
@@ -61,8 +79,8 @@ body {
 .shelf-name,
 .line-name,
 .empty-title {
-  color: #173f35;
-  font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  color: var(--cc-forest);
+  font-family: var(--cc-serif);
   font-weight: 500;
 }
 
@@ -71,7 +89,7 @@ body {
   margin-top: 8px;
   font-size: 64px;
   line-height: 1.05;
-  letter-spacing: 4px;
+  letter-spacing: normal;
 }
 
 .h1,
@@ -106,7 +124,7 @@ body {
 .product-meta,
 .trace-status,
 .trace-event-note {
-  color: #202722;
+  color: var(--cc-ink);
   font-size: 26px;
   line-height: 1.6;
 }
@@ -117,7 +135,7 @@ body {
 .product-meta,
 .detail-disclaimer,
 .hero-note {
-  color: #795548;
+  color: var(--cc-brown);
 }
 
 .brand-lockup {
@@ -127,7 +145,7 @@ body {
 .brand-rule {
   display: block;
   margin-top: 16px;
-  color: #202722;
+  color: var(--cc-ink);
   font-size: 28px;
 }
 
@@ -141,8 +159,8 @@ body {
   min-height: 280px;
   margin: 0 0 24px;
   padding: 24px;
-  background: #efece4;
-  border-bottom: 1px solid #deded5;
+  background: var(--cc-stone);
+  border-bottom: 1px solid var(--cc-line);
 }
 
 .frame-tall,
@@ -182,8 +200,8 @@ body {
 .frame-label {
   position: relative;
   z-index: 1;
-  color: #173f35;
-  font-family: "Songti SC", "Noto Serif SC", serif;
+  color: var(--cc-forest);
+  font-family: var(--cc-serif);
   font-size: 32px;
 }
 
@@ -192,9 +210,9 @@ body {
 .frame-subtitle {
   display: block;
   margin-top: 8px;
-  color: #795548;
+  color: var(--cc-brown);
   font-size: 20px;
-  letter-spacing: 1px;
+  letter-spacing: normal;
 }
 
 .visual-mini {
@@ -210,7 +228,7 @@ body {
 .product-row {
   align-items: stretch;
   padding: 24px 0;
-  border-bottom: 1px solid #deded5;
+  border-bottom: 1px solid var(--cc-line);
 }
 
 .shelf-copy,
@@ -233,7 +251,7 @@ body {
 .price-lg {
   display: block;
   margin-top: 8px;
-  color: #173f35;
+  color: var(--cc-forest);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
   font-size: 30px;
@@ -249,7 +267,7 @@ body {
 .trace-action,
 .product-arrow,
 .chev {
-  color: #173f35;
+  color: var(--cc-forest);
   font-size: 26px;
 }
 
@@ -281,29 +299,29 @@ body {
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #795548;
+  color: var(--cc-brown);
   font-size: 26px;
   line-height: 64px;
 }
 
 .chip.on {
-  border-bottom-color: #173f35;
+  border-bottom-color: var(--cc-forest);
   background: transparent;
-  color: #173f35;
+  color: var(--cc-forest);
 }
 
 .sku {
   min-height: 72px;
   padding: 0 20px;
-  border: 1px solid #deded5;
-  color: #173f35;
+  border: 1px solid var(--cc-line);
+  color: var(--cc-forest);
   line-height: 72px;
 }
 
 .sku.on {
-  border-color: #173f35;
-  background: #173f35;
-  color: #f7f5ef;
+  border-color: var(--cc-forest);
+  background: var(--cc-forest);
+  color: var(--cc-paper);
 }
 
 .chip:active,
@@ -322,7 +340,7 @@ body {
   align-items: center;
   gap: 16px;
   margin-bottom: 24px;
-  border-bottom: 1px solid #deded5;
+  border-bottom: 1px solid var(--cc-line);
 }
 
 .search-input,
@@ -333,9 +351,9 @@ body {
   min-height: 80px;
   padding: 16px 0;
   border: 0;
-  border-bottom: 1px solid #deded5;
+  border-bottom: 1px solid var(--cc-line);
   background: transparent;
-  color: #202722;
+  color: var(--cc-ink);
   font-size: 28px;
 }
 
@@ -360,17 +378,17 @@ body {
 }
 
 .btn {
-  border: 1px solid #173f35;
-  background: #173f35;
-  color: #f7f5ef;
+  border: 1px solid var(--cc-forest);
+  background: var(--cc-forest);
+  color: var(--cc-paper);
 }
 
 .btn-secondary,
 .btn-quiet,
 .search-go {
-  border: 1px solid #173f35;
+  border: 1px solid var(--cc-forest);
   background: transparent;
-  color: #173f35;
+  color: var(--cc-forest);
 }
 
 .search-go {
@@ -393,8 +411,8 @@ body {
   gap: 16px;
   box-sizing: border-box;
   padding: 16px 32px calc(16px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid #deded5;
-  background: #f7f5ef;
+  border-top: 1px solid var(--cc-line);
+  background: var(--cc-paper);
 }
 
 .dock .btn,
@@ -417,16 +435,16 @@ body {
   min-height: 72px;
   margin: 0;
   padding: 0;
-  border: 1px solid #deded5;
+  border: 1px solid var(--cc-line);
   background: transparent;
-  color: #173f35;
+  color: var(--cc-forest);
   font-size: 32px;
   line-height: 72px;
 }
 
 .qty {
   min-width: 40px;
-  color: #202722;
+  color: var(--cc-ink);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -441,7 +459,7 @@ body {
 
 .receipt {
   padding: 8px 0 16px;
-  border-bottom: 1px solid #deded5;
+  border-bottom: 1px solid var(--cc-line);
 }
 
 .field,
@@ -454,7 +472,7 @@ body {
   justify-content: space-between;
   gap: 24px;
   padding: 16px 0;
-  border-bottom: 1px solid #deded5;
+  border-bottom: 1px solid var(--cc-line);
 }
 
 .compare-values {
@@ -472,7 +490,7 @@ body {
 
 .field-value,
 .compare-value {
-  color: #202722;
+  color: var(--cc-ink);
   font-size: 26px;
   text-align: right;
 }
@@ -484,7 +502,7 @@ body {
 .error {
   display: block;
   margin: 12px 0;
-  color: #b7473c;
+  color: var(--cc-error);
   font-size: 26px;
 }
 
@@ -492,7 +510,7 @@ body {
 .warning {
   display: block;
   margin-top: 8px;
-  color: #9a3412;
+  color: var(--cc-amber);
   font-size: 24px;
 }
 
@@ -503,15 +521,15 @@ body {
 }
 
 .trace-event-name {
-  color: #173f35;
+  color: var(--cc-forest);
   font-size: 28px;
 }
 
 .trace-code-value {
   display: block;
   margin-top: 8px;
-  color: #173f35;
-  font-family: ui-monospace, monospace;
+  color: var(--cc-forest);
+  font-family: var(--cc-mono);
   font-size: 26px;
   word-break: break-all;
 }
@@ -521,21 +539,21 @@ body {
 }
 
 .badge {
-  color: #795548;
+  color: var(--cc-brown);
   font-size: 22px;
-  letter-spacing: 2px;
+  letter-spacing: normal;
 }
 
 taro-button-core.btn,
 taro-button-core.sku.on {
-  color: #f7f5ef;
-  background: #173f35;
+  color: var(--cc-paper);
+  background: var(--cc-forest);
 }
 
 taro-button-core.chip.on {
-  color: #173f35;
+  color: var(--cc-forest);
   background: transparent;
-  border-bottom: 2px solid #173f35;
+  border-bottom: 2px solid var(--cc-forest);
 }
 
 taro-button-core.btn-secondary,
@@ -544,7 +562,7 @@ taro-button-core.chip,
 taro-button-core.sku,
 taro-button-core.stepper-btn,
 taro-button-core.search-go {
-  color: #173f35;
+  color: var(--cc-forest);
   background: transparent;
 }
 
@@ -579,10 +597,9 @@ taro-button-core.search-go {
 
 taro-button-core.btn[disabled],
 button[disabled].btn {
-  opacity: 1;
-  border-color: #deded5;
-  background: #efece4;
-  color: #795548;
+  border-color: var(--cc-line);
+  background: var(--cc-stone);
+  color: var(--cc-brown);
 }
 
 .visual-detail-photo {
@@ -594,5 +611,34 @@ button[disabled].btn {
 .visual-cover-note {
   align-self: flex-end;
   padding: 2px 4px;
-  background: #fff5e6;
+  background: var(--cc-warning);
 }
+
+.page { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
+.page-title, .section-title, .catalog-title, .line-name, .shelf-name, .empty-title,
+.trace-title, .product-detail-title {
+  font-family: inherit;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.section-title { font-size: 36px; margin-top: 44px; }
+.eyebrow, .kicker, .section-eyebrow, .trace-code-label, .product-detail-kicker {
+  letter-spacing: normal;
+  font-size: 24px;
+  color: var(--cc-muted);
+}
+.shelf-line, .receipt-row, .selected-sku, .product-detail-price, .line {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.btn, .btn-secondary, .btn-quiet { border-radius: 4px; line-height: 1.45; padding-block: 18px; }
+.error { color: var(--cc-error); padding-block: 12px; }
+.cart-link, .text-link { padding-block: 18px; }
+.shop-actions { display: flex; gap: 14px; margin: 18px 0 46px; }
+.shop-actions .btn { flex: 1.5; }
+.shop-actions .btn-secondary { flex: 1; }
+.shop-actions .btn:active, .shop-actions .btn-secondary:active { opacity: .8; }
+.home-page .brand-lockup { padding: 46px 0; border-bottom: 1px solid var(--cc-line); }
+.home-page .hero-title { margin: 32px 0 14px; font-size: 36px; }
+.home-page .hero-note { color: var(--cc-muted); }

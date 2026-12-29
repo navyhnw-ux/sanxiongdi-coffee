@@ -125,7 +125,7 @@ export default function ProductPage() {
       </View>
       {row?.officialPrices.map((price) => (
         <View className="receipt-row" key={price.label}>
-          <Text className="muted">{price.label} · 官方菜单 · 未开售</Text>
+          <Text className="muted">{price.label}，官方菜单，未开售</Text>
           <Text className="price">{officialPriceText(price)}</Text>
         </View>
       ))}
@@ -143,7 +143,7 @@ export default function ProductPage() {
           <View className="sku-list">
             {product.skus.map((item) => (
               <Button key={item.skuId} className={item.skuId === sku?.skuId ? "sku on" : "sku"} onClick={() => setSkuId(item.skuId)}>
-                {item.name}{item.availability === "out_of_stock" ? " · 缺货" : ""}
+                {item.name}{item.availability === "out_of_stock" ? "，缺货" : ""}
               </Button>
             ))}
           </View>

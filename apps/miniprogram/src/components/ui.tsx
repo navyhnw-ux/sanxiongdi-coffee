@@ -32,7 +32,7 @@ export function PhotoFrame({
     <View className={`visual${tall ? " visual-hero" : ""}`}>
       <Text className="visual-caption">{title || "三兄弟咖啡"}</Text>
       {subtitle ? <Text className="visual-note">{subtitle}</Text> : null}
-      <Text className="visual-note">品牌视觉示意 · 非实拍 · 非真实豆色</Text>
+      <Text className="visual-note">品牌视觉示意，非实拍，非真实豆色</Text>
     </View>
   );
 }
@@ -45,7 +45,7 @@ export function VisualSet({ productKey = "" }: { productKey?: string }) {
         <View className="visual" key={frame.slot}>
           {frame.src ? <Image className="visual-detail-photo" mode="aspectFit" src={frame.src} /> : null}
           <Text className="visual-caption">{frame.label}</Text>
-          <Text className="visual-note">示意 · 非实拍</Text>
+          <Text className="visual-note">示意，非实拍</Text>
         </View>
       ))}
     </View>
@@ -88,7 +88,7 @@ export function Quiet({ children }: { children: ReactNode }) {
 export function originText(origin?: { country?: string; region?: string }): string | undefined {
   if (!origin?.country && !origin?.region) return undefined;
   if (origin.country && origin.region && origin.region !== origin.country) {
-    return `${origin.country} · ${origin.region}`;
+    return `${origin.country}，${origin.region}`;
   }
   return origin.country || origin.region;
 }
@@ -96,8 +96,8 @@ export function originText(origin?: { country?: string; region?: string }): stri
 export function shelfPrice(row: ShelfRow): { amount: string; note?: string } {
   if (row.hidePrice) return { amount: "专属价格不对应当前账号" };
   if (row.serverPriceText) return { amount: row.serverPriceText, note: "以服务端报价为准" };
-  if (row.officialPrices.length === 1) return { amount: officialPriceText(row.officialPrices[0]), note: "官方菜单 · 未开售" };
-  if (row.officialPrices.length > 1) return { amount: `${officialPriceText(row.officialPrices[0])} 起`, note: "官方菜单 · 未开售" };
+  if (row.officialPrices.length === 1) return { amount: officialPriceText(row.officialPrices[0]), note: "官方菜单，未开售" };
+  if (row.officialPrices.length > 1) return { amount: `${officialPriceText(row.officialPrices[0])} 起`, note: "官方菜单，未开售" };
   return { amount: "未定价" };
 }
 

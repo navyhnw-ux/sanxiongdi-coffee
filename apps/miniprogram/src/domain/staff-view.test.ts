@@ -17,3 +17,11 @@ test("staff scale target rejects invalid or fractional weight", () => {
   for (const value of ["", "-1", "0", "1.5", "1e3", "10000001", "Infinity"]) assert.equal(parseGrams(value), null);
   assert.equal(parseGrams(" 227 "), 227);
 });
+
+import { resendSeconds } from "./staff-view.ts";
+test("resend cooldown rounds partial seconds up and expires after suspension", () => {
+  assert.equal(resendSeconds(61000, 1000), 60);
+  assert.equal(resendSeconds(61000, 60999), 1);
+  assert.equal(resendSeconds(61000, 61000), 0);
+  assert.equal(resendSeconds(61000, 300000), 0);
+});

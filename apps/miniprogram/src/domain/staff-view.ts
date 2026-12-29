@@ -12,3 +12,8 @@ export function parseGrams(value: string) {
   const number = Number(value.trim());
   return Number.isSafeInteger(number) && number > 0 && number <= 10000000 ? number : null;
 }
+
+// Recalculate from the absolute deadline after WeChat resumes a suspended page.
+export function resendSeconds(deadline: number, now: number) {
+  return Math.max(0, Math.ceil((deadline - now) / 1000));
+}
