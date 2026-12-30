@@ -17,7 +17,7 @@
 - 新员工 BFF `/api/mp/staff/v1` 与顾客 `/api/mp/v1` 分离。仅以已验证 Supabase Auth 用户 JWT 授权，拒绝消费者令牌，不使用服务身份或本地模拟账本；每个业务请求复核当前工作室有效成员及权益 RPC，再按 studio_id 使用 RLS。每次明确选择工作室，员工会话仅内存，退出不影响商城账号，不持久化员工密码或令牌。
 - Staging 信息架构只读核对确认上述 16 张业务/成员表字段匹配；recipes 子表具备 studio_id，版本和原料的 SELECT 策略仅 owner/manager/roaster。BFF 对 viewer 连摘要都不返回。
 - 所有过账均调用已有 r82_post_goods_receipt Postgres RPC（已在 Staging 只读核对定义：行锁、状态检查、库存流水以及幂等回执）；不直接修改余额，成功后再核实 document.status。不会代替质量判定，也不会生成新单。未知网络结果提示核对，不做乐观更新。
-- 原 Web `/api/goods-receipts` 的 draft_and_post 组合入口仍经过 SQLite 快照写回，而独立 `/[id]/post` 走原子 RPC。建议下一项将 Web 组合入口改成先保留幂等草稿再调用原子 RPC，并在隔离环境测同批次并发收货；本 PR 不更动既有 Web 写逻辑，避免影响正式运营。
+- #47 的 Web 组合入库及小程序已统一调用 r82_create_goods_receipt。首次创建余额行的并发回归见下文。
 - 无新数据库迁移、无生产配置变更、没有将顾客 token 转换为经营身份。员工小程序 H5/WeChat 与实际 Supabase Auth 的登录、刷新、权限撤销/跨租户拒绝和库存对账仍须 staging 验收；仅在 CI 完成后生成体验包。微信开发者账号、AppID、正式合法 request 域名、体验成员和审核仍为发布门槛。
 
 ## Staging 验收（本 PR 待执行）
@@ -63,3 +63,16 @@ PR #47：新增生产工作台，保留顾客商城独立账号。
 - Staging `20261228163457_staff_issue_known_cost_lineage.sql` 将既有唯一、完整、CNY 的已过账批次/库位采购单价保存在领料单中；未知或混合成本保持空值，不用零替代。隔离 QA 验证退料后的烘焙实际成本自动进入后拼配、再进入包装成本。
 
 - 安全复核：`20261228163949_staff_retire_unsafe_legacy_production_rpc.sql` 在替代 API 已部署至隔离预览后应用于 Staging。撤销匿名/普通认证角色对旧的 raw roast_issue、roast_return、finish_roast_batch、post_blend、post_packaging 函数的执行权，保留新版 issue_roast_batch/staff_production；生豆放行通过新的 invoker/私有受控实现派生实际 data_owner、校验批次与仓位、锁定与原请求重试、记录单据/明细/流水/审计。旧版客户端应在新 API 可用后再关闭旧转换入口，正式环境不得提前执行最后一项。Staging 权限元数据验证 5 个旧 RPC 对 authenticated/anon 都不可执行，完整业务 QA 再次通过。其他历史 Web 业务并发仍需真实跨端验收。
+
+## #48 首次入库并发回归
+
+在隔离 PostgreSQL 19 使用真实迁移函数、最小表结构及身份夹具，未连接线上 Auth。安装 pg 到临时目录后设 NODE_PATH 指向其 node_modules，在有建库权限的本机测试实例执行以下命令。脚本仅使用 Unix socket，创建随机测试数据库并清理。
+
+```sh
+node scripts/check-first-receipt.mjs "$SOCKET_DIR" "$PORT" --baseline
+node scripts/check-first-receipt.mjs "$SOCKET_DIR" "$PORT"
+```
+
+- 基线双连接实测首次入库等待后报 23505。候选迁移 20261229160000 使用唯一键仲裁，再按工作室、所有者、批次和仓位加锁。Staging 只读核对唯一索引匹配，尚未应用。
+- 修复后同键重试不重记，异键并发成功，冲突载荷、其他工作室批次及无权限重放被拒。3 单、3 笔流水、6 条审计，流水合计、在库、待检均为 400 g。
+- 已在一次性数据库用 20261116_r82_inventory_rpc.sql 中单独的 private.r82_lock_balance 定义恢复旧函数，逐字比对函数并复核账本不变。回退会重现竞争风险。正式变更前需另行备份、对比目标函数及授权并完成 Staging 真实身份复测，禁止重跑整份旧迁移。
