@@ -642,3 +642,15 @@ button[disabled].btn {
 .home-page .brand-lockup { padding: 46px 0; border-bottom: 1px solid var(--cc-line); }
 .home-page .hero-title { margin: 32px 0 14px; font-size: 36px; }
 .home-page .hero-note { color: var(--cc-muted); }
+.season-spread, .season-index { display: flex; align-items: center; }
+.season-spread { gap: 24px; padding: 24px 0; }
+.season-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.season-copy .hero-title { margin: 0 0 32px; font-family: var(--cc-serif); font-size: 44px; line-height: 1.25; }
+.season-name { display: block; font-size: 26px; font-weight: 600; }
+.season-art, .season-index button { padding: 0; background: transparent; color: var(--cc-forest); border-radius: 0; }
+.season-art { width: 45%; font-size: 23px; line-height: 1.6; }
+.season-art::after, .season-index button::after { border: 0; }
+.season-pack { display: block; width: 100%; height: 312px; }
+.season-index { border-block: 1px solid var(--cc-line); }
+.season-index button { flex: 1; font-size: 28px; line-height: 96px; font-variant-numeric: tabular-nums; }
+.season-index button:active, .season-art:active { background: var(--cc-pale); }

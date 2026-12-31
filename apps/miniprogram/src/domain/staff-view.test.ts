@@ -41,3 +41,15 @@ test("receipt estimate keeps blank distinct from zero and formats minor units", 
   assert.match(receiptEstimate("101", "10000001"), /整数/);
   assert.equal(receiptEstimate("-10", "3"), "");
 });
+
+import { stockQueue } from "./staff-view.ts";
+test("work queue preserves lot identity and independently counts holds even with released stock", () => {
+  const mixed = { pending: 250, quarantined: 100, available: 50 };
+  const empty = { pending: 0, quarantined: 0, available: 0 };
+  const lots = [mixed, empty];
+  assert.equal(stockQueue(lots, "待检")[0], mixed);
+  assert.deepEqual(stockQueue(lots, "隔离"), [mixed]);
+  assert.deepEqual(stockQueue(lots, "无可用"), [empty]);
+  assert.deepEqual(stockQueue([], "待检"), []);
+  assert.deepEqual(stockQueue(lots, "全部"), [mixed, empty]);
+});
