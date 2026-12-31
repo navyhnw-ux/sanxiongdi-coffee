@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StudioRole } from "./studio-roles";
 
-export type StudioPlan = "free" | "professional" | "business";
+export type StudioPlan = "free" | "lite" | "professional" | "business";
 export type StudioCapability = "coreWrite" | "counter" | "storefront" | "historyRead" | "basicExport";
 
 export type StudioMembership = {
