@@ -179,3 +179,29 @@ taro-button-core.os-secondary[disabled="false"] { background: var(--cc-pale); co
 taro-button-core.os-small[disabled="false"], taro-button-core.os-link[disabled="false"] { background: transparent; color: var(--cc-forest); }
 taro-button-core.workspace-tile[disabled="false"], taro-button-core.os-tab[disabled="false"] { color: var(--cc-forest); }
 taro-button-core.os-tab.os-selected[disabled="false"] { color: var(--cc-surface); }
+
+/* Roast log and cupping sheet */
+.run-selector, .run-line, .cup-step { display: flex; align-items: center; }
+.run-selector { border-bottom: 1px solid var(--cc-line); margin-bottom: 20px; }
+.run-view, .event-key, .score-btn, .decision-key { box-sizing: border-box; margin: 0; width: auto; min-width: 0; color: var(--cc-forest); background: transparent; border: 0; border-radius: 2px; font-size: 27px; line-height: 1.4; min-height: 86px; padding: 20px 8px; white-space: normal; }
+.run-view::after, .event-key::after, .score-btn::after, .decision-key::after { border: 0; }
+.run-view { flex: 1; border-bottom: 4px solid transparent; }
+.run-view.active { font-weight: 700; border-bottom-color: var(--cc-forest); }
+.roast-live .os-picker, .roast-plan .os-picker { margin-top: 16px; }
+.run-board { background: var(--cc-forest); color: var(--cc-paper); padding: 30px; margin: 26px 0; font-size: 26px; overflow-wrap: anywhere; }
+.run-kicker, .event-state { display: block; font-size: 23px; margin-top: 18px; }
+.run-mass { display: block; font-size: 62px; line-height: 1.3; margin: 0 0 22px; font-weight: 650; }
+.run-line { border-top: 1px solid var(--cc-muted); padding: 16px 0 0; gap: 14px; margin-top: 10px; font-size: 25px; }
+.event-grid, .cup-decisions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 22px 0 32px; }
+.event-key, .decision-key { border: 1px solid var(--cc-line); }
+.event-name, .cup-attribute { font-weight: 650; font-size: 29px; overflow-wrap: anywhere; }
+.event-state { margin-top: 6px; color: var(--cc-muted); }
+.event-key.recorded, .event-key.recorded[disabled] { background: var(--cc-pale); color: var(--cc-forest); }
+.loss-preview { padding: 18px; background: var(--cc-pale); margin-top: 16px; }
+.cup-progress { height: 10px; background: var(--cc-line); margin: 26px 0 10px; }
+.cup-progress-fill { height: 100%; background: var(--cc-forest); }
+.cup-row { padding: 22px 0; border-bottom: 1px solid var(--cc-line); }
+.cup-step { flex-shrink: 0; border: 1px solid var(--cc-line); }
+.score-btn { font-size: 33px; width: 82px; background: var(--cc-pale); }
+.cup-step .score-input { border: 0; text-align: center; width: 140px; min-height: 86px; height: 86px; padding: 12px 4px; font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.decision-key.selected { background: var(--cc-forest); color: var(--cc-paper); font-weight: 650; }

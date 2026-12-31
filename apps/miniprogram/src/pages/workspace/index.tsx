@@ -62,6 +62,7 @@ export default function WorkspacePage() {
   const [context, setContext] = useState<StaffContext | null>(null);
   const [tab, setTab] = useState<Tab>("green");
   const [overview, setOverview] = useState(true);
+  const [activeBatch, setActiveBatch] = useState("");
   const [bulkStock, setBulkStock] = useState<number | null>(null);
   const [data, setData] = useState<Data | null>(null);
   const [version, setVersion] = useState<RecipeVersion | null>(null);
@@ -103,7 +104,7 @@ export default function WorkspacePage() {
   }
   function resetWorkspace() {
     serial.current++;
-    selected.current = null;
+    selected.current = null; setActiveBatch("");
     selectedTab.current = "green";
     setStudio(null); setContext(null); setTab("green"); setOverview(true);
     clearDetails();
@@ -741,7 +742,7 @@ export default function WorkspacePage() {
       </View> : null}
       {pendingReceipt && (overview || tab !== "receipts") ? <View className="os-card"><Text className="os-heading">有未确认的入库请求</Text><Text className="os-sub">{pendingReceipt.studioId === studio.id ? pendingReceipt.summary : "请切回发起请求的工作室。"}</Text><Button className="os-secondary" disabled={busy || loading || pendingReceipt.studioId !== studio.id} onClick={() => enterModule("receipts")}>前往入库核对</Button></View> : null}
       {pendingProduction?<View className="os-card"><Text className="os-heading">未确认的生产操作</Text><Text className="os-sub">{pendingProduction.studioId===studio.id?pendingProduction.summary:"请切换回发起操作的工作室。"}</Text><Button className="os-primary" disabled={busy||pendingProduction.studioId!==studio.id||!context?.canWrite} onClick={()=>void runProduction()}>原请求重试</Button><Button className="os-link" disabled={busy} onClick={()=>void Taro.showModal({title:"清除重试信息",content:"仅在已于 Web OS 核对真实流水后清除，清除不会撤销单据。",confirmText:"已核对"}).then(r=>{if(r.confirm)setPendingProduction(null);})}>已核对，清除重试信息</Button></View>:null}
-      {!overview && data?.tab === "production" && context?.canReadRecipes ? <ProductionPanel data={data.workspace} context={context} busy={busy||!!pendingProduction} run={(payload,summary)=>void runProduction(payload,summary)}/>:null}
+      {!overview && data?.tab === "production" && context?.canReadRecipes ? <ProductionPanel batchId={activeBatch} onBatchChange={setActiveBatch} data={data.workspace} context={context} busy={busy||!!pendingProduction} run={(payload,summary)=>void runProduction(payload,summary)}/>:null}
       {!overview && data?.tab === "roastTasks" && context?.canReadRecipes ? <View>
         <Text className="os-sub">按库位取豆、逐项称量，确认后进入烘焙。只扣减已放行的可用生豆。</Text>
         {data.list.length ? data.list.slice(0,limit).map(task => <View className="os-card" key={task.id}>

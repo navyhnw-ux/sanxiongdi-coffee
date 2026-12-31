@@ -1,7 +1,7 @@
 import { Button, Image, Text, View } from "@tarojs/components";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
-import { productFrames, type ProductFrame } from "../domain/product-media";
+import { productFrames } from "../domain/product-media";
 import type { Availability } from "../services/api";
 
 export function PageHeading({ kicker, title, body }: { kicker: string; title: string; body?: string }) {
@@ -37,19 +37,27 @@ export function PhotoFrame({
   );
 }
 
+export function Packshot({ productKey }: { productKey: string }) {
+  const src = productFrames(productKey)[0]?.src;
+  return src ? <Image className="bag-photo" src={src} mode="aspectFill" />
+    : <View className="bag-photo bag-fallback"><Text>{productKey === "blind_box" ? "18 g × 4" : "咖啡"}</Text></View>;
+}
+
 export function VisualSet({ productKey = "" }: { productKey?: string }) {
-  const frames: ProductFrame[] = productFrames(productKey);
-  return (
-    <View className="visual-set">
-      {frames.map((frame) => (
-        <View className="visual" key={frame.slot}>
-          {frame.src ? <Image className="visual-detail-photo" mode="aspectFit" src={frame.src} /> : null}
-          <Text className="visual-caption">{frame.label}</Text>
-          <Text className="visual-note">示意，非实拍</Text>
-        </View>
-      ))}
+  const [index, setIndex] = useState(0);
+  const frames = productFrames(productKey).filter(frame => frame.src);
+  const frame = frames[index] ?? frames[0];
+  if (!frame?.src) return productKey === "blind_box"
+    ? <View className="mystery-art"><Text>随机风味盲盒</Text><Text className="mystery-weight">18 g × 4</Text><Text>共 72 g</Text></View>
+    : null;
+  return <View className="photo-book">
+    <Image className="bean-hero" mode="aspectFit" src={frame.src} />
+    <View className="book-index">
+      {frames.map((item, i) => <Button key={item.slot} className={"book-tab" + (item === frame ? " chosen" : "")}
+        onClick={() => setIndex(i)}>{item.label}</Button>)}
+      <Text className="book-count">{index + 1} / {frames.length} · 示意</Text>
     </View>
-  );
+  </View>;
 }
 
 export function ServerPrice({ text, large = false }: { text?: string; large?: boolean }) {

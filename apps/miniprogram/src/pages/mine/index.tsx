@@ -1,4 +1,4 @@
-import { Button, Input, Text, View } from "@tarojs/components";
+import { Button, Image, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
 import { ApiError, api } from "../../services/api";
@@ -8,10 +8,10 @@ import { loginWithWxCode } from "../../services/wx-login";
 
 const links = [
   ["/pages/address/index", "收货地址"],
-  ["/pages/cart/index", "购物袋"],
+  ["/pages/trace/index", "咖啡批次溯源"],
   ["/pages/service/index", "客服"],
   ["/pages/privacy/index", "隐私说明"],
-  ["/pages/workspace/index", "经营工作台（员工）"],
+
 ] as const;
 
 export default function MinePage() {
@@ -98,12 +98,17 @@ export default function MinePage() {
   }
 
   return (
-    <View className="page">
-      <Text className="kicker">我的</Text>
-      <Text className="wordmark">{session ? session.account.nickname || "消费者" : "未登录"}</Text>
-      <Text className="muted">
-        {session ? (session.account.preview ? "本机预览账号" : "已通过微信登录") : "无需登录即可浏览，登录后可管理地址和订单。"}
-      </Text>
+    <View className="page retail-page account-page">
+      <View className="account-banner">
+        <View className="retail-row">
+          <View className="line-copy">
+            <Text className="eyebrow">三兄弟咖啡</Text>
+            <Text className="retail-head">{session ? session.account.nickname || "咖啡爱好者" : "欢迎来选豆"}</Text>
+          </View>
+          <Image className="account-mark" src="/assets/mp/studio-mark.jpg" mode="aspectFill" />
+        </View>
+        <Text className="retail-sub">{session ? (session.account.preview ? "本机预览账号" : "微信账号已登录") : "登录后可管理收货地址和订单。"}</Text>
+      </View>
       {!session ? (
         <View>
           {TARO_APP_LOCAL_PREVIEW_LOGIN ? (
@@ -124,6 +129,11 @@ export default function MinePage() {
       {session && b2bNotice(session.account.b2bStatus) ? <Text className="warning">{b2bNotice(session.account.b2bStatus)}</Text> : null}
       {notice ? <Text className="muted">{notice}</Text> : null}
       {error ? <Text className="error">{error}</Text> : null}
+      <View className="account-jumps">
+        <Button className="jump" onClick={() => Taro.switchTab({url:"/pages/orders/index"})}>我的订单　›</Button>
+        <Button className="jump" onClick={() => Taro.navigateTo({url:"/pages/cart/index"})}>购物袋　›</Button>
+      </View>
+      <Text className="retail-title">购物服务</Text>
       <View>
         {links.map(([url, label]) => (
           <View className="menu-row" key={url} onClick={() => Taro.navigateTo({ url })}>
@@ -131,6 +141,11 @@ export default function MinePage() {
             <Text className="chev">›</Text>
           </View>
         ))}
+      </View>
+      <View className="staff-entry" onClick={() => Taro.navigateTo({url:"/pages/workspace/index"})}>
+        <Text className="eyebrow">Coffee OS</Text>
+        <View className="retail-row"><Text className="line-name">员工工作台</Text><Text>→</Text></View>
+        <Text className="retail-sub">使用独立的工作室账号登录</Text>
       </View>
       {session ? (
         <Button className="btn-secondary" disabled={loading} loading={loading} onClick={() => void logout()}>
@@ -140,4 +155,5 @@ export default function MinePage() {
     </View>
   );
 }
+
 
