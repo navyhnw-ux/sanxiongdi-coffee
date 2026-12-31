@@ -4,17 +4,29 @@ import { emailLoginPath, emailReturnReason, loginHref, safeLoginDestination, ver
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+function credential(hash: unknown, code: unknown) {
+  if (hash != null && code != null) return null;
+  if (typeof hash === "string" && /^[a-zA-Z0-9_-]{16,256}$/.test(hash)) return { name: "token", value: hash };
+  if (typeof code === "string" && /^[a-zA-Z0-9_-]{16,256}$/.test(code)) return { name: "code", value: code };
+  return null;
+}
+
 async function verifyEmail(form: FormData) {
   "use server";
-  const hash = form.get("token");
+  const proof = credential(form.get("token"), form.get("code"));
   const requested = form.get("next");
   const next = safeLoginDestination(typeof requested === "string" ? requested : null);
   if (!isSupabaseConfigured()) redirect(emailLoginPath(next, "unavailable"));
-  if (typeof hash !== "string" || !/^[a-zA-Z0-9_-]{16,256}$/.test(hash)) {
+  if (!proof || form.getAll(proof.name).length !== 1) {
     redirect(emailLoginPath(next, "password"));
   }
   const result = await createServerSupabaseClient()
-    .then((supabase) => supabase.auth.verifyOtp({ token_hash: hash, type: "email" }))
+    .then(async ({ auth }) => {
+      const { error, data } = proof.name === "code"
+        ? await auth.exchangeCodeForSession(proof.value)
+        : await auth.verifyOtp({ token_hash: proof.value, type: "email" });
+      return { error, data };
+    })
     .catch(() => null);
   if (!result) redirect(emailLoginPath(next, "unavailable"));
   if (result.error || !result.data?.session) {
@@ -31,18 +43,16 @@ export default async function VerifyEmailPage({ searchParams }: {
   if (params.error || params.error_code || params.invalid) {
     redirect(emailLoginPath(next, emailReturnReason(params.error_code)));
   }
-  if (typeof params.code === "string" && params.code) {
-    redirect(`/auth/callback?code=${encodeURIComponent(params.code)}&next=${encodeURIComponent(next)}`);
-  }
-  const valid = typeof params.token_hash === "string" && /^[a-zA-Z0-9_-]{16,256}$/.test(params.token_hash);
+  // Even a legacy PKCE return must wait for a human action, not a scanner GET.
+  const proof = credential(params.token_hash, params.code);
   return (
     <main className="grid min-h-dvh place-items-center px-4">
       <section className="w-full max-w-sm space-y-4 border bg-bg-elevated p-6">
         <h1 className="text-xl font-semibold">验证邮箱</h1>
-        {valid ? (
+        {proof ? (
           <form action={verifyEmail} className="space-y-4">
             <p>点击下方按钮完成邮箱验证并登录三兄弟咖啡 OS。</p>
-            <input type="hidden" name="token" value={params.token_hash} />
+            <input type="hidden" name={proof.name} value={proof.value} />
             <input type="hidden" name="next" value={next} />
             <button className="min-h-11 rounded bg-primary px-4 text-text-on-primary">确认邮箱</button>
           </form>

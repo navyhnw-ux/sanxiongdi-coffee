@@ -205,9 +205,7 @@ function LoginForm() {
           email: trimmed,
           options: {
             shouldCreateUser: false,
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-              destination,
-            )}`,
+            emailRedirectTo: verificationUrl(),
           },
         });
         if (magicError && !["user_not_found", "otp_disabled", "signup_disabled"].includes(magicError.code ?? "")) {
