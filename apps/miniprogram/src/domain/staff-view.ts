@@ -35,3 +35,14 @@ export function receiptEstimate(raw: string, cost: string) {
   const cents = grams * Number(cost);
   return `预计采购成本 ¥${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
 }
+
+export const stockQueues = ["全部", "待检", "隔离", "无可用"] as const;
+export type StockQueue = typeof stockQueues[number];
+
+export function stockQueue<T extends { pending: number; quarantined: number; available: number }>(
+  lots: T[], queue: StockQueue,
+): T[] {
+  if (queue === "全部") return lots;
+  return lots.filter(lot => queue === "待检" ? lot.pending > 0
+    : queue === "隔离" ? lot.quarantined > 0 : lot.available <= 0);
+}
