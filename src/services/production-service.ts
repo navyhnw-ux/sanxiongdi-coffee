@@ -591,6 +591,54 @@ export function runPostRoastBlend(
   });
 }
 
+export function resolveRoastedLotUnitCostPerGramMinor(
+  db: DbHandle,
+  lot: Record<string, unknown>,
+  ownerId: string,
+): number | null {
+  const lotId = String(lot.id);
+  const blend = db.prepare(
+    `SELECT po.unit_cost_minor
+     FROM production_outputs po
+     JOIN production_runs pr ON pr.id = po.production_run_id AND pr.owner_id = ?
+     WHERE po.roasted_lot_id = ? AND po.output_kind = 'roasted_blend'
+     ORDER BY pr.completed_at DESC LIMIT 1`,
+  ).get(ownerId, lotId) as { unit_cost_minor: number | null } | undefined;
+  if (blend?.unit_cost_minor != null) return Number(blend.unit_cost_minor);
+
+  const roast = db.prepare(
+    `SELECT rb.drop_output_grams
+     FROM roast_batches rb
+     WHERE rb.id = ? AND rb.owner_id = ?`,
+  ).get(String(lot.roast_batch_id), ownerId) as { drop_output_grams: number | null } | undefined;
+  if (!roast?.drop_output_grams || Number(roast.drop_output_grams) <= 0) return null;
+
+  const inputs = db.prepare(
+    `SELECT rbi.id, rbi.issued_grams, rbi.returned_grams, idl.unit_cost_per_gram_minor, idl.currency_code
+     FROM roast_batch_inputs rbi
+     LEFT JOIN inventory_documents doc ON doc.id = rbi.issue_document_id AND doc.owner_id = ? AND doc.status = 'posted'
+     LEFT JOIN inventory_document_lines idl
+       ON idl.document_id = doc.id
+      AND idl.location_id = rbi.location_id
+      AND idl.green_bean_lot_id = rbi.green_bean_lot_id
+     WHERE rbi.roast_batch_id = ? AND rbi.issued_grams > rbi.returned_grams`,
+  ).all(ownerId, String(lot.roast_batch_id)) as Array<{
+    id: string;
+    currency_code: string | null;
+    issued_grams: number;
+    returned_grams: number;
+    unit_cost_per_gram_minor: number | null;
+  }>;
+  // Never drop a missing cost line, multiply ambiguous matches or add foreign currencies as CNY.
+  if (!inputs.length || new Set(inputs.map((line) => line.id)).size !== inputs.length ||
+      inputs.some((line) => line.currency_code !== "CNY" || line.unit_cost_per_gram_minor == null ||
+        !Number.isSafeInteger(line.unit_cost_per_gram_minor) || line.unit_cost_per_gram_minor < 0)) return null;
+  const inputCost = inputs.reduce((sum, line) =>
+    sum + Math.max(0, Number(line.issued_grams) - Number(line.returned_grams)) * Number(line.unit_cost_per_gram_minor), 0);
+  if (!Number.isSafeInteger(inputCost) || inputCost < 0) return null;
+  return Math.round(inputCost / Number(roast.drop_output_grams));
+}
+
 /**
  * 包装生产：扣减散豆与包材，生成成品 Lot（袋）。
  * 破袋/超差等损耗须单独记录原因，不计入合格产出分母。
@@ -687,48 +735,7 @@ export function runPackagingProduction(
     if (inputTotalGrams !== coffeeNeeded) {
       return err("INVALID_INPUT", `熟豆投入合计须为 ${coffeeNeeded}g，当前为 ${inputTotalGrams}g`);
     }
-    function resolveRoastedLotUnitCostPerGramMinor(
-  db: DbHandle,
-  lot: Record<string, unknown>,
-  ownerId: string,
-): number | null {
-  const lotId = String(lot.id);
-  const blend = db.prepare(
-    `SELECT po.unit_cost_minor
-     FROM production_outputs po
-     JOIN production_runs pr ON pr.id = po.production_run_id AND pr.owner_id = ?
-     WHERE po.roasted_lot_id = ? AND po.output_kind = 'roasted_blend'
-     ORDER BY pr.completed_at DESC LIMIT 1`,
-  ).get(ownerId, lotId) as { unit_cost_minor: number | null } | undefined;
-  if (blend?.unit_cost_minor != null) return Number(blend.unit_cost_minor);
-
-  const roast = db.prepare(
-    `SELECT rb.drop_output_grams
-     FROM roast_batches rb
-     WHERE rb.id = ? AND rb.owner_id = ?`,
-  ).get(String(lot.roast_batch_id), ownerId) as { drop_output_grams: number | null } | undefined;
-  if (!roast?.drop_output_grams || Number(roast.drop_output_grams) <= 0) return null;
-
-  const inputs = db.prepare(
-    `SELECT rbi.issued_grams, rbi.returned_grams, idl.unit_cost_per_gram_minor
-     FROM roast_batch_inputs rbi
-     JOIN inventory_document_lines idl
-       ON idl.document_id = rbi.issue_document_id
-      AND idl.green_bean_lot_id = rbi.green_bean_lot_id
-     WHERE rbi.roast_batch_id = ? AND rbi.issue_document_id IS NOT NULL`,
-  ).all(String(lot.roast_batch_id)) as Array<{
-    issued_grams: number;
-    returned_grams: number;
-    unit_cost_per_gram_minor: number | null;
-  }>;
-  if (!inputs.length || inputs.some((line) => line.unit_cost_per_gram_minor == null)) return null;
-  const inputCost = inputs.reduce((sum, line) =>
-    sum + Math.max(0, Number(line.issued_grams) - Number(line.returned_grams)) * Number(line.unit_cost_per_gram_minor), 0);
-  if (!Number.isFinite(inputCost) || inputCost < 0) return null;
-  return Math.round(inputCost / Number(roast.drop_output_grams));
-}
-
-const resolvedRoastedInputs: Array<{
+    const resolvedRoastedInputs: Array<{
       lot: Record<string, unknown>;
       roastedLotId: string;
       quantityGrams: number;

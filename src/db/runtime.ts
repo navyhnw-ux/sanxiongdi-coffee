@@ -22,6 +22,7 @@ import {
   type StudioMemberRow,
 } from "@/lib/studio-access";
 import {
+  canEditRecipes,
   canReadRecipeDetails,
   type StudioRole,
 } from "@/lib/studio-roles";
@@ -80,6 +81,7 @@ export type StudioDbOptions = {
   write?: boolean;
   /** 配方明细读取：viewer 拒绝（与 RLS 一致） */
   requireRecipeRead?: boolean;
+  requireRecipeEdit?: boolean;
   readScope?: "greenInventory";
 };
 
@@ -151,6 +153,9 @@ export async function withStudioDb<T>(
 
   if (write && !shouldPushAfterRequest({ write: true, role: access.role })) {
     throw new ForbiddenError("当前角色为只读，无法改写业务数据");
+  }
+  if (options.requireRecipeEdit && !canEditRecipes(access.role)) {
+    throw new ForbiddenError("仅工作室老板或管理可创建或发布配方。");
   }
   if (requireRecipeRead && !canReadRecipeDetails(access.role)) {
     throw new ForbiddenError("只读角色不可查看配方明细");

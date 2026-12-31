@@ -311,3 +311,12 @@ export function bagDifferenceLabel(target: number, reading: number | null): stri
   const grams = tenths === 0 ? "不足 0.1" : String(tenths / 10);
   return `比标称${reading < target ? "轻" : "重"} ${grams} g`;
 }
+
+// Subtract only a local, explicitly captured container weight. Do not send scale commands.
+export function netBagGrams(raw: string, tare: number): number | null {
+  const value = raw.trim();
+  if (!/^\d+(?:\.\d{1,3})?$/.test(value) || !Number.isFinite(tare) || tare < 0) return null;
+  const gross = Number(value);
+  if (gross > 50000 || gross < tare) return null;
+  return Math.round((gross - tare) * 1000) / 1000;
+}
