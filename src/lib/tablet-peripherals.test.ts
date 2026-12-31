@@ -6,6 +6,8 @@ describe("平板外设解析", () => {
     expect(parseScaleLine("ST,GS,  227.4 g")).toMatchObject({ grams: 227.4, stable: true });
     expect(parseScaleLine("US,GS, 0.454 kg")).toMatchObject({ grams: 454, stable: false });
     expect(parseScaleLine("227")).toMatchObject({ grams: 227, stable: true });
+    expect(parseScaleLine("ERROR 227g")).toBeNull();
+    expect(parseScaleLine("1e227")).toBeNull();
     expect(parseScaleLine("0 g")).toBeNull();
     expect(parseScaleLine("not-a-scale")).toBeNull();
   });
@@ -78,4 +80,17 @@ describe("平板电子秤流模拟", () => {
     expect(readable.locked).toBe(false);
     expect(port.close).toHaveBeenCalledOnce();
   });
+});
+
+it("电子秤归零后失效上一笔稳定读数", async () => {
+  const readable = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("ST,GS, 227 g\nST,GS, 0 g\n"));
+      controller.close();
+    },
+  });
+  let current: number | null = null;
+  await streamScaleReadings({ open: async () => {}, close: async () => {}, readable },
+    r => { current = r.grams; }, new AbortController().signal, () => { current = null; });
+  expect(current).toBeNull();
 });

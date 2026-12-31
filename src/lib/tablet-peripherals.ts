@@ -31,7 +31,7 @@ export type ScaleReading = {
 export function parseScaleLine(line: string): ScaleReading | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
-  const match = trimmed.match(/([+-]?\d+(?:\.\d+)?)\s*(kg|g)?\s*$/i);
+  const match = trimmed.match(/^(?:(?:ST|US),\s*(?:(?:GS|NT),\s*)?)?([+-]?\d+(?:\.\d+)?)\s*(kg|g)?\s*$/i);
   if (!match?.[1]) return null;
   const value = Number(match[1]);
   if (!Number.isFinite(value)) return null;
@@ -93,6 +93,7 @@ export async function streamScaleReadings(
   port: ScalePort,
   onReading: (reading: ScaleReading) => void,
   signal: AbortSignal,
+  onInvalid?: () => void,
 ) {
   await port.open({ baudRate: 9600 });
   const reader = port.readable?.getReader();
@@ -112,6 +113,7 @@ export async function streamScaleReadings(
         if (signal.aborted) return;
         const reading = parseScaleLine(line);
         if (reading) onReading(reading);
+        else if (line.trim()) onInvalid?.();
       }
     }
   } finally {
