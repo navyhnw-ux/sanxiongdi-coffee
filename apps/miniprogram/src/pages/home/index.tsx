@@ -3,7 +3,7 @@ import { Button, Image, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
 import { openShelf, ShelfLine } from "../../components/ui";
-import { confirmedCatalogGap, presentShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
+import { presentShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
 import { loadSession } from "../../services/session";
 import { api, type CatalogItem, type HomeContent } from "../../services/api";
 
@@ -44,7 +44,6 @@ export default function HomePage() {
   const seasonal = rows.filter((row) => row.id === "ethiopia_sidama" || row.id === "ethiopia_yirgacheffe");
   const feature = seasonal.find(item => item.id === "ethiopia_yirgacheffe");
   const photo = feature && productFrames(feature.id)[0]?.src;
-  const gap = confirmedCatalogGap();
 
   return (
     <View className="page home-page">
@@ -69,9 +68,9 @@ export default function HomePage() {
         </Button> : null}
       </View>
       <View className="season-index">
-        <Button onClick={() => openCatalog({ kind: "single", offer: "all", group: "" })}>单品 {gap.singles}</Button>
-        <Button onClick={() => openCatalog({ kind: "blend", offer: "all", group: "" })}>拼配 {gap.blends}</Button>
-        <Button onClick={() => openCatalog({ kind: "blind_box", offer: "all", group: "" })}>盲盒 {gap.blindBoxes}</Button>
+        <Button onClick={() => openCatalog({ kind: "single", offer: "all", group: "" })}>单品</Button>
+        <Button onClick={() => openCatalog({ kind: "blend", offer: "all", group: "" })}>拼配</Button>
+        <Button onClick={() => openCatalog({ kind: "blind_box", offer: "all", group: "" })}>盲盒</Button>
       </View>
 
       <View className="shop-actions">
