@@ -92,3 +92,10 @@
   background: var(--cc-pale);
   color: var(--cc-forest);
 }
+.os-queue { display: flex; border-bottom: 1px solid var(--cc-line); }
+.os-queue .queue-choice { flex: 1; min-width: 0; padding: 12px 0; border-radius: 0; font-size: 24px; background: transparent; line-height: 1.4; color: var(--cc-muted); }
+.os-queue .queue-choice::after { border: 0; }
+.os-queue .queue-current { background: var(--cc-forest); color: var(--cc-surface); }
+.queue-total { display: block; font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.os-ledger-line { padding: 24px 0; border-bottom: 1px solid var(--cc-line); }
+.queue-alert { color: var(--cc-amber); font-weight: 600; }

@@ -7,7 +7,7 @@ import {
   type Workspace, type StaffContext, type StaffResponse, type GreenLot,
   type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt, type ReceiptOptions, type RoastTask, type StudioApplication, type ProductionWorkspace,
 } from "../../services/staff-api";
-import { staffRoleLabels, qualityLabels, modeLabels, versionLabels, weight, matchesSearch, parseGrams, resendSeconds, weighingFeedback, receiptEstimate } from "../../domain/staff-view";
+import { stockQueues, stockQueue, type StockQueue, staffRoleLabels, qualityLabels, modeLabels, versionLabels, weight, matchesSearch, parseGrams, resendSeconds, weighingFeedback, receiptEstimate } from "../../domain/staff-view";
 import "./index.css";
 import ProductionPanel from "./production-panel";
 
@@ -74,6 +74,7 @@ export default function WorkspacePage() {
   const [pendingReceipt, setPendingReceipt] = useState<{studioId: string; payload: Record<string, unknown>; summary: string} | null>(null);
   const [pendingProduction,setPendingProduction]=useState<{studioId:string;payload:Record<string,unknown>;summary:string}|null>(null);
   const [actual, setActual] = useState<Record<string, string>>({});
+  const [queue, setQueue] = useState<StockQueue>("全部");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState("");
   const [roastedType, setRoastedType] = useState<"roasted" | "finished">("roasted");
@@ -95,7 +96,7 @@ export default function WorkspacePage() {
     setActual({});
     setReceiptLot(""); setReceiptLocation(""); setReceiptGrams(""); setReceiptCost(""); setReceiptQuality("pending"); setReceiptNotes("");
     setExpanded("");
-    setSearch("");
+    setSearch(""); setQueue("全部");
     setLimit(50);
   }
   function resetWorkspace() {
@@ -532,19 +533,29 @@ export default function WorkspacePage() {
           </View> : null}
 
       {data?.tab === "green" ? (() => {
-        const filtered = data.list.filter(lot => matchesSearch(search, lot.name, lot.code, lot.origin, lot.supplier, lot.process));
+        const matched = data.list.filter(lot => matchesSearch(search, lot.name, lot.code, lot.origin, lot.supplier, lot.process));
+        const filtered = stockQueue(matched, queue);
         return <View>
-          <View className="os-summary">
-            <Metric label={search ? "匹配在库" : "在库生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.onHand, 0))} />
-            <Metric label={search ? "匹配可用" : "可用生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.available, 0))} />
+          <View className="os-queue">
+            {stockQueues.map(item => (
+              <Button key={item} className={item === queue ? "queue-choice queue-current" : "queue-choice"}
+                aria-label={item + "批次"} onClick={() => { setQueue(item); setLimit(50); setExpanded(""); }}>
+                <Text>{item}</Text>
+                <Text className="queue-total">{stockQueue(matched, item).length}</Text>
+              </Button>
+            ))}
           </View>
-          {!filtered.length ? <Empty text={search ? "未找到匹配批次。" : "暂无生豆批次，请在生产→豆档案创建批次，再入库。"} /> : filtered.slice(0, limit).map(lot => (
-            <View className="os-card" key={lot.id}>
+          <View className="os-summary">
+            <Metric label={search || queue !== "全部" ? "匹配在库" : "在库生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.onHand, 0))} />
+            <Metric label={search || queue !== "全部" ? "匹配可用" : "可用生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.available, 0))} />
+          </View>
+          {!filtered.length ? <Empty text={queue !== "全部" ? "没有符合条件的批次，可切换至全部或清空搜索。" : search ? "未找到匹配批次。" : "暂无生豆批次，请在生产→豆档案创建批次，再入库。"} /> : filtered.slice(0, limit).map(lot => (
+            <View className="os-ledger-line" key={lot.id}>
               <View className="os-head" onClick={() => setExpanded(expanded === lot.id ? "" : lot.id)}>
                 <View className="os-grow"><Text className="os-heading">{lot.name}</Text><Text className="os-sub">{lot.code}，{lot.origin || "产地未填"}</Text></View>
                 <Text className="os-amount">{weight(lot.available)}</Text>
               </View>
-              <View className="os-stockline"><Text>在库 {weight(lot.onHand)}</Text><Text>待检 {weight(lot.pending)}</Text><Text>预留 {weight(lot.reserved)}</Text></View>
+              <View className="os-stockline"><Text>在库 {weight(lot.onHand)}</Text><Text className={lot.pending > 0 ? "queue-alert" : ""}>待检 {weight(lot.pending)}</Text>{lot.quarantined > 0 ? <Text className="queue-alert">隔离 {weight(lot.quarantined)}</Text> : null}<Text>预留 {weight(lot.reserved)}</Text></View>
               {expanded === lot.id ? <View className="os-detail">
                 <Text className="os-sub">供应商：{lot.supplier ?? "未填"}，入库日：{date(lot.receivedDate)}</Text>
                 <Text className="os-sub">处理法：{lot.process ?? "未填"}，品种：{lot.variety ?? "未填"}</Text>
@@ -566,12 +577,12 @@ export default function WorkspacePage() {
         {roastedType === "roasted" ? (() => {
           const list = data.stock.roasted.filter(lot => matchesSearch(search, lot.code, lot.batch, quality(lot.status)));
           return <View>{list.length ? list.slice(0,limit).map(lot => (
-            <View className="os-card" key={lot.id}><View className="os-head"><View className="os-grow"><Text className="os-heading">{lot.code}</Text><Text className="os-sub">炉次 {lot.batch ?? "未关联"}，{date(lot.createdAt)}</Text></View><Text className="os-amount">{weight(lot.onHand)}</Text></View><Text className="os-status">{quality(lot.status)}</Text></View>
+            <View className="os-ledger-line" key={lot.id}><View className="os-head"><View className="os-grow"><Text className="os-heading">{lot.code}</Text><Text className="os-sub">炉次 {lot.batch ?? "未关联"}，{date(lot.createdAt)}</Text></View><Text className="os-amount">{weight(lot.onHand)}</Text></View><Text className="os-status">{quality(lot.status)}</Text></View>
           )) : <Empty text="暂无匹配熟豆批次。" />}{showMore(list.length)}</View>;
         })() : (() => {
           const list = data.stock.finished.filter(lot => matchesSearch(search, lot.name, lot.code, quality(lot.status)));
           return <View>{list.length ? list.slice(0,limit).map(lot => (
-            <View className="os-card" key={lot.id}><View className="os-head"><View className="os-grow"><Text className="os-heading">{lot.name}{lot.demo ? "（示例）" : ""}</Text><Text className="os-sub">{lot.code}，{lot.netWeight ? weight(lot.netWeight) : "规格未填"}，{date(lot.createdAt)}</Text></View><Text className="os-amount">{lot.available} 袋</Text></View>
+            <View className="os-ledger-line" key={lot.id}><View className="os-head"><View className="os-grow"><Text className="os-heading">{lot.name}{lot.demo ? "（示例）" : ""}</Text><Text className="os-sub">{lot.code}，{lot.netWeight ? weight(lot.netWeight) : "规格未填"}，{date(lot.createdAt)}</Text></View><Text className="os-amount">{lot.available} 袋</Text></View>
               <View className="os-stockline"><Text>在库 {lot.onHand}</Text><Text>预留 {lot.reserved}</Text><Text>待检 {lot.pending}</Text></View><Text className="os-status">{quality(lot.status)}，隔离 {lot.quarantined}，不合格 {lot.rejected}</Text></View>
           )) : <Empty text="暂无匹配包装成品。" />}{showMore(list.length)}</View>;
         })()}

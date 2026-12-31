@@ -1,8 +1,9 @@
-import { Text, View } from "@tarojs/components";
+import { productFrames } from "../../domain/product-media";
+import { Button, Image, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
 import { openShelf, ShelfLine } from "../../components/ui";
-import { confirmedCatalogGap, presentShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
+import { presentShelf, type ShelfQuery, type ShelfRow } from "../../domain/brand-shelf";
 import { loadSession } from "../../services/session";
 import { api, type CatalogItem, type HomeContent } from "../../services/api";
 
@@ -41,7 +42,8 @@ export default function HomePage() {
 
   const selling = rows.filter((row) => (row.offer === "sellable" || row.offer === "server_extra") && row.availability === "in_stock" && !row.hidePrice);
   const seasonal = rows.filter((row) => row.id === "ethiopia_sidama" || row.id === "ethiopia_yirgacheffe");
-  const gap = confirmedCatalogGap();
+  const feature = seasonal.find(item => item.id === "ethiopia_yirgacheffe");
+  const photo = feature && productFrames(feature.id)[0]?.src;
 
   return (
     <View className="page home-page">
@@ -54,8 +56,22 @@ export default function HomePage() {
         <Text className="brand-rule">小批次烘焙，按批次追溯。</Text>
       </View>
 
-      <Text className="hero-title">{story || "关于咖啡，我们始终保持探索。"}</Text>
-      <Text className="hero-note">{gap.blends} 支拼配、{gap.singles} 支单品，另有 {gap.blindBoxes} 个盲盒。可售规格和价格以结算时为准。</Text>
+      <View className="season-spread">
+        <View className="season-copy">
+          <Text className="hero-title">{story || "关于咖啡，我们始终保持探索。"}</Text>
+          {feature ? <Text className="season-name">{feature.name}</Text> : null}
+          {feature?.flavors.length ? <Text className="hero-note">{feature.flavors.join(" · ")}</Text> : null}
+        </View>
+        {feature && photo ? <Button className="season-art" onClick={() => Taro.navigateTo({ url: openShelf(feature) })}>
+          <Image className="season-pack" src={photo} mode="aspectFit" />
+          <Text>包装示意 · 查看详情</Text>
+        </Button> : null}
+      </View>
+      <View className="season-index">
+        <Button onClick={() => openCatalog({ kind: "single", offer: "all", group: "" })}>单品</Button>
+        <Button onClick={() => openCatalog({ kind: "blend", offer: "all", group: "" })}>拼配</Button>
+        <Button onClick={() => openCatalog({ kind: "blind_box", offer: "all", group: "" })}>盲盒</Button>
+      </View>
 
       <View className="shop-actions">
         <Text className="btn" onClick={() => openCatalog({ kind: "all", offer: "all", group: "" })}>浏览本季豆单</Text>
@@ -76,14 +92,6 @@ export default function HomePage() {
         <ShelfLine key={row.id} row={row} onClick={() => Taro.navigateTo({ url: openShelf(row) })} />
       ))}
       <Text className="text-link" onClick={() => openCatalog({ kind: "all", offer: "all", group: "" })}>看全部豆单</Text>
-      <View className="menu-row" onClick={() => openCatalog({ kind: "single", offer: "all", group: "" })}>
-        <Text className="line-name">精品单品</Text>
-        <Text className="chev">›</Text>
-      </View>
-      <View className="menu-row" onClick={() => openCatalog({ kind: "blend", offer: "all", group: "" })}>
-        <Text className="line-name">经典拼配</Text>
-        <Text className="chev">›</Text>
-      </View>
       <View className="menu-row" onClick={() => openCatalog({ kind: "all", offer: "all", group: "floral" })}>
         <Text className="line-name">风味探索</Text>
         <Text className="chev">›</Text>
