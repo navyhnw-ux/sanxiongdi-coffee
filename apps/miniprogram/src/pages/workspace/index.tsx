@@ -61,6 +61,8 @@ export default function WorkspacePage() {
   const [studio, setStudio] = useState<Workspace | null>(null);
   const [context, setContext] = useState<StaffContext | null>(null);
   const [tab, setTab] = useState<Tab>("green");
+  const [overview, setOverview] = useState(true);
+  const [bulkStock, setBulkStock] = useState<number | null>(null);
   const [data, setData] = useState<Data | null>(null);
   const [version, setVersion] = useState<RecipeVersion | null>(null);
   const [plan, setPlan] = useState<RecipePlan | null>(null);
@@ -89,7 +91,7 @@ export default function WorkspacePage() {
   const selectedTab = useRef<Tab>("green");
 
   function clearDetails() {
-    setData(null);
+    setData(null); setBulkStock(null);
     setVersion(null);
     setPlan(null);
     setGrams("");
@@ -103,7 +105,7 @@ export default function WorkspacePage() {
     serial.current++;
     selected.current = null;
     selectedTab.current = "green";
-    setStudio(null); setContext(null); setTab("green");
+    setStudio(null); setContext(null); setTab("green"); setOverview(true);
     clearDetails();
   }
   function handleError(cause: unknown, requestSerial?: number) {
@@ -130,7 +132,7 @@ export default function WorkspacePage() {
     finally { if (id === serial.current) setLoading(false); }
   }
 
-  async function loadTab(workspace: Workspace, next: Tab) {
+  async function loadTab(workspace: Workspace, next: Tab, summary = false) {
     const id = ++serial.current;
     setLoading(true); setError(""); setMessage(""); clearDetails(); setContext(null);
     selectedTab.current = next; setTab(next);
@@ -146,6 +148,18 @@ export default function WorkspacePage() {
       if (target === "green") {
         const response = await staffGet<StaffResponse<GreenLot[]>>(target, workspace.id);
         value = { tab: target, list: response.items }; verified = response.context;
+        if (summary && id === serial.current && verified.studioId === workspace.id) {
+          try {
+            const bulk = await staffGet<StaffResponse<RoastedStock>>("roasted", workspace.id);
+            if (id !== serial.current) return;
+            if (bulk.context.studioId !== workspace.id) throw new Error("工作室已切换，请重新选择。");
+            verified = bulk.context;
+            setBulkStock(bulk.items.roasted.reduce((total, lot) => total + lot.onHand, 0));
+          } catch (cause) {
+            if (!(cause instanceof StaffApiError) || (cause.status > 0 && cause.status < 500)) throw cause;
+            // A partial outage must not turn into a zero stock reading.
+          }
+        }
       } else if (target === "roasted") {
         const response = await staffGet<StaffResponse<RoastedStock>>(target, workspace.id);
         value = { tab: target, stock: response.items }; verified = response.context;
@@ -176,14 +190,14 @@ export default function WorkspacePage() {
   }
 
   async function selectWorkspace(workspace: Workspace) {
-    selected.current = workspace; setStudio(workspace);
-    await loadTab(workspace, "green");
+    selected.current = workspace; setStudio(workspace); setOverview(true);
+    await loadTab(workspace, "green", true);
   }
 
   async function refresh() {
     if (action.current) return;
     const active = selected.current;
-    if (active) await loadTab(active, selectedTab.current);
+    if (active) await loadTab(active, selectedTab.current, overview);
     else await loadWorkspaces();
   }
 
@@ -294,12 +308,13 @@ export default function WorkspacePage() {
     const active = selected.current;
     if (!active || !context?.canReadRecipes || action.current) return;
     const id = ++serial.current;
-    setLoading(true); setError(""); setVersion(null); setPlan(null); setGrams("");
+    setLoading(true); setError(""); setVersion(null); setPlan(null); setGrams(""); setActual({});
     try {
       const result = await staffGet<StaffResponse<RecipeVersion>>("version", active.id, versionId);
       if (id !== serial.current) return;
       if (result.context.studioId !== active.id || !result.context.canReadRecipes) throw new Error("配方权限已失效，请重新选择工作室。");
       setContext(result.context); setVersion(result.items); setGrams(String(result.items.baseWeight));
+      void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (cause) {
       if (id === serial.current && cause instanceof StaffApiError && cause.status === 403) {
         clearDetails(); setContext(null);
@@ -424,7 +439,7 @@ export default function WorkspacePage() {
       const result=await staffPost<{ok:boolean;status?:string}>(pending.payload);
       if(!result.ok)throw new Error("未确认结果");
       setPendingProduction(null);
-      if(id===serial.current){await loadTab(active,"production");if(selected.current?.id===active.id)setMessage("操作成功，网页版与小程序云端数据已同步。");}
+      if(id===serial.current){setOverview(false);await loadTab(active,"production");if(selected.current?.id===active.id)setMessage("操作成功，网页版与小程序云端数据已同步。");}
     } catch(cause) {
       if(!pendingProduction && cause instanceof StaffApiError && [400,403,404,409,422].includes(cause.status))setPendingProduction(null);
       handleError(cause,id);
@@ -444,11 +459,14 @@ export default function WorkspacePage() {
 
   if (!account) return (
     <View className="os-page os-access">
-      <Text className="os-title">经营工作台</Text>
-      <Text className="os-sub">使用与网页版相同的 Coffee OS 账号，顾客微信账号独立。</Text>
+      <View className="access-brand">
+        <View className="os-head"><Text>三兄弟咖啡</Text><Text>Coffee OS</Text></View>
+        <Text className="os-title">进入工作室</Text>
+        <Text className="os-sub">使用与网页版相同的员工账号。</Text>
+      </View>
       {errorBlock}{messageBlock}
       <View className="os-card">
-        <Text className="os-heading">{authMode === "login" ? "登录工作室" : authMode === "register" ? "注册 OS 账号" : authMode === "verify" ? "验证邮箱" : "找回密码"}</Text>
+        <Text className="os-heading">{authMode === "login" ? "员工登录" : authMode === "register" ? "注册 OS 账号" : authMode === "verify" ? "验证邮箱" : "找回密码"}</Text>
         <Text className="os-label">邮箱</Text>
         <Input cursorSpacing={32} className="os-input" value={email} disabled={busy} placeholder="工作室账号邮箱" onInput={e => setEmail(e.detail.value)} />
         {authMode==="login" || authMode==="register" ? <View>
@@ -463,10 +481,13 @@ export default function WorkspacePage() {
         <Button className="os-primary" disabled={busy || !email.trim() || ((authMode==="login"||authMode==="register")&&!password) || (authMode==="verify"&&!/^\d{6}$/.test(otp))} loading={busy} onClick={() => void signIn()}>{authMode==="login"?"登录":authMode==="register"?"发送注册验证码":authMode==="verify"?"验证并登录":"发送重置邮件"}</Button>
         {authMode==="verify" ? <Button className="os-secondary" disabled={busy || !email.trim() || seconds > 0} onClick={()=>void resend()}>{seconds ? `${seconds} 秒后可重发` : "重新发送验证码"}</Button> : null}
         {authMode==="login" ? <View>
-          <Button className="os-secondary" disabled={busy} onClick={()=>switchAuth("register")}>注册新账号</Button>
-          <View className="os-row"><Button className="os-link" disabled={busy} onClick={()=>switchAuth("verify")}>输入注册验证码</Button><Button className="os-link" disabled={busy} onClick={()=>switchAuth("forgot")}>忘记密码</Button></View>
+          <View className="os-row"><Button className="os-link" disabled={busy} onClick={()=>switchAuth("register")}>注册新账号</Button><Button className="os-link" disabled={busy} onClick={()=>switchAuth("forgot")}>忘记密码</Button></View>
         </View> : <Button className="os-secondary" disabled={busy} onClick={()=>switchAuth("login")}>返回密码登录</Button>}
-        <Text className="os-sub">已收到工作室邀请？使用受邀邮箱登录或注册，验证后在工作室选择页粘贴邀请链接。</Text>
+      </View>
+      <View className="access-invite">
+        <Text className="os-heading">收到工作室邀请？</Text>
+        <Text className="os-sub">使用受邀邮箱登录或注册，验证后在工作室选择页粘贴邀请链接。</Text>
+        {authMode === "login" ? <Button className="os-link" disabled={busy} onClick={()=>switchAuth("verify")}>输入注册验证码 →</Button> : null}
         <Button className="os-link" onClick={() => void web()}>复制 Web OS 地址</Button>
       </View>
     </View>
@@ -503,28 +524,76 @@ export default function WorkspacePage() {
     </View>
   );
 
+  const visibleTabs = tabs.filter(([key]) => (key !== "recipes" && key !== "roastTasks" && key !== "production") || context?.canReadRecipes);
+  const inventory = tab === "green" || tab === "roasted" || tab === "receipts";
+  const lots = data?.tab === "green" && context ? data.list : null;
+  const actions: Array<[Tab, string]> = [
+    ["receipts", context?.canWrite ? "采购入库" : "入库记录"],
+    ["production", "烘焙生产"], ["roastTasks", "生产领料"], ["recipes", "配方试算"],
+  ];
+  function enterModule(key: Tab) {
+    if (busy || loading || !selected.current || (!overview && tab === key && data)) return;
+    setOverview(false);
+    void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+    if (key !== tab || !data) void loadTab(selected.current, key);
+    else { updateSearch(""); setQueue("全部"); }
+  }
+  function openOverview() {
+    if (busy || loading || !selected.current || overview) return;
+    setOverview(true);
+    void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+    void loadTab(selected.current, "green", true);
+  }
+  const sectionTitle = overview ? "今日工作" : version ? "配方试算" : inventory ? "库存" : tab === "recipes" ? "配方" : "生产";
+  const subTabs = visibleTabs.filter(([key]) => inventory
+    ? key === "green" || key === "roasted" || key === "receipts"
+    : tab !== "recipes" && (key === "production" || key === "roastTasks"));
   return (
-    <View className="os-page">
-      <View className="os-head">
-        <View className="os-grow">
-          <Text className="os-title">{context?.name ?? studio.name}</Text>
-          <Text className="os-sub">{context ? `${staffRoleLabels[context.role]}，${context.canWrite ? "可经营操作" : "只读或套餐受限"}` : "正在确认权限"}</Text>
+    <View className="os-page os-workspace">
+      <View className={overview ? "workspace-header workspace-banner" : "workspace-header"}>
+        <View className="os-head">
+          <View className="os-grow">
+            <Text className="os-studio-name">{context?.name ?? studio.name}{context ? " · " + staffRoleLabels[context.role] : ""}</Text>
+            <Text className="os-title">{sectionTitle}</Text>
+          </View>
+          <Button className="os-small" disabled={busy} onClick={() => { resetWorkspace(); void loadWorkspaces(); }}>切换工作室</Button>
         </View>
-        <Button className="os-small" disabled={busy} onClick={() => { resetWorkspace(); void loadWorkspaces(); }}>切换</Button>
+        <View className="os-head">
+          <Text className="os-sub">{loading ? "同步中…" : !data || !context ? "尚未同步" : context.canWrite ? "已同步 · 可经营操作" : "已同步 · 只读或套餐受限"}</Text>
+          <Button className="os-small" disabled={loading || busy} onClick={() => void refresh()}>刷新</Button>
+        </View>
       </View>
-      <View className="os-tabs os-modules">
-        {tabs.filter(([key]) => (key !== "recipes" && key !== "roastTasks" && key !== "production") || context?.canReadRecipes).map(([key, label]) => (
-          <View className={`os-tab ${key === tab ? "os-selected" : ""}`} key={key}
-            onClick={() => { if (!busy && key !== tab && selected.current) void loadTab(selected.current, key); }}><Text>{label}</Text></View>
-        ))}
-      </View>
-      <View className="os-head os-tools">
-        <Text className="os-sub">{loading ? "同步中…" : data ? "当前云端数据" : "尚未同步"}</Text>
-        <Button className="os-small" disabled={loading || busy} onClick={() => void refresh()}>刷新</Button>
-      </View>
+      {overview && lots ? <View>
+        <View className="overview-metrics">
+          <View className="overview-cell" onClick={() => enterModule("green")}>
+            <Text className="os-sub">生豆在库</Text>
+            <Text className="overview-number">{weight(lots.reduce((sum, lot) => sum + lot.onHand, 0))}</Text>
+            <Text className="os-sub">可用 {weight(lots.reduce((sum, lot) => sum + lot.available, 0))}</Text>
+          </View>
+          <View className="overview-cell" onClick={() => enterModule("roasted")}>
+            <Text className="os-sub">散装熟豆在库</Text>
+            <Text className="overview-number">{bulkStock === null ? "待同步" : weight(bulkStock)}</Text>
+            <Text className="os-sub">查看熟豆与成品 →</Text>
+          </View>
+        </View>
+        <Text className="workspace-section">快捷操作</Text>
+        <View className="workspace-tiles">
+          {actions.filter(([key]) => visibleTabs.some(([k]) => k === key)).map(([key, label]) =>
+            <Button key={key} className="workspace-tile" disabled={busy || loading} onClick={() => enterModule(key)}>{label}　→</Button>)}
+        </View>
+        <Text className="workspace-section">待处理</Text>
+        {(["待检", "隔离"] as const).map(item =>
+          <Button key={item} className="task-row" disabled={busy || loading} onClick={() => {enterModule("green"); setQueue(item);}}>
+            <Text>{item === "待检" ? "生豆质量检验" : "隔离批次复核"}</Text>
+            <Text className={stockQueue(lots, item).length ? "queue-alert" : "os-sub"}>{stockQueue(lots, item).length} 批　›</Text>
+          </Button>)}
+      </View> : null}
+      {!overview && subTabs.length ? <View className="os-tabs os-modules">
+        {subTabs.map(([key, label]) => <Button key={key} className={key === tab ? "os-tab os-selected" : "os-tab"} disabled={busy || loading} onClick={() => enterModule(key)}>{label}</Button>)}
+      </View> : null}
       {errorBlock}{messageBlock}
       {loading && !data ? <Empty text="正在读取工作室台账…" /> : null}
-      {data && (data.tab === "green" || data.tab === "roasted" || data.tab === "recipes") && !version
+      {!overview && data && (data.tab === "green" || data.tab === "roasted" || data.tab === "recipes") && !version
         ? <View className="os-search">
             <Input cursorSpacing={32} className="os-input" value={search} confirmType="search"
               placeholder={data.tab === "green" ? "名称、产地、批次或供应商" : data.tab === "recipes" ? "配方名、编号或类型" : "批次编号或质量状态"}
@@ -532,10 +601,14 @@ export default function WorkspacePage() {
             {search ? <Button className="os-small" onClick={()=>updateSearch("")}>清空</Button> : null}
           </View> : null}
 
-      {data?.tab === "green" ? (() => {
+      {!overview && data?.tab === "green" ? (() => {
         const matched = data.list.filter(lot => matchesSearch(search, lot.name, lot.code, lot.origin, lot.supplier, lot.process));
         const filtered = stockQueue(matched, queue);
         return <View>
+          <View className="os-summary">
+            <Metric label={search || queue !== "全部" ? "匹配在库" : "在库生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.onHand, 0))} />
+            <Metric label={search || queue !== "全部" ? "匹配可用" : "可用生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.available, 0))} />
+          </View>
           <View className="os-queue">
             {stockQueues.map(item => (
               <Button key={item} className={item === queue ? "queue-choice queue-current" : "queue-choice"}
@@ -545,17 +618,15 @@ export default function WorkspacePage() {
               </Button>
             ))}
           </View>
-          <View className="os-summary">
-            <Metric label={search || queue !== "全部" ? "匹配在库" : "在库生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.onHand, 0))} />
-            <Metric label={search || queue !== "全部" ? "匹配可用" : "可用生豆"} value={weight(filtered.reduce((sum, lot) => sum + lot.available, 0))} />
-          </View>
+          <Text className="workspace-section inventory-list-title">批次明细（{filtered.length}）</Text>
           {!filtered.length ? <Empty text={queue !== "全部" ? "没有符合条件的批次，可切换至全部或清空搜索。" : search ? "未找到匹配批次。" : "暂无生豆批次，请在生产→豆档案创建批次，再入库。"} /> : filtered.slice(0, limit).map(lot => (
             <View className="os-ledger-line" key={lot.id}>
-              <View className="os-head" onClick={() => setExpanded(expanded === lot.id ? "" : lot.id)}>
-                <View className="os-grow"><Text className="os-heading">{lot.name}</Text><Text className="os-sub">{lot.code}，{lot.origin || "产地未填"}</Text></View>
-                <Text className="os-amount">{weight(lot.available)}</Text>
+              <View className="os-head">
+                <View className="os-grow"><Text className="os-heading">{lot.name}</Text><Text className="os-sub">{lot.code} / {lot.origin || "产地未填"}</Text></View>
+                <View className="os-weight-right"><Text className="os-amount">{weight(lot.available)}</Text><Text className="os-sub">当前可用</Text></View>
               </View>
               <View className="os-stockline"><Text>在库 {weight(lot.onHand)}</Text><Text className={lot.pending > 0 ? "queue-alert" : ""}>待检 {weight(lot.pending)}</Text>{lot.quarantined > 0 ? <Text className="queue-alert">隔离 {weight(lot.quarantined)}</Text> : null}<Text>预留 {weight(lot.reserved)}</Text></View>
+              <Button className="lot-expand" onClick={() => setExpanded(expanded === lot.id ? "" : lot.id)}>{expanded === lot.id ? "收起批次详情" : "查看批次详情"}</Button>
               {expanded === lot.id ? <View className="os-detail">
                 <Text className="os-sub">供应商：{lot.supplier ?? "未填"}，入库日：{date(lot.receivedDate)}</Text>
                 <Text className="os-sub">处理法：{lot.process ?? "未填"}，品种：{lot.variety ?? "未填"}</Text>
@@ -568,7 +639,7 @@ export default function WorkspacePage() {
         </View>;
       })() : null}
 
-      {data?.tab === "roasted" ? <View>
+      {!overview && data?.tab === "roasted" ? <View>
         <View className="os-summary">
           <Metric label="散装熟豆在库" value={weight(data.stock.roasted.reduce((sum, lot) => sum + lot.onHand, 0))} />
           <Metric label="成品可用" value={`${data.stock.finished.reduce((sum, lot) => sum + lot.available, 0)} 袋`} />
@@ -588,16 +659,40 @@ export default function WorkspacePage() {
         })()}
       </View> : null}
 
-      {data?.tab === "recipes" && context?.canReadRecipes ? version ? (
-        <View className="os-card">
-          <Button className="os-link" disabled={busy} onClick={() => {serial.current++; setVersion(null); setPlan(null);setError("");setLoading(false);}}>返回配方列表</Button>
+      {!overview && data?.tab === "recipes" && context?.canReadRecipes ? version ? (
+        <View className="os-card recipe-card">
+          <Button className="os-link" disabled={busy} onClick={() => {serial.current++; setVersion(null); setPlan(null);setActual({});setError("");setLoading(false);}}>返回配方列表</Button>
           <Text className="os-heading">{version.name}{version.demo ? "（示例）" : ""}</Text><Text className="os-sub">{modeLabels[version.mode] ?? version.mode}，{version.label}，{versionLabels[version.status] ?? version.status}</Text>
-          {version.ingredients.length ? version.ingredients.map(item => <View className="os-row" key={item.id}><Text>{item.name}</Text><Text>{(item.ratioBps/100).toFixed(2)}%</Text></View>) : <Empty text="此版本暂无配料明细。" />}
+          {version.ingredients.length ? <View className="ratio-list">
+            <View className="formula-bar">{version.ingredients.map((item, index) =>
+              <View key={item.id} className={"formula-segment tone-" + (index % 4)} style={{ width: Math.max(0, Math.min(100, item.ratioBps / 100)) + "%" }} />
+            )}</View>
+            {version.ingredients.map(item => <View className="ratio-item" key={item.id}>
+              <View className="os-head"><Text className="os-grow">{item.name}</Text><Text className="ratio-number">{(item.ratioBps/100).toFixed(2)}%</Text></View>
+            </View>)}
+            <Text className="os-sub">比例合计 {version.ingredients.reduce((sum, item) => sum + item.ratioBps, 0) / 100}%</Text>
+          </View> : <Empty text="此版本暂无配料明细。" />}
           {version.status === "published" && version.mode !== "packaging_bom" && version.ingredients.length ? <View>
             <Text className="os-label">目标投入重量（克）</Text>
-            <Input cursorSpacing={32} className="os-input" type="number" value={grams} onInput={e => {setGrams(e.detail.value);setPlan(null);}} />
-            <Button className="os-primary" disabled={busy || !parseGrams(grams)} loading={busy} onClick={() => void calculate()}>计算配料用量</Button>
-            {plan ? <View className="os-detail"><Text className="os-heading">{plan.basis}，{weight(plan.grams)}</Text>{plan.lines.map(line => <View className="os-detail" key={line.lineNo}><View className="os-row"><Text>{line.name}</Text><Text>目标 {line.plannedGrams} g</Text></View><Input cursorSpacing={32} className="os-input" type="number" placeholder="记录实际克数" value={actual[`recipe-${line.lineNo}`] ?? ""} onInput={e => setActual(old => ({...old,[`recipe-${line.lineNo}`]:e.detail.value}))}/><Text className="os-scale-readout">{weighingFeedback(actual[`recipe-${line.lineNo}`], line.plannedGrams)}</Text></View>)}<Text className="os-sub">临时称量核对，不保存、不扣减库存。</Text></View> : null}
+            <View className="weigh-target"><Input cursorSpacing={32} className="os-input" type="number" disabled={busy} value={grams} onInput={e => {setGrams(e.detail.value);setPlan(null);setActual({});}} /><Text>g</Text></View>
+            <View className="weigh-columns">
+              <Button className="os-secondary" disabled={busy} onClick={() => {setGrams(String(version.baseWeight)); setPlan(null); setActual({}); setError("");}}>重置试算</Button>
+              <Button className="os-primary" disabled={busy || !parseGrams(grams)} loading={busy} onClick={() => void calculate()}>计算配料</Button>
+            </View>
+            <Text className="os-sub">仅试算，不保存、不扣减库存。</Text>
+            {plan ? <View className="weighing-plan">
+              <View className="os-head"><Text className="os-heading">称量清单</Text><Text className="os-sub">{plan.basis} / {weight(plan.grams)}</Text></View>
+              <View className="weigh-progress"><Text>已核对 {plan.lines.filter(line => parseGrams(actual[`recipe-${line.lineNo}`] ?? "") === line.plannedGrams).length}/{plan.lines.length} 项</Text><Text>临时核对</Text></View>
+              {plan.lines.map(line => <View className="weigh-line" key={line.lineNo}>
+                <Text className="os-heading">{line.name} · {line.targetRatioBps / 100}%</Text>
+                <View className="weigh-columns">
+                  <View><Text className="os-sub">目标重量</Text><Text className="weigh-goal">{line.plannedGrams} g</Text></View>
+                  <View><Text className="os-sub">实际重量（g）</Text><Input cursorSpacing={32} className="os-input" type="number" placeholder="输入克数" value={actual[`recipe-${line.lineNo}`] ?? ""} onInput={e => setActual(old => ({...old,[`recipe-${line.lineNo}`]:e.detail.value}))}/></View>
+                </View>
+                <Text className={`os-scale-readout ${parseGrams(actual[`recipe-${line.lineNo}`] ?? "") === line.plannedGrams ? "weigh-match" : ""}`}>{weighingFeedback(actual[`recipe-${line.lineNo}`], line.plannedGrams)}</Text>
+              </View>)}
+              <View className="os-row"><Text>目标合计</Text><Text className="os-amount">{plan.lines.reduce((sum, line) => sum + line.plannedGrams, 0)} g</Text></View>
+            </View> : null}
           </View> : <Text className="os-sub">未发布或包装配方请在 Web OS 管理。</Text>}
         </View>
       ) : (() => {
@@ -610,7 +705,7 @@ export default function WorkspacePage() {
         )) : <Empty text="暂无匹配配方。" />}{showMore(list.length)}</View>;
       })() : null}
 
-      {data?.tab === "receipts" ? <View>
+      {!overview && data?.tab === "receipts" ? <View>
         {context?.canWrite && data.options ? <View className="os-card">
           <Text className="os-heading">生豆到货入库</Text>
           {pendingReceipt ? <View>
@@ -644,9 +739,10 @@ export default function WorkspacePage() {
         )) : <Empty text="暂无待过账入库单。" />}
         {showMore(data.list.length)}
       </View> : null}
+      {pendingReceipt && (overview || tab !== "receipts") ? <View className="os-card"><Text className="os-heading">有未确认的入库请求</Text><Text className="os-sub">{pendingReceipt.studioId === studio.id ? pendingReceipt.summary : "请切回发起请求的工作室。"}</Text><Button className="os-secondary" disabled={busy || loading || pendingReceipt.studioId !== studio.id} onClick={() => enterModule("receipts")}>前往入库核对</Button></View> : null}
       {pendingProduction?<View className="os-card"><Text className="os-heading">未确认的生产操作</Text><Text className="os-sub">{pendingProduction.studioId===studio.id?pendingProduction.summary:"请切换回发起操作的工作室。"}</Text><Button className="os-primary" disabled={busy||pendingProduction.studioId!==studio.id||!context?.canWrite} onClick={()=>void runProduction()}>原请求重试</Button><Button className="os-link" disabled={busy} onClick={()=>void Taro.showModal({title:"清除重试信息",content:"仅在已于 Web OS 核对真实流水后清除，清除不会撤销单据。",confirmText:"已核对"}).then(r=>{if(r.confirm)setPendingProduction(null);})}>已核对，清除重试信息</Button></View>:null}
-      {data?.tab === "production" && context?.canReadRecipes ? <ProductionPanel data={data.workspace} context={context} busy={busy||!!pendingProduction} run={(payload,summary)=>void runProduction(payload,summary)}/>:null}
-      {data?.tab === "roastTasks" && context?.canReadRecipes ? <View>
+      {!overview && data?.tab === "production" && context?.canReadRecipes ? <ProductionPanel data={data.workspace} context={context} busy={busy||!!pendingProduction} run={(payload,summary)=>void runProduction(payload,summary)}/>:null}
+      {!overview && data?.tab === "roastTasks" && context?.canReadRecipes ? <View>
         <Text className="os-sub">按库位取豆、逐项称量，确认后进入烘焙。只扣减已放行的可用生豆。</Text>
         {data.list.length ? data.list.slice(0,limit).map(task => <View className="os-card" key={task.id}>
           <View className="os-head"><Text className="os-heading">{task.code}</Text><Text className="os-status">{task.status === "draft" ? "待领料" : task.status === "ready" ? "已就绪" : task.status === "awaiting_review" ? "待复核" : "烘焙中"}</Text></View>
@@ -657,7 +753,16 @@ export default function WorkspacePage() {
           {task.status === "draft" && context.canWrite ? <Button className="os-primary" loading={busy} disabled={busy || !task.lines.length || !task.lines.every(line => line.valid && parseGrams(actual[line.id] ?? "") === line.grams)} onClick={() => void issueTask(task)}>确认领料并扣库</Button> : null}
         </View>) : <Empty text="暂无待领料或生产中的烘焙任务。请在 Web 创建炉次。" />}{showMore(data.list.length)}
       </View> : null}
-      <View className="os-footer"><Button className="os-link" onClick={() => void web()}>复制完整 Web OS 地址</Button><Button className="os-link" disabled={busy} onClick={() => void signOut()}>退出员工账号</Button></View>
+      {overview ? <View className="os-footer">
+        <Button className="os-link" onClick={() => void web()}>复制 Web OS 地址</Button>
+        <Button className="os-link" disabled={busy} onClick={() => void signOut()}>退出员工账号</Button>
+      </View> : null}
+      <View className="station-nav">
+        <Button className={overview ? "station-item current" : "station-item"} disabled={busy || loading} onClick={openOverview}>工作台</Button>
+        <Button className={!overview && inventory ? "station-item current" : "station-item"} disabled={busy || loading} onClick={() => enterModule("green")}>库存</Button>
+        {context?.canReadRecipes ? <Button className={!overview && tab === "recipes" ? "station-item current" : "station-item"} disabled={busy || loading} onClick={() => enterModule("recipes")}>配方</Button> : null}
+        {context?.canReadRecipes ? <Button className={!overview && (tab === "production" || tab === "roastTasks") ? "station-item current" : "station-item"} disabled={busy || loading} onClick={() => enterModule("production")}>生产</Button> : null}
+      </View>
     </View>
   );
 }

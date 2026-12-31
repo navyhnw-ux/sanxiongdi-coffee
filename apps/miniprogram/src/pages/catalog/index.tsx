@@ -1,10 +1,11 @@
 import { Button, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
-import { useState } from "react";
-import { Empty, openShelf, PageHeading, ShelfLine } from "../../components/ui";
+import { useRef, useState } from "react";
+import { Empty, openShelf, ShelfTile } from "../../components/ui";
 import {
   availableFlavorGroups,
   filterShelf,
+  findBrandEntry,
   presentShelf,
   type BeanKind,
   type ShelfQuery,
@@ -29,27 +30,33 @@ const offers: Array<{ id: ShelfQuery["offer"]; label: string }> = [
 ];
 
 export default function CatalogPage() {
-  const [rows, setRows] = useState<ShelfRow[]>(() => presentShelf([]));
+  const [rows, setRows] = useState<ShelfRow[]>(() => presentShelf([], loadSession()?.account ?? null));
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState<ShelfQuery>({ kind: "all", offer: "all", flavor: "", group: "", q: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
 
+  const request = useRef(0);
   function load(text: string) {
+    const id = ++request.current;
     setLoading(true);
+    setRows(presentShelf([], loadSession()?.account ?? null));
     setError("");
     const q = text.trim();
     void api<{ items: CatalogItem[] }>(
       `/api/mp/v1/catalog/products?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`,
       { auth: false },
     ).then((value) => {
+      if (id !== request.current) return;
       setRows(presentShelf(value.items, loadSession()?.account ?? null));
     }).catch((cause: unknown) => {
-      setRows(presentShelf([]));
+      if (id !== request.current) return;
+      setRows(presentShelf([], loadSession()?.account ?? null));
       setError(cause instanceof Error ? cause.message : "目录暂时无法读取");
-    }).finally(() => setLoading(false));
+    }).finally(() => { if (id === request.current) setLoading(false); });
   }
 
   useDidShow(() => {
@@ -57,10 +64,23 @@ export default function CatalogPage() {
     if (typeof stored === "string" && stored) {
       Taro.removeStorageSync("mp-catalog-intent-v1");
       const intent = readCatalogIntent(stored);
-      if (intent) setQuery((current) => ({ ...current, ...intent, flavor: "" }));
+      setDraft("");
+      setQuery({ kind: "all", offer: "all", group: "", ...intent, q: "", flavor: "" });
+      setShowFilters(!!intent && (intent.offer !== "all" || !!intent.group));
+      setNotice("");
+      load("");
+      return;
     }
-    load(draft);
+    load(query.q);
   });
+
+  function reset() {
+    setDraft("");
+    setQuery({ kind: "all", offer: "all", group: "", flavor: "", q: "" });
+    setNotice("");
+    setShowFilters(false);
+    load("");
+  }
 
   const visible = filterShelf(rows, query);
   const groups = availableFlavorGroups(rows);
@@ -68,14 +88,9 @@ export default function CatalogPage() {
 
   function toggle(id: string) {
     setNotice("");
-    setPicked((current) => {
-      if (current.includes(id)) return current.filter((item) => item !== id);
-      if (current.length >= 2) {
-        setNotice("一次只对比两支。先取消一支。");
-        return current;
-      }
-      return [...current, id];
-    });
+    if (picked.includes(id)) setPicked(picked.filter(item => item !== id));
+    else if (picked.length >= 2) setNotice("一次只对比两款，请先取消一款。");
+    else setPicked([...picked, id]);
   }
 
   function compare() {
@@ -85,12 +100,15 @@ export default function CatalogPage() {
 
   return (
     <View className="page catalog-page">
-      <PageHeading kicker="豆单" title="先分清在售和选品。" body="在售才能购买。未开售只展示官方菜单价。选品中不定价。" />
+      <View className="catalog-heading">
+        <Text className="catalog-title">找到你的风味。</Text>
+        <Text className="catalog-intro">按产地、烘焙程度或风味选豆。</Text>
+      </View>
       <View className="search-row">
         <Input
           className="search-input"
           value={draft}
-          placeholder="搜索名称、产地或风味"
+          confirmType="search" placeholder="搜索豆名、产地、风味"
           onInput={(event) => setDraft(event.detail.value)}
           onConfirm={() => {
             setQuery((current) => ({ ...current, q: draft.trim() }));
@@ -107,6 +125,13 @@ export default function CatalogPage() {
           <Button key={item.id} className={query.kind === item.id ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, kind: item.id as BeanKind | "all" }))}>{item.label}</Button>
         ))}
       </View>
+      <View className="catalog-options">
+        <Button className="filter-toggle" onClick={() => setShowFilters(old => !old)}>
+        {showFilters ? "− 收起筛选" : "＋ 风味与在售状态"}{query.offer !== "all" || query.group || query.flavor ? "（已筛选）" : ""}
+      </Button>
+        <Button className="collection-link" onClick={reset}>重置</Button>
+      </View>
+      {showFilters ? <View className="advanced-filters">
       <View className="chips">
         {offers.map((item) => (
           <Button key={item.id} className={query.offer === item.id ? "chip on" : "chip"} onClick={() => setQuery((current) => ({ ...current, offer: item.id }))}>{item.label}</Button>
@@ -126,26 +151,29 @@ export default function CatalogPage() {
           ))}
         </View>
       ) : null}
+      </View> : null}
       <View className="catalog-meta">
         <Text className="muted">{loading ? "正在核对店铺目录…" : `${visible.length} 支`}</Text>
         <Text className="muted">已选 {picked.length}/2</Text>
       </View>
-      {error ? <Text className="error" onClick={() => load(draft)}>{error}。点击重试。品牌豆单仍可浏览，但不能当成在售。</Text> : null}
-      {notice ? <Text className="warning">{notice}</Text> : null}
+      {error ? <Text className="error" onClick={() => load(query.q)}>暂时无法核对库存，仅展示豆单。点击重试。</Text> : null}
+
       {!loading && visible.length === 0 ? <Empty title="没有符合的豆" body="清空筛选后再看。" /> : null}
-      {visible.map((row) => (
-        <View key={row.id}>
-          <ShelfLine row={row} onClick={() => Taro.navigateTo({ url: openShelf(row) })} />
-          <Text className="text-link" onClick={() => toggle(row.id)}>
-            {picked.includes(row.id) ? "取消对比" : "加入对比"}
-          </Text>
-        </View>
-      ))}
-      <View className="dock">
-        <Button className="btn" disabled={picked.length !== 2} onClick={compare}>
-          {picked.length === 2 ? "对比这两支" : "请选择两支再对比"}
-        </Button>
+      <View className="tile-grid">
+        {visible.map(row => <ShelfTile key={row.id} row={row} unverified={!!error || loading}
+          onClick={() => Taro.navigateTo({ url: openShelf(row) })}
+          picked={picked.includes(row.id)} onCompare={findBrandEntry(row.id) ? () => toggle(row.id) : undefined} />)}
       </View>
+      {picked.length ? <View className="catalog-compare-dock">
+        {notice ? <Text className="warning">{notice}</Text> : null}
+        <View className="catalog-meta">
+          <Text className="picked-names">{picked.map(id => rows.find(row => row.id === id)?.name ?? "已选咖啡").join("  /  ")}</Text>
+          <Button className="collection-link" onClick={() => {setPicked([]); setNotice("");}}>清空</Button>
+        </View>
+        <Button className="btn" disabled={picked.length !== 2} onClick={compare}>
+          {picked.length === 2 ? "对比这两支" : "再选一款即可对比"}
+        </Button>
+      </View> : null}
     </View>
   );
 }

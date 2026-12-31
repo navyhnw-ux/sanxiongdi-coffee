@@ -1,4 +1,5 @@
 /* Hallmark · Three Brothers · custom · app */
+/* Design critique: editorial storefront; operations prioritise legible live quantities and fewer actions. */
 :root, page, body {
   --cc-sans: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   --cc-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
@@ -639,18 +640,72 @@ button[disabled].btn {
 .shop-actions .btn { flex: 1.5; }
 .shop-actions .btn-secondary { flex: 1; }
 .shop-actions .btn:active, .shop-actions .btn-secondary:active { opacity: .8; }
-.home-page .brand-lockup { padding: 46px 0; border-bottom: 1px solid var(--cc-line); }
-.home-page .hero-title { margin: 32px 0 14px; font-size: 36px; }
-.home-page .hero-note { color: var(--cc-muted); }
-.season-spread, .season-index { display: flex; align-items: center; }
-.season-spread { gap: 24px; padding: 24px 0; }
-.season-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.season-copy .hero-title { margin: 0 0 32px; font-family: var(--cc-serif); font-size: 44px; line-height: 1.25; }
-.season-name { display: block; font-size: 26px; font-weight: 600; }
-.season-art, .season-index button { padding: 0; background: transparent; color: var(--cc-forest); border-radius: 0; }
-.season-art { width: 45%; font-size: 23px; line-height: 1.6; }
-.season-art::after, .season-index button::after { border: 0; }
-.season-pack { display: block; width: 100%; height: 312px; }
-.season-index { border-block: 1px solid var(--cc-line); }
-.season-index button { flex: 1; font-size: 28px; line-height: 96px; font-variant-numeric: tabular-nums; }
-.season-index button:active, .season-art:active { background: var(--cc-pale); }
+.season-index { display: flex; align-items: center; border-block: 1px solid var(--cc-line); }
+.season-index button::after { border: 0; }
+.season-index button:active { background: var(--cc-pale); }
+
+/* Six-screen design handoff: editorial storefront, practical live workspace. */
+.home-page, .catalog-page { max-width: 1120px; margin-left: auto; margin-right: auto; padding-left: 32px; padding-right: 32px; }
+.home-page { padding-top: 0; }
+.home-topline { padding: 10px 0; }
+.brand-sign { display: flex; align-items: center; gap: 14px; }
+.studio-mark { width: 70px; height: 70px; mix-blend-mode: multiply; }
+.home-brand { color: var(--cc-ink); font-size: 31px; font-weight: 700; }
+.home-bag, .collection-link, .filter-toggle { width: auto; margin: 0; padding: 12px 0; min-height: 64px; background: transparent; color: var(--cc-forest); font-size: 26px; line-height: 1.45; border: 0; border-radius: 0; }
+.home-bag::after, .collection-link::after, .filter-toggle::after, .editorial-action::after, .tile-compare::after { border: 0; }
+.editorial-hero { position: relative; margin: 0 -32px; background: var(--cc-forest); color: white; }
+.editorial-image { position: relative; }
+.editorial-photo { display: block; width: 100%; height: 360px; }
+.editorial-caption { position: absolute; right: 18px; bottom: 14px; background: rgba(10,24,18,.72); padding: 3px 9px; color: white; font-size: 20px; }
+.editorial-copy { padding: 32px 38px 38px; }
+.editorial-title { display: block; font-size: 61px; font-family: var(--cc-serif); font-weight: 700; line-height: 1.23; white-space: pre-line; }
+.editorial-body { display: block; color: var(--cc-pale); margin-top: 14px; font-size: 26px; }
+.editorial-action { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; min-height: 88px; margin: 30px 0 0; padding: 0 26px; background: var(--cc-paper); border-radius: 2px; color: var(--cc-forest); font-size: 28px; font-weight: 650; }
+.home-page .season-index { margin: 16px 0 22px; }
+.home-page .season-index button, .home-page .season-index taro-button-core { flex: 1 1 0; width: 0; min-width: 0; margin: 0; font-size: 27px; line-height: 82px; background: transparent; color: var(--cc-forest); border-radius: 0; }
+.collection-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 36px 0 18px; }
+.collection-title { display: block; color: var(--cc-forest); font-size: 39px; font-weight: 600; line-height: 1.25; }
+.collection-link { flex-shrink: 0; text-decoration: underline; }
+.tile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 20px; }
+.shelf-tile { display: flex; flex-direction: column; min-width: 0; border-bottom: 1px solid var(--cc-line); }
+.shelf-tile-main { flex: 1; min-width: 0; }
+.shelf-tile-main:active { opacity: .86; }
+.tile-picture { position: relative; background: var(--cc-stone); border: 1px solid var(--cc-line); }
+.tile-photo, .tile-no-photo { display: block; width: 100%; height: 332px; }
+.tile-no-photo { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; color: var(--cc-forest); font-family: var(--cc-serif); font-size: 38px; }
+.tile-caption { position: absolute; bottom: 6px; right: 6px; background: var(--cc-paper); color: var(--cc-muted); padding: 3px 6px; font-family: var(--cc-sans); font-size: 19px; }
+.tile-no-photo .tile-caption { position: static; background: transparent; }
+.tile-copy { padding: 14px 0 16px; overflow-wrap: anywhere; }
+.tile-kind, .tile-meta, .tile-note { display: block; color: var(--cc-muted); font-size: 22px; line-height: 1.5; }
+.tile-name { display: block; margin: 6px 0; color: var(--cc-ink); font-size: 28px; font-weight: 650; line-height: 1.4; overflow-wrap: break-word; }
+.tile-price { display: block; color: var(--cc-forest); font-variant-numeric: tabular-nums; font-size: 31px; font-weight: 650; margin-top: 10px; }
+.tile-note { margin-top: 3px; }
+.tile-compare { width: 100%; margin: auto 0 12px; min-height: 70px; background: transparent; border: 1px solid var(--cc-line); border-radius: 0; color: var(--cc-forest); font-size: 24px; line-height: 68px; }
+.tile-selected { background: var(--cc-pale); border-color: var(--cc-forest); font-weight: 650; }
+.home-story { padding: 32px 0 24px; border-bottom: 1px solid var(--cc-line); }
+.home-story .muted { display: block; margin-top: 16px; }
+.catalog-heading { margin-bottom: 26px; }
+.catalog-heading .catalog-title { font-family: inherit; color: var(--cc-forest); display: block; line-height: 1.2; font-size: 58px; margin: 0 0 8px; }
+.catalog-intro { display: block; font-size: 27px; color: var(--cc-muted); }
+.catalog-page .search-input { min-width: 0; }
+.catalog-page .search-go { padding: 0 10px; flex-shrink: 0; font-size: 26px; }
+.catalog-page .search-row { padding: 0 18px; border: 1px solid var(--cc-line); background: var(--cc-surface); }
+.catalog-page .chips { gap: 12px; margin-bottom: 14px; }
+.catalog-page .chip { padding: 0 12px; }
+.filter-toggle { flex: 1; display: block; text-align: left; padding: 18px 0; }
+.tile-caption-price, .picked-names { color: var(--cc-muted); font-size: 23px; font-weight: 400; }
+.picked-names { min-width: 0; overflow-wrap: anywhere; }
+.catalog-page .chip { border: 1px solid var(--cc-line); justify-content: center; align-items: center; min-width: 116px; min-height: 76px; margin: 0; }
+.catalog-page .chip.on { background: var(--cc-forest); color: var(--cc-paper); }
+.catalog-options { display: flex; align-items: center; border-top: 1px solid var(--cc-line); border-bottom: 1px solid var(--cc-line); }
+.advanced-filters { padding: 14px 0 0; }
+.catalog-meta { margin: 20px 0; }
+.catalog-compare-dock { position: sticky; bottom: 0; z-index: 2; margin-top: 20px; padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--cc-paper); border-top: 1px solid var(--cc-line); }
+.catalog-compare-dock .btn, .catalog-compare-dock .catalog-meta { margin: 0; }
+@media (min-width: 900px) {
+  .tile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .editorial-photo { height: 440px; }
+}
+.home-page, .catalog-page { background: var(--cc-paper); padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+taro-button-core:focus-visible, taro-input-core:focus-within { outline: 2px solid var(--cc-forest); }
+taro-button-core.btn[disabled="false"] { background: var(--cc-forest); color: var(--cc-paper); border-color: var(--cc-forest); }

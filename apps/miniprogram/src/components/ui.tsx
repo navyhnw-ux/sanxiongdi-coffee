@@ -1,4 +1,4 @@
-import { Image, Text, View } from "@tarojs/components";
+import { Button, Image, Text, View } from "@tarojs/components";
 import type { ReactNode } from "react";
 import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
 import { productFrames, type ProductFrame } from "../domain/product-media";
@@ -120,6 +120,36 @@ export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void
         {row.purchaseBlock ? <Text className="muted">{row.purchaseBlock}</Text> : null}
       </View>
       <Text className="chev">›</Text>
+    </View>
+  );
+}
+
+/** Editorial tile: the same pricing, visibility and navigation rules as ShelfLine. */
+export function ShelfTile({ row, onClick, picked, onCompare, unverified }: {
+  row: ShelfRow; onClick: () => void; picked?: boolean; onCompare?: () => void; unverified?: boolean;
+}) {
+  const kind = row.kind === "blend" ? "拼配" : row.kind === "single" ? "单品" : row.kind === "blind_box" ? "盲盒" : "店铺";
+  const price = shelfPrice(row);
+  const cover = productFrames(row.id)[0]?.src;
+  const active = row.offer === "sellable" || row.offer === "server_extra";
+  const status = unverified ? "库存待确认" : row.purchaseBlock && active ? "暂不可购" : offerLabel(row.offer);
+  const priceCaption = row.hidePrice ? "" : row.serverPriceText ? "店铺报价" : row.officialPrices.length ? "参考价" : "";
+  return (
+    <View className="shelf-tile">
+      <View className="shelf-tile-main" onClick={onClick}>
+        <View className="tile-picture">
+          {cover ? <Image className="tile-photo" src={cover} mode="aspectFill" lazyLoad /> : <View className="tile-no-photo"><Text>{kind}</Text><Text className="tile-caption">暂无包装图</Text></View>}
+          {cover ? <Text className="tile-caption">包装示意</Text> : null}
+        </View>
+        <View className="tile-copy">
+          <Text className="tile-name">{row.name.replace(/^(应季|经典|经济|精品) · /, "")}</Text>
+          <Text className="tile-meta">{[row.roastLabel, ...row.flavors.slice(0, 2)].filter(Boolean).join(" / ") || "风味待确认"}</Text>
+          <Text className="tile-price">{price.amount}<Text className="tile-caption-price">{priceCaption ? "  " + priceCaption : ""}</Text></Text>
+          <Text className="tile-note">{kind} · {status}</Text>
+          {row.purchaseBlock && active && !unverified ? <Text className="tile-note">{row.purchaseBlock}</Text> : null}
+        </View>
+      </View>
+      {onCompare ? <Button className={picked ? "tile-compare tile-selected" : "tile-compare"} aria-label={row.name + (picked ? "取消对比" : "加入对比")} onClick={onCompare}>{picked ? "已选对比" : "加入对比"}</Button> : null}
     </View>
   );
 }
