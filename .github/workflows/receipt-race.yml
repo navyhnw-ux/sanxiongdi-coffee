@@ -1,0 +1,32 @@
+name: Receipt concurrency
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/check-first-receipt.mjs'
+      - '.github/workflows/receipt-race.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise first receipt contention and function rollback
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/driver" --ignore-scripts --no-audit --no-fund pg@8.23.1
+          export NODE_PATH="$RUNNER_TEMP/driver/node_modules"
+          export PATH="$(pg_config --bindir):$PATH"
+          socket=$(mktemp -d)
+          initdb -A trust -D "$socket/data"
+          pg_ctl -D "$socket/data" -l "$socket/log" -o "-h '' -k $socket -p 48484" start
+          trap 'pg_ctl -D "$socket/data" stop' EXIT
+          for run in 1 2 3; do
+            node scripts/check-first-receipt.mjs "$socket" 48484
+          done
