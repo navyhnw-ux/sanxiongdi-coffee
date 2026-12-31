@@ -118,6 +118,63 @@ begin
     if r->>'outputLotId' is distinct from d or (select on_hand_grams from public.roasted_lots where id=blend)<>201 or (select on_hand_qty from public.packaging_materials where id=mat)<>0 then raise exception 'QA package replay';end if;
     perform public.r82_staff_production(own,jsonb_build_object('operation','releaseFinished','idempotencyKey',k||'-fg','finishedLotId',d,'confirm',true));
     if (select released_bags from public.finished_lots where id=d)<>3 then raise exception 'QA finished release';end if;
+    -- Staging only. Use the three bags just produced, never fabricate a finished balance.
+    declare
+      shop text := 'qa-'||gen_random_uuid()::text;
+      buyer text := gen_random_uuid()::text;
+      addr text := gen_random_uuid()::text;
+      ticket text;
+      payload jsonb;
+      response jsonb;
+    begin
+      insert into public.mp_storefronts(id,studio_id,owner_id,slug) values(shop,own,u,shop);
+      insert into public.mp_official_menu_skus(mp_sku_id,mp_product_id,product_name,sku_name,net_weight_grams,unit_label,price_minor,active)
+        values(shop,shop,'QA only','100g',100,'袋',100,true);
+      insert into public.mp_catalog_skus(id,storefront_id,mp_sku_id,product_id,internal_sku_id,product_name_snapshot,sku_name_snapshot,net_weight_grams,unit_label,price_minor,enabled)
+        values(shop,shop,shop,prod,sku,'QA only','100g',100,'袋',100,true);
+      insert into public.mp_customer_accounts(id,studio_id,owner_id,storefront_id,wx_openid) values(buyer,own,u,shop,buyer);
+      insert into public.mp_customer_addresses(id,account_id,name,phone,province,city,district,detail,is_default)
+        values(addr,buyer,'QA','13000000000','QA','QA','QA','QA only',true);
+      if not exists(select 1 from public.mp_read_public_catalog(shop) where in_stock and sku_id=shop)
+        then raise exception 'QA release not visible'; end if;
+      payload:=jsonb_build_object('studioId',own,'ownerId',u,'storefrontId',shop,'accountId',buyer,'addressId',addr,
+        'expectedTotalMinor',300,'idempotencyKey',shop,'requestHash',repeat('a',64),
+        'lines',jsonb_build_array(jsonb_build_object('mpSkuId',shop,'quantity',3)));
+      response:=public.mp_create_retail_order(payload);
+      ticket:=response->>'orderId';
+      if ticket is null or response->>'paymentStatus' is distinct from 'offline_pending'
+        or public.mp_create_retail_order(payload)->>'orderId' is distinct from ticket
+        or not exists(select 1 from public.finished_lots where id=d and reserved_bags=3 and on_hand_bags=3)
+        or not exists(select 1 from public.mp_read_public_catalog(shop) where not in_stock)
+        then raise exception 'QA reserve/replay'; end if;
+      begin
+        perform public.mp_create_retail_order(payload||jsonb_build_object('idempotencyKey',shop||'-second','requestHash',repeat('b',64)));
+        raise exception 'QA oversold' using errcode='P7778';
+      exception when sqlstate 'P0001' then
+        if sqlerrm <> 'INSUFFICIENT_STOCK' then raise; end if;
+      end;
+      perform public.mp_cancel_retail_order(own,u,buyer,ticket,shop||'-cancel',repeat('c',64));
+      response:=public.mp_cancel_retail_order(own,u,buyer,ticket,shop||'-cancel',repeat('c',64));
+      if response->>'idempotent' is distinct from 'true'
+        or not exists(select 1 from public.finished_lots where id=d and reserved_bags=0 and on_hand_bags=3 and released_bags=3)
+        or not exists(select 1 from public.mp_read_public_catalog(shop) where in_stock)
+        then raise exception 'QA cancellation did not restore availability'; end if;
+      response:=public.mp_create_retail_order(payload||jsonb_build_object('idempotencyKey',shop||'-retry','requestHash',repeat('d',64)));
+      ticket:=response->>'orderId';
+      perform public.mp_confirm_merchant_order(own,u,ticket);
+      payload:=jsonb_build_object('studioId',own,'orderId',ticket,'carrierName','QA only','trackingNumber',shop,
+        'idempotencyKey',shop||'-ship','requestHash',repeat('e',64));
+      response:=public.mp_ship_merchant_order(u,payload);
+      if response->>'paymentStatus' is distinct from 'offline_pending'
+        or public.mp_ship_merchant_order(u,payload)->>'shipmentId' is distinct from response->>'shipmentId'
+        then raise exception 'QA shipping replay'; end if;
+      if not exists(select 1 from public.finished_lots where id=d and reserved_bags=0 and on_hand_bags=0 and released_bags=0)
+        or (select count(*) from public.finished_lot_movements where finished_lot_id=d and direction='out' and movement_type='shipment')<>1
+        or not exists(select 1 from public.finished_lot_movements where finished_lot_id=d and reference_id=response->>'shipmentId'
+                      and quantity_bags=3 and balance_after_on_hand=0 and balance_after_reserved=0)
+        or not exists(select 1 from public.mp_read_public_catalog(shop) where not in_stock)
+        then raise exception 'QA shipping ledger'; end if;
+    end;
     begin
       perform public.r82_issue_roast_batch(foreign_studio,jsonb_build_object('batchId',b,'idempotencyKey',k,'expectedLines',plan));
       raise exception 'QA expected tenant rejection' using errcode='P7778';
@@ -143,4 +200,4 @@ begin
   end;
 end
 $qa$;
-select 'PASS: new bean/recipe master replay, receipt, issue, create/cancel roast, green release, return, roast finish, conflict replay, cupping, 70/30 blend, receipt-to-issue cost lineage, packaging rollback/replay, finished release, tenant/viewer guards and legacy RPC denial; all fixture changes rolled back' as result;
+select 'PASS: new bean/recipe master replay, receipt, issue, create/cancel roast, green release, return, roast finish, conflict replay, cupping, 70/30 blend, receipt-to-issue cost lineage, packaging rollback/replay, finished release, storefront reservation, replay, insufficient stock, cancel and restore, shipment replay and ledger, tenant/viewer guards and legacy RPC denial; all fixture changes rolled back' as result;
