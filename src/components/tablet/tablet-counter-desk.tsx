@@ -12,6 +12,7 @@ import {
   COUNTER_PAYMENT_LABEL,
   reconcileUnconfirmedCreate,
   assessBagWeight,
+  bagDifferenceLabel,
   blockNewSale,
   classifyCreateResponse,
   confirmCanContinue,
@@ -156,6 +157,15 @@ export function TabletCounterDesk({
 
   useEffect(() => () => scaleConnection.current?.abort(), []);
 
+  function selectSku(next: string) {
+    if (next === skuId) return;
+    setSkuId(next);
+    setReading("");
+    setStable(false);
+    setSource(null);
+    setDevice(scaleConnection.current ? "规格已切换，请重新称量。" : "规格已切换，请重新录入。");
+  }
+
   async function connectScale() {
     if (scaleConnection.current) return;
     const serial = (navigator as Navigator & {
@@ -173,6 +183,7 @@ export function TabletCounterDesk({
       const port = await serial.requestPort();
       if (connection.signal.aborted) return;
       await streamScaleReadings(port, (reading) => {
+        if (connection.signal.aborted) return;
         setReading(String(reading.grams));
         setSource("serial");
         setStable(reading.stable);
@@ -489,7 +500,7 @@ export function TabletCounterDesk({
               type="button"
               className={selected ? "tablet-sku-row is-selected" : "tablet-sku-row"}
               aria-pressed={selected}
-              onClick={() => setSkuId(sku.mpSkuId)}
+              onClick={() => selectSku(sku.mpSkuId)}
             >
               <span>
                 {sku.productName}
@@ -511,7 +522,7 @@ export function TabletCounterDesk({
               key={sku.mpSkuId}
               type="button"
               className={sku.mpSkuId === skuId ? "tablet-button is-primary" : "tablet-button"}
-              onClick={() => setSkuId(sku.mpSkuId)}
+              onClick={() => selectSku(sku.mpSkuId)}
             >
               {sku.skuName}
             </button>
@@ -543,11 +554,15 @@ export function TabletCounterDesk({
               setSource("manual");
               setStable(true);
               setLink("manual");
+              setDevice("手动模式，请核对单袋重量。");
             }}
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="border border-border px-3" onClick={() => void connectScale()}>连接电子秤</button>
+          {row && <output className="self-center tabular-nums" aria-live="polite">
+            {bagDifferenceLabel(row.netWeightGrams, readingGrams)}
+          </output>}
+          <button type="button" disabled={link === "connecting" || link === "connected"} className="min-h-11 border border-border px-3" onClick={() => void connectScale()}>连接电子秤</button>
         </div>
       </section>
       <section className="tablet-counter-panel tablet-counter-pay" aria-label="订单与结算">
