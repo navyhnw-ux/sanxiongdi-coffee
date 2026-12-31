@@ -108,6 +108,7 @@ function TabletAdminHome() {
         <Link href="/tablet/inventory" className="tablet-floor-link"><strong>库存</strong><span>生豆与熟豆</span></Link>
         <Link href="/tablet/quality" className="tablet-floor-link"><strong>异常与杯测</strong><span>待复测、隔离、放行</span></Link>
         <Link href="/tablet/roast" className="tablet-floor-link"><strong>生产进度</strong><span>进行中的批次</span></Link>
+        <Link href="/tablet/machines" className="tablet-floor-link"><strong>烘焙设备</strong><span>设备在线状态与采样</span></Link>
         <Link href="/tablet/orders" className="tablet-floor-link"><strong>销售概况</strong><span>待商家确认，不是支付成功</span></Link>
       </div>
     </TabletGate>

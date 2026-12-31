@@ -15,6 +15,7 @@ import { ROLE_LABEL } from "@/lib/studio-roles";
 
 const PLAN_LABEL: Record<StudioMembership["plan"], string> = {
   free: "免费版",
+  lite: "Lite 个人版",
   professional: "专业版",
   business: "商业版",
 };

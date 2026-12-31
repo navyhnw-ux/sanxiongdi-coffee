@@ -55,7 +55,7 @@ export function CommercialPricing() {
           const info = COMMERCIAL_PLANS[plan];
           const price = advertisedPriceMinor(plan, period);
           const featured = plan === "professional";
-          return <article key={plan} className={"flex min-w-0 flex-col rounded-xl border bg-bg-elevated p-5 " + (featured ? "border-primary ring-1 ring-primary" : "border-border")}>
+          return <article key={plan} className="flex min-w-0 flex-col rounded-xl border border-border bg-bg-elevated p-5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold">{info.label}</h2>
               {featured && <span className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground">推荐</span>}
