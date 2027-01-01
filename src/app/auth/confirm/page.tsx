@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,12 +14,15 @@ function ConfirmRecoveryContent() {
   const searchParams = useSearchParams();
   const tokenHash = searchParams.get("token_hash") ?? "";
   const type = searchParams.get("type");
+  const submitted = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const validRequest = Boolean(tokenHash) && type === "recovery";
+  const validRequest = /^[A-Za-z0-9_-]{16,256}$/.test(tokenHash) && type === "recovery" &&
+    searchParams.getAll("type").length === 1 && searchParams.getAll("token_hash").length === 1;
 
   async function continueToReset() {
+    if (submitted.current) return;
     setError(null);
     if (!validRequest) {
       setError("重置链接缺少必要信息，请返回登录页重新发送邮件。");
@@ -30,10 +33,11 @@ function ConfirmRecoveryContent() {
       return;
     }
 
+    submitted.current = true;
     setLoading(true);
     try {
       const supabase = createBrowserSupabaseClient();
-      const { error: verifyError } = await supabase.auth.verifyOtp({
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
         token_hash: tokenHash,
         type: "recovery",
       });
@@ -46,11 +50,15 @@ function ConfirmRecoveryContent() {
         );
         return;
       }
+      if (!data?.session || !data.user?.email_confirmed_at) {
+        setError("暂时无法验证此邮箱，请重新发送重置邮件。");
+        return;
+      }
       router.replace("/reset-password");
-      router.refresh();
     } catch (caught) {
       setError(authMessage(caught instanceof Error ? caught.message : "", "验证失败，请重试。"));
     } finally {
+      submitted.current = false;
       setLoading(false);
     }
   }
