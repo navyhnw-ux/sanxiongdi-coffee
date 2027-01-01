@@ -1,10 +1,11 @@
 import { Button, Input, Picker, Text, View } from "@tarojs/components";
 import { useState } from "react";
 import type { ProductionWorkspace, StaffContext } from "../../services/staff-api";
+import { planOverview, roastPreview, stepScore, validScore } from "../../domain/production-view";
 import { parseGrams, qualityLabels, weight } from "../../domain/staff-view";
 
 type Option = {id:string;name:string};
-type Props = {data:ProductionWorkspace;context:StaffContext;busy:boolean;run:(payload:Record<string,unknown>,summary:string)=>void};
+type Props = {batchId:string;onBatchChange:(id:string)=>void;data:ProductionWorkspace;context:StaffContext;busy:boolean;run:(payload:Record<string,unknown>,summary:string)=>void};
 type Line = {lot:string;location:string;grams:string};
 type Ratio = {name:string;ratio:string};
 const events: Array<[string,string]> = [["charge","投豆"],["tp","回温"],["yellow","转黄"],["fcs","一爆始"],["fce","一爆结束"],["drop","下豆"]];
@@ -12,12 +13,12 @@ const decisions: Option[] = [{id:"released",name:"放行"},{id:"retest",name:"�
 const integer = (raw:string) => /^[0-9]+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw)<=10000000 ? Number(raw) : null;
 const ratioBps = (raw:string) => /^\d+(\.\d{1,2})?$/.test(raw) ? Math.round(Number(raw)*100) : 0;
 function Choice({options,value,onChange,placeholder,busy}: {options:Option[];value:string;onChange:(id:string)=>void;placeholder:string;busy:boolean}) {
-  return <Picker mode="selector" range={options.map(x=>x.name)} disabled={busy||!options.length} onChange={e=>onChange(options[Number(e.detail.value)]?.id??"")}><View className="os-picker">{options.find(x=>x.id===value)?.name??placeholder}</View></Picker>;
+  return <Picker mode="selector" value={Math.max(0,options.findIndex(o=>o.id===value))} range={options.map(x=>x.name)} disabled={busy||!options.length} onChange={e=>onChange(options[Number(e.detail.value)]?.id??"")}><View className="os-picker">{options.find(x=>x.id===value)?.name??placeholder}</View></Picker>;
 }
 function Field({label,value,onChange,busy,numeric=false}: {label:string;value:string;onChange:(value:string)=>void;busy:boolean;numeric?:boolean}) {
   return <View><Text className="os-label">{label}</Text><Input cursorSpacing={32} className="os-input" type={numeric?"digit":"text"} disabled={busy} value={value} onInput={e=>onChange(e.detail.value)}/></View>;
 }
-export default function ProductionPanel({data,context,busy,run}:Props) {
+export default function ProductionPanel({data,context,busy,run,batchId,onBatchChange}:Props) {
   const [mode,setMode]=useState("roast");
   const [lines,setLines]=useState<Line[]>([{lot:"",location:"",grams:""}]);
   const [machine,setMachine]=useState("");
@@ -35,7 +36,8 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
   const [newRecipeMode,setNewRecipeMode]=useState("single_origin");
   const [productId,setProductId]=useState("");
   const [productName,setProductName]=useState("");
-  const [batchId,setBatchId]=useState("");
+  const [planning,setPlanning] = useState(!data.tasks.length);
+  const [qualityTab,setQualityTab] = useState("cup");
   const [inputId,setInputId]=useState("");
   const [ret,setRet]=useState("");
   const [output,setOutput]=useState("");
@@ -47,7 +49,7 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
   const [roastLot,setRoastLot]=useState("");
   const [templateId,setTemplateId]=useState("");
   const [scores,setScores]=useState<Record<string,string>>({});
-  const [decision,setDecision]=useState("released");
+  const [decision,setDecision]=useState("");
   const [finishedId,setFinishedId]=useState("");
   const [recipeId,setRecipeId]=useState("");
   const [versionId,setVersionId]=useState("");
@@ -78,7 +80,18 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
   function optionLotName(id:string){return data.options.lots.find(l=>l.id===id)?.name??id;}
   function optionLocationName(id:string){return data.options.locations.find(l=>l.id===id)?.name??id;}
   function changeLine(index:number,patch:Partial<Line>){setLines(old=>old.map((l,i)=>i===index?{...l,...patch}:l));}
-  const tabs=[["catalog","豆档案"],["roast","烘焙"],["quality","质检"],["recipe","配方版本"],["blend","后拼配"],["package","包装"]];
+  const planned = planOverview(lines, data.balances);
+  const lossPreview = roastPreview(net, output);
+  const scored = template?.attributes.filter(a => validScore(scores[a.key], a)).length ?? 0;
+  const roasted = data.stock.roasted.find(lot=>lot.id===roastLot);
+  const stages: Record<string,string> = {draft:"待领料",ready:"已就绪",roasting:"烘焙中",awaiting_review:"待复核"};
+  function selectBatch(id: string) {
+    onBatchChange(id); setInputId(""); setOutput(""); setRet(""); setLossReason("");
+  }
+  function resetCup() {
+    setScores({}); setNote(""); setDecision("");
+  }
+  const tabs=[["roast","烘焙"],["quality","杯测质检"],["catalog","豆档案"],["recipe","配方版本"],["blend","后拼配"],["package","包装"]];
   return <View>
     <View className="os-tabs os-modules">{tabs.map(([id,name])=><View key={id} className={"os-tab "+(mode===id?"os-selected":"")} onClick={()=>{if(!busy){setMode(id);setVersionId("");setTitle("");setLossReason("");}}}><Text>{name}</Text></View>)}</View>
     {!context.canWrite?<Text className="os-sub">当前账号仅可查看，不可提交生产。</Text>:null}
@@ -93,64 +106,121 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
       <Button className="os-primary" disabled={!write||!manager||!lotCode.trim()||(!profileId&&(!profileName.trim()||!country.trim()))||(!supplierId&&!supplierName.trim())} onClick={()=>send("createGreenLot",{profileId:profileId||undefined,profileName,originCountry:country,region,processMethod:process,variety,supplierId:supplierId||undefined,supplierName,lotCode,receivedDate:receivedAt||undefined},"创建生豆批次 "+lotCode+"（不增加库存）")}>创建批次档案</Button>
     </View>:null}
     {mode==="roast"?<View>
-      <View className="os-card">
-        <Text className="os-heading">新建炉次</Text>
+      <View className="run-selector">
+        <Button className={"run-view" + (!planning ? " active" : "")} disabled={busy} onClick={()=>setPlanning(false)}>当前炉次 · {data.tasks.length}</Button>
+        <Button className={"run-view" + (planning ? " active" : "")} disabled={busy} onClick={()=>setPlanning(true)}>＋ 新建炉次</Button>
+      </View>
+      {planning ? <View className="os-card roast-plan">
+        <View className="os-head"><Text className="os-heading">计划投入</Text><Text className="os-amount">{weight(planned.grams)}</Text></View>
         <Text className="os-sub">按计划选择每个批次和库位；建单后到「领料」逐项称量过账。</Text>
         <Choice options={data.machines} value={machine} onChange={setMachine} placeholder="选择烘豆机（可选）" busy={!write}/>
         {lines.map((line,i)=><View className="os-detail" key={i}>
+          <Text className="os-label">投入 {i + 1}</Text>
           <Choice options={data.options.lots} value={line.lot} onChange={lot=>changeLine(i,{lot,location:""})} placeholder="选择生豆批次" busy={!write}/>
           <Choice options={data.options.locations.filter(l=>data.balances.some(b=>b.lotId===line.lot&&b.locationId===l.id&&b.available>0)).map(l=>({id:l.id,name:l.name+"，可用 "+weight(data.balances.find(b=>b.lotId===line.lot&&b.locationId===l.id)?.available??0)}))} value={line.location} onChange={location=>changeLine(i,{location})} placeholder="选择有可用库存的库位" busy={!write}/>
           <Field label="计划克数" numeric value={line.grams} onChange={grams=>changeLine(i,{grams})} busy={!write}/>
+          {planned.over[i] ? <Text className="queue-alert">该库位合计投入超过可用量，请调整。</Text> : null}
           {lines.length>1?<Button className="os-link" disabled={!write} onClick={()=>setLines(old=>old.filter((_,idx)=>idx!==i))}>移除此行</Button>:null}
         </View>)}
         <Button className="os-secondary" disabled={!write||lines.length>=30} onClick={()=>setLines(old=>[...old,{lot:"",location:"",grams:""}])}>增加生豆投入行</Button>
-        <Button className="os-primary" disabled={!write||!lines.every(l=>l.lot&&l.location&&parseGrams(l.grams))} onClick={()=>send("createRoast",{machineId:machine||undefined,lines:lines.map(l=>({greenBeanLotId:l.lot,locationId:l.location,plannedGrams:parseGrams(l.grams)}))}, "建立炉次草稿；不会扣库存")}>建立炉次</Button>
-      </View>
-      <View className="os-card">
-        <Text className="os-heading">烘焙进行中</Text>
-        <Choice options={data.tasks.map(b=>({id:b.id,name:b.code+"，"+b.status}))} value={batchId} onChange={id=>{setBatchId(id);setInputId("");setOutput("");setRet("");setLossReason("");}} placeholder="选择炉次" busy={!write}/>
+        <Button className="os-primary" disabled={!write||planned.over.some(Boolean)||!lines.every(l=>l.lot&&l.location&&parseGrams(l.grams))} onClick={()=>send("createRoast",{machineId:machine||undefined,lines:lines.map(l=>({greenBeanLotId:l.lot,locationId:l.location,plannedGrams:parseGrams(l.grams)}))}, "建立炉次草稿；不会扣库存")}>建立炉次</Button>
+      </View> : <View className="os-card roast-live">
+        <Text className="os-heading">选择炉次</Text>
+        {!data.tasks.length ? <Text className="os-sub">暂无生产中的炉次，可新建烘焙计划。</Text> : null}
+        <Choice options={data.tasks.map(b=>({id:b.id,name:b.code+" · "+(stages[b.status] ?? b.status)}))} value={batch?.id ?? ""} onChange={selectBatch} placeholder="请选择要操作的炉次" busy={busy}/>
         {batch?<View>
-          <Text className="os-sub">净领料 {weight(net)}，{batch.code}</Text>
+          <View className="run-board">
+            <View className="os-head"><Text className="os-grow">{batch.code}</Text><Text>{stages[batch.status] ?? batch.status}</Text></View>
+            <Text className="run-kicker">实际净领料</Text><Text className="run-mass">{net} g</Text>
+            {batch.lines.map(l => <View key={l.id} className="run-line"><Text className="os-grow">{l.name} · {l.location}</Text><Text>{l.issued-l.returned} g</Text></View>)}
+          </View>
           {batch.status==="draft"?<Text className="os-sub">请先切换「领料」，核对称量并过账。</Text>:null}
           {batch.status==="ready"?<Button className="os-primary" disabled={!write} onClick={()=>send("startRoast",{batchId},"开始烘焙："+batch.code)}>开始烘焙</Button>:null}
+          {["roasting","awaiting_review"].includes(batch.status)?<View className="os-detail">
+            <Text className="os-heading">烘焙事件</Text><Text className="os-sub">真实事件发生时点击记录；不能补造时间。历史曲线可在 Web 维护。</Text>
+            <View className="event-grid">
+              {events.map(([id,name],index) => {
+                const recorded = batch.events.includes(id);
+                return <Button key={id} className={"event-key" + (recorded ? " recorded" : "")} disabled={!write || recorded}
+                  onClick={()=>send("roastEvent",{batchId,eventType:id},batch.code+"，现在记录"+name)}>
+                  <Text className="event-name">{name}</Text><Text className="event-state">{recorded ? "✓ 已记录" : "0" + (index+1)}</Text>
+                </Button>;
+              })}
+            </View>
+            <Text className="os-heading">完成出豆</Text>
+            <Text className="os-sub">实际投豆必须等于净领料 {net} g；多领先退回。</Text>
+            <Field label="实测下豆重量（克）" numeric value={output} onChange={setOutput} busy={!write}/>
+            {output ? lossPreview ? <View className="os-head loss-preview">
+              <Text>失重 {lossPreview.grams} g</Text><Text className="os-amount">{lossPreview.percent}%</Text>
+            </View> : <Text className="queue-alert">请填写不超过净领料量的正整数克重。</Text> : null}
+            <Field label="失重原因（有失重必填）" value={lossReason} onChange={setLossReason} busy={!write}/>
+            <Button className="os-primary" disabled={!write||!parseGrams(output)||Number(output)>net||(Number(output)<net&&!lossReason.trim())||!batch.events.includes("charge")||!batch.events.includes("drop")} onClick={()=>send("finishRoast",{batchId,actualInputGrams:net,dropOutputGrams:Number(output),lossReason,outputMeasurePoint:"drop_hot"},"生成待检熟豆 "+output+" g")}>完成并生成熟豆</Button>
+          </View>:null}
           {["ready","roasting","awaiting_review"].includes(batch.status)?<View className="os-detail">
             <Text className="os-heading">退回未使用生豆</Text>
             <Choice options={batch.lines.filter(l=>l.issued>l.returned).map(l=>({id:l.id,name:l.name+"，可退 "+weight(l.issued-l.returned)}))} value={inputId} onChange={setInputId} placeholder="选择领料行" busy={!write}/>
             <Field label="实退克数" numeric value={ret} onChange={setRet} busy={!write}/>
             <Button className="os-secondary" disabled={!write||!returnLine||!parseGrams(ret)||Number(ret)>returnLine.issued-returnLine.returned} onClick={()=>send("returnRoast",{batchId,inputLineId:inputId,quantityGrams:Number(ret)},"退回 "+ret+" g 至原库位")}>确认退料</Button>
           </View>:null}
-          {["roasting","awaiting_review"].includes(batch.status)?<View className="os-detail">
-            <Text className="os-heading">烘焙事件</Text><Text className="os-sub">真实事件发生时点击记录；不能补造时间。历史曲线可在 Web 维护。</Text>
-            {events.map(([id,name])=><Button key={id} className="os-secondary" disabled={!write||batch.events.includes(id)} onClick={()=>send("roastEvent",{batchId,eventType:id},batch.code+"，现在记录"+name)}>{name}{batch.events.includes(id)?"（已记录）":""}</Button>)}
-            <Text className="os-heading">完成出豆</Text>
-            <Text className="os-sub">实际投豆必须等于净领料 {net} g；多领先退回。</Text>
-            <Field label="实测下豆重量（克）" numeric value={output} onChange={setOutput} busy={!write}/>
-            <Field label="失重原因（有失重必填）" value={lossReason} onChange={setLossReason} busy={!write}/>
-            <Button className="os-primary" disabled={!write||!parseGrams(output)||Number(output)>net||(Number(output)<net&&!lossReason.trim())||!batch.events.includes("charge")||!batch.events.includes("drop")} onClick={()=>send("finishRoast",{batchId,actualInputGrams:net,dropOutputGrams:Number(output),lossReason,outputMeasurePoint:"drop_hot"},"生成待检熟豆 "+output+" g")}>完成并生成熟豆</Button>
-          </View>:null}
           {net===0?<Button className="os-link" disabled={!write} onClick={()=>send("cancelRoast",{batchId,notes:"小程序取消未消耗炉次"},"取消炉次 "+batch.code)}>取消无消耗炉次</Button>:null}
         </View>:null}
-      </View>
+      </View>}
     </View>:null}
     {mode==="quality"?<View>
-      <View className="os-card">
+      <View className="run-selector">
+        {[["cup","熟豆杯测"],["green","生豆放行"],["pack","成品放行"]].map(([key,label])=>
+          <Button className={"run-view" + (qualityTab===key ? " active" : "")} key={key} disabled={busy} onClick={()=>setQualityTab(key)}>{label}</Button>)}
+      </View>
+      {qualityTab==="green" ? <View className="os-card">
         <Text className="os-heading">生豆待检放行</Text>
-        <Choice options={data.options.lots.filter(l=>data.balances.some(b=>b.lotId===l.id&&b.pending>0))} value={greenLot} onChange={id=>{setGreenLot(id);setGreenLocation("");}} placeholder="选择待检生豆" busy={!write}/>
-        <Choice options={data.balances.filter(b=>b.lotId===greenLot&&b.pending>0).map(b=>({id:b.locationId,name:optionLocationName(b.locationId)+"，"+weight(b.pending)}))} value={greenLocation} onChange={setGreenLocation} placeholder="选择待检仓位" busy={!write}/>
+        <Choice options={data.options.lots.filter(l=>data.balances.some(b=>b.lotId===l.id&&b.pending>0))} value={greenLot} onChange={id=>{setGreenLot(id);setGreenLocation("");setReleaseQty("");}} placeholder="选择待检生豆" busy={!write}/>
+        <Choice options={data.balances.filter(b=>b.lotId===greenLot&&b.pending>0).map(b=>({id:b.locationId,name:optionLocationName(b.locationId)+"，"+weight(b.pending)}))} value={greenLocation} onChange={id=>{setGreenLocation(id);setReleaseQty("");}} placeholder="选择待检仓位" busy={!write}/>
         <Field label="确认放行克数" numeric value={releaseQty} onChange={setReleaseQty} busy={!write}/>
         <Button className="os-primary" disabled={!write||!greenLot||!greenLocation||!parseGrams(releaseQty)} onClick={()=>send("releaseGreen",{greenBeanLotId:greenLot,locationId:greenLocation,quantityGrams:Number(releaseQty)},optionLotName(greenLot)+"，实际确认放行 "+releaseQty+" g")}>确认生豆放行</Button>
-      </View>
-      <View className="os-card">
-        <Text className="os-heading">熟豆杯测与质量结论</Text>
-        <Choice options={data.stock.roasted.map(l=>({id:l.id,name:l.code+"，"+(qualityLabels[l.status]??l.status)}))} value={roastLot} onChange={setRoastLot} placeholder="选择熟豆批次" busy={!write}/>
-        <Choice options={data.templates} value={templateId} onChange={id=>{setTemplateId(id);setScores({});}} placeholder="选择工作室杯测模板" busy={!write}/>
-        {!data.templates.length?<Text className="os-sub">请在 Web OS 建立杯测模板后同步。</Text>:null}
-        {template?.attributes.map(a=><Field key={a.key} label={a.labelZh+" ("+a.min+"–"+a.max+"，步进 "+a.step+")"} numeric value={scores[a.key]??""} onChange={v=>setScores(old=>({...old,[a.key]:v}))} busy={!write}/>)}
-        <Field label="实际杯测备注" value={note} onChange={setNote} busy={!write}/>
-        <Choice options={decisions} value={decision} onChange={setDecision} placeholder="选择质量结论" busy={!write}/>
-        <Button className="os-primary" disabled={!write||!roastLot||!template||!template.attributes.length||!template.attributes.every(a=>!!scores[a.key]?.trim()&&Number(scores[a.key])>=a.min&&Number(scores[a.key])<=a.max)} onClick={()=>send("cupRoast",{roastedLotId:roastLot,templateVersionId:templateId,decision,confirm:true,notes:note,scores:template?.attributes.map(a=>({attributeKey:a.key,score:Number(scores[a.key])}))},"提交真实杯测评分并确认："+(decisions.find(d=>d.id===decision)?.name??decision))}>提交杯测及结论</Button>
-      </View>
-      <View className="os-card"><Text className="os-heading">包装成品放行</Text><Choice options={pending} value={finishedId} onChange={setFinishedId} placeholder="选择待检成品" busy={!write}/><Button className="os-primary" disabled={!write||!finishedId} onClick={()=>send("releaseFinished",{finishedLotId:finishedId,confirm:true},"确认整批待检包装成品合格放行")}>确认成品放行</Button></View>
+      </View> : null}
+      {qualityTab==="cup" ? <View className="os-card cup-sheet">
+        <View className="os-head"><Text className="os-heading">杯测记录</Text>
+          {template ? <Text className="os-amount">{scored} / {template.attributes.length} 项</Text> : null}
+        </View>
+        <Text className="os-label">熟豆批次</Text>
+        <Choice options={data.stock.roasted.map(l=>({id:l.id,name:l.code+" · "+(qualityLabels[l.status]??l.status)}))} value={roastLot}
+          onChange={id=>{if(id!==roastLot){setRoastLot(id);resetCup();}}} placeholder="请选择熟豆批次" busy={!write}/>
+        {!data.stock.roasted.length ? <Text className="os-sub">暂无熟豆批次，请先完成出豆。</Text> : null}
+        <Text className="os-label">评分模板</Text>
+        <Choice options={data.templates} value={templateId} onChange={id=>{if(id!==templateId){setTemplateId(id);resetCup();}}} placeholder="选择工作室杯测模板" busy={!write||!roasted}/>
+        {!data.templates.length ? <Text className="os-sub">请在 Web OS 建立杯测模板后同步。</Text> : null}
+        {template && roasted ? <View>
+          <View className="cup-progress"><View className="cup-progress-fill" style={{width:(100*scored/(template.attributes.length||1))+"%"}} /></View>
+          {template.attributes.map(a => {
+            const raw=scores[a.key]??"";
+            const set=(v:string)=>setScores(old=>({...old,[a.key]:v}));
+            const invalid=!!raw && !validScore(raw,a);
+            return <View className="cup-row" key={a.key}>
+              <View className="os-head">
+                <View className="os-grow"><Text className="cup-attribute">{a.labelZh}</Text>
+                  <Text className="os-sub">{a.min}–{a.max} · 每格 {a.step}</Text>
+                </View>
+                <View className="cup-step">
+                  <Button className="score-btn" aria-label={a.labelZh+"减分"} disabled={!write||invalid||!raw||Number(raw)<=a.min} onClick={()=>set(stepScore(raw,a,-1))}>−</Button>
+                  <Input className="os-input score-input" type="digit" cursorSpacing={40} placeholder="—" disabled={!write} value={raw} onInput={e=>set(e.detail.value)} />
+                  <Button className="score-btn" aria-label={a.labelZh+"加分"} disabled={!write||invalid||!!raw&&Number(raw)>=a.max} onClick={()=>set(stepScore(raw,a,1))}>＋</Button>
+                </View>
+              </View>
+              {invalid ? <Text className="queue-alert">请按模板范围与步进填写。</Text> : null}
+            </View>;
+          })}
+          <Field label="杯测备注" value={note} onChange={setNote} busy={!write}/>
+          <Text className="os-label">质量结论</Text>
+          <View className="cup-decisions">{decisions.map(d=><Button key={d.id}
+            className={"decision-key" + (decision===d.id ? " selected" : "")}
+            disabled={!write} onClick={()=>setDecision(d.id)}>{d.name}</Button>)}</View>
+          <Text className="os-sub">{!decision ? "请按实际杯测结果选择结论。" : "确认提交后将更新该批次的质量状态。"}</Text>
+          <Button className="os-primary" disabled={!write||!decision||!template.attributes.length||scored!==template.attributes.length}
+            onClick={()=>send("cupRoast",{roastedLotId:roastLot,templateVersionId:templateId,decision,confirm:true,notes:note,scores:template.attributes.map(a=>({attributeKey:a.key,score:Number(scores[a.key])}))},
+              roasted.code+" · "+template.name+" · "+scored+" 项，确认"+decisions.find(d=>d.id===decision)?.name)}>提交杯测及结论</Button>
+        </View> : null}
+      </View> : null}
+      {qualityTab==="pack" ? <View className="os-card"><Text className="os-heading">包装成品放行</Text><Choice options={pending} value={finishedId} onChange={setFinishedId} placeholder="选择待检成品" busy={!write}/><Button className="os-primary" disabled={!write||!finishedId} onClick={()=>send("releaseFinished",{finishedLotId:finishedId,confirm:true},"确认整批待检包装成品合格放行")}>确认成品放行</Button></View> : null}
     </View>:null}
     {mode==="recipe"?<View><View className="os-card">
       <Text className="os-heading">新建配方主体</Text>
@@ -194,3 +264,4 @@ export default function ProductionPanel({data,context,busy,run}:Props) {
     <Text className="os-sub">包装 BOM、复杂配方、历史曲线、设备和冲销仍在完整 Web OS 管理。</Text>
   </View>;
 }
+

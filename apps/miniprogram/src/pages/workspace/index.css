@@ -1,4 +1,5 @@
 /* Hallmark · Three Brothers · custom · app */
+/* Design critique: editorial storefront; operations prioritise legible live quantities and fewer actions. */
 .os-page { box-sizing: border-box; min-height: 100vh; padding: 32px 30px 72px; background: var(--cc-paper); color: var(--cc-ink); font-family: var(--cc-sans); }
 .os-title { display: block; font-size: 44px; font-weight: 700; line-height: 1.2; color: var(--cc-forest); overflow-wrap: anywhere; }
 .os-heading { display: block; font-size: 32px; font-weight: 650; color: var(--cc-ink); overflow-wrap: anywhere; }
@@ -99,3 +100,108 @@
 .queue-total { display: block; font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .os-ledger-line { padding: 24px 0; border-bottom: 1px solid var(--cc-line); }
 .queue-alert { color: var(--cc-amber); font-weight: 600; }
+
+
+/* Staff layout uses the same palette, with task controls within reach. */
+.os-workspace, .os-access { max-width: 1120px; margin: auto; padding-top: 0; }
+.os-workspace { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+.access-brand { margin: 0 -40px; padding: 52px 44px; color: var(--cc-pale); background: var(--cc-forest); font-size: 26px; }
+.access-brand .os-title { font-size: 60px; margin-top: 50px; color: var(--cc-surface); }
+.access-brand .os-sub { color: var(--cc-pale); }
+.os-access .os-card { margin: 0; border: 0; padding: 42px 0 8px; }
+.os-access .os-card .os-heading { font-size: 36px; }
+.os-access .os-row { border: 0; padding: 0; }
+.access-invite { padding: 28px 0; border-top: 1px solid var(--cc-line); }
+.access-invite .os-heading { font-size: 29px; }
+.access-invite .os-link { display: inline-block; margin-right: 30px; }
+.workspace-header { padding: 26px 0 0; border-bottom: 1px solid var(--cc-line); margin-bottom: 22px; }
+.os-studio-name { display: block; font-size: 25px; overflow-wrap: anywhere; }
+.workspace-header .os-title { margin-top: 12px; font-size: 50px; }
+.workspace-header .os-small { padding: 10px 16px; line-height: 2; }
+.workspace-header .os-head:first-child .os-small { border: 1px solid var(--cc-line); border-radius: 3px; }
+.workspace-banner { background: var(--cc-forest); color: var(--cc-surface); margin: 0 -30px 20px; padding: 34px 32px 8px; }
+.workspace-banner .os-title, .workspace-banner .os-sub, .workspace-banner .os-small,
+.workspace-banner taro-button-core.os-small[disabled="false"] { color: var(--cc-surface); }
+.overview-metrics { display: flex; padding: 16px 0 30px; border-bottom: 1px solid var(--cc-line); }
+.overview-cell { flex: 1; min-width: 0; }
+.overview-cell + .overview-cell { border-left: 1px solid var(--cc-line); padding-left: 24px; }
+.overview-number { display: block; font-weight: 700; font-size: 54px; color: var(--cc-forest); overflow-wrap: anywhere; }
+.workspace-section { display: block; font-size: 32px; font-weight: 650; margin: 36px 0 16px; }
+.workspace-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.workspace-tile, .task-row, .station-item { box-sizing: border-box; min-width: 0; width: 100%; margin: 0; border: 0; border-radius: 2px; min-height: 94px; line-height: 1.5; font-size: 28px; padding: 22px 4px; color: var(--cc-forest); background: transparent; }
+.workspace-tile { border: 1px solid var(--cc-forest); font-weight: 600; }
+.workspace-tile:first-child, taro-button-core.workspace-tile:first-child[disabled="false"] { background: var(--cc-forest); color: var(--cc-surface); }
+.workspace-tile::after, .os-modules .os-tab::after, .lot-expand::after, .task-row::after, .station-item::after { border: 0; }
+.task-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--cc-line); }
+.station-nav { display: flex; position: fixed; z-index: 6; bottom: 0; left: 0; right: 0; background: var(--cc-paper); border-top: 1px solid var(--cc-line); padding-bottom: env(safe-area-inset-bottom); }
+.station-item { flex: 1; color: var(--cc-muted); padding: 30px 0; }
+.station-item.current, taro-button-core.station-item.current[disabled="false"] { color: var(--cc-forest); font-weight: 700; border-top: 5px solid var(--cc-forest); padding-top: 25px; background: var(--cc-pale); }
+.os-workspace .os-modules { border: 0; margin: 0 0 20px; gap: 8px; }
+.os-workspace .os-modules .os-tab { width: auto; flex: 1 0 29%; min-height: 75px; margin: 0; padding: 12px 8px; border: 1px solid var(--cc-line); border-radius: 0; background: var(--cc-surface); }
+.os-workspace .os-modules .os-selected { background: var(--cc-forest); color: var(--cc-surface); }
+.os-workspace .os-summary { gap: 12px; margin-top: 22px; }
+.os-workspace .os-metric { padding: 25px 20px; border: 1px solid var(--cc-line); background: var(--cc-surface); }
+.os-workspace .os-metric:first-child { background: var(--cc-pale); }
+.os-workspace .os-value { font-size: 42px; }
+.os-workspace .os-queue { margin: 20px 0 0; }
+.os-workspace .os-search { margin-top: 16px; }
+.inventory-list-title { margin-top: 26px; }
+.os-workspace .os-ledger-line { padding: 24px 20px 16px; margin-bottom: 12px; background: var(--cc-surface); border: 1px solid var(--cc-line); }
+.os-weight-right { text-align: right; min-width: 0; max-width: 46%; }
+.os-weight-right .os-amount { display: block; max-width: none; font-size: 36px; }
+.lot-expand { display: block; width: auto; min-height: 64px; margin: 12px 0 0 auto; padding: 8px 0; background: transparent; color: var(--cc-forest); border: 0; border-radius: 0; font-size: 25px; line-height: 1.5; text-decoration: underline; }
+.recipe-card { padding: 24px 20px; margin-bottom: 20px; }
+.recipe-card > .os-heading { font-size: 42px; color: var(--cc-forest); }
+.ratio-list { padding: 20px 0; border-bottom: 1px solid var(--cc-line); }
+.ratio-number { color: var(--cc-forest); font-size: 30px; font-weight: 650; }
+.formula-bar { display: flex; height: 22px; margin: 10px 0 20px; overflow: hidden; }
+.formula-segment { height: 100%; background: var(--cc-forest); }
+.tone-1 { background: var(--cc-brown); }
+.tone-2 { background: var(--cc-muted); }
+.tone-3 { background: var(--cc-line); }
+.ratio-item { padding: 10px 0; overflow-wrap: anywhere; }
+.ratio-number { flex-shrink: 0; }
+.weigh-target { display: flex; align-items: center; padding-right: 20px; gap: 14px; border: 1px solid var(--cc-line); background: var(--cc-surface); color: var(--cc-muted); }
+.weigh-target .os-input { flex: 1; min-width: 0; border: 0; font-size: 52px; font-weight: 650; height: 106px; color: var(--cc-forest); }
+.weighing-plan { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--cc-line); }
+.weigh-progress { display: flex; justify-content: space-between; color: var(--cc-muted); font-size: 24px; margin-top: 14px; }
+.weigh-line { border-top: 1px solid var(--cc-line); padding: 22px 0; margin-top: 18px; }
+.weigh-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 14px; margin-top: 12px; }
+.weigh-goal { display: block; font-size: 40px; font-weight: 700; color: var(--cc-forest); margin-top: 8px; overflow-wrap: anywhere; }
+.weigh-columns .os-input { margin-top: 8px; padding: 12px; }
+.weigh-line .os-scale-readout { font-size: 27px; }
+.weigh-line .weigh-match { background: var(--cc-forest); color: var(--cc-surface); }
+
+/* Taro H5 emits disabled="false" on enabled controls. Do not let attribute
+   selectors wash out enabled actions or module names. */
+taro-button-core.os-primary[disabled="false"] { background: var(--cc-forest); color: var(--cc-surface); }
+taro-button-core.os-secondary[disabled="false"] { background: var(--cc-pale); color: var(--cc-forest); }
+taro-button-core.os-small[disabled="false"], taro-button-core.os-link[disabled="false"] { background: transparent; color: var(--cc-forest); }
+taro-button-core.workspace-tile[disabled="false"], taro-button-core.os-tab[disabled="false"] { color: var(--cc-forest); }
+taro-button-core.os-tab.os-selected[disabled="false"] { color: var(--cc-surface); }
+
+/* Roast log and cupping sheet */
+.run-selector, .run-line, .cup-step { display: flex; align-items: center; }
+.run-selector { border-bottom: 1px solid var(--cc-line); margin-bottom: 20px; }
+.run-view, .event-key, .score-btn, .decision-key { box-sizing: border-box; margin: 0; width: auto; min-width: 0; color: var(--cc-forest); background: transparent; border: 0; border-radius: 2px; font-size: 27px; line-height: 1.4; min-height: 86px; padding: 20px 8px; white-space: normal; }
+.run-view::after, .event-key::after, .score-btn::after, .decision-key::after { border: 0; }
+.run-view { flex: 1; border-bottom: 4px solid transparent; }
+.run-view.active { font-weight: 700; border-bottom-color: var(--cc-forest); }
+.roast-live .os-picker, .roast-plan .os-picker { margin-top: 16px; }
+.run-board { background: var(--cc-forest); color: var(--cc-paper); padding: 30px; margin: 26px 0; font-size: 26px; overflow-wrap: anywhere; }
+.run-kicker, .event-state { display: block; font-size: 23px; margin-top: 18px; }
+.run-mass { display: block; font-size: 62px; line-height: 1.3; margin: 0 0 22px; font-weight: 650; }
+.run-line { border-top: 1px solid var(--cc-muted); padding: 16px 0 0; gap: 14px; margin-top: 10px; font-size: 25px; }
+.event-grid, .cup-decisions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 22px 0 32px; }
+.event-key, .decision-key { border: 1px solid var(--cc-line); }
+.event-name, .cup-attribute { font-weight: 650; font-size: 29px; overflow-wrap: anywhere; }
+.event-state { margin-top: 6px; color: var(--cc-muted); }
+.event-key.recorded, .event-key.recorded[disabled] { background: var(--cc-pale); color: var(--cc-forest); }
+.loss-preview { padding: 18px; background: var(--cc-pale); margin-top: 16px; }
+.cup-progress { height: 10px; background: var(--cc-line); margin: 26px 0 10px; }
+.cup-progress-fill { height: 100%; background: var(--cc-forest); }
+.cup-row { padding: 22px 0; border-bottom: 1px solid var(--cc-line); }
+.cup-step { flex-shrink: 0; border: 1px solid var(--cc-line); }
+.score-btn { font-size: 33px; width: 82px; background: var(--cc-pale); }
+.cup-step .score-input { border: 0; text-align: center; width: 140px; min-height: 86px; height: 86px; padding: 12px 4px; font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.decision-key.selected { background: var(--cc-forest); color: var(--cc-paper); font-weight: 650; }
