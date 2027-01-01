@@ -18,21 +18,28 @@ export type MpSession = {
   account: MpAccount;
 };
 
+export function isConsumerSession(value: unknown): value is MpSession {
+  const parsed = value as Partial<MpSession> | null;
+  return typeof parsed?.session === "string" && /^mps_[a-zA-Z0-9_-]+$/.test(parsed.session) &&
+    typeof parsed.refreshToken === "string" && /^mpr_[a-zA-Z0-9_-]+$/.test(parsed.refreshToken) &&
+    typeof parsed.expiresAt === "string" && Number.isFinite(Date.parse(parsed.expiresAt)) &&
+    parsed.account?.kind === "consumer" && typeof parsed.account.id === "string" &&
+    parsed.account.id.length > 0 && typeof parsed.account.preview === "boolean";
+}
+
 export function loadSession(storefront = currentStorefront()): MpSession | null {
   try {
     const raw = Taro.getStorageSync(storefrontStorageKey(KEY, storefront)) as string;
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as MpSession;
-    if (!parsed || typeof parsed.session !== "string" || !parsed.session.startsWith("mps_") ||
-        typeof parsed.account?.id !== "string" || !parsed.account.id ||
-        typeof parsed.refreshToken !== "string" || !parsed.refreshToken.startsWith("mpr_")) return null;
-    return parsed;
+    const parsed: unknown = JSON.parse(raw);
+    return isConsumerSession(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 
 export function saveSession(session: MpSession, storefront = currentStorefront()): void {
+  if (!isConsumerSession(session)) throw new Error("登录信息无效，请重新登录。");
   Taro.setStorageSync(storefrontStorageKey(KEY, storefront), JSON.stringify(session));
 }
 
