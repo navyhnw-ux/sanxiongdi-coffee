@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { parseEmailOtp, signupOtpError, emailReturnMessage, authMessage, loginInviteDestination, safeLoginDestination } from "@/lib/login-flow";
+import { mailRetrySeconds, requestLoginCode } from "@/lib/email-login";
 import { cn } from "@/lib/utils";
 
 type Mode = "password" | "magic" | "forgot" | "register" | "verify";
@@ -52,14 +53,28 @@ function LoginForm() {
   );
   const [otp, setOtp] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
+  const [loginEmail, setLoginEmail] = useState("");
+  const loginCode = Boolean(mode === "magic" && loginEmail && loginEmail === email.trim().toLowerCase());
   const awaitingVerification = Boolean(pendingEmail && pendingEmail === email.trim().toLowerCase());
-  const verifying = mode === "verify" || (mode === "register" && awaitingVerification);
+  const verifying = loginCode || mode === "verify" || (mode === "register" && awaitingVerification);
   const [seconds, setSeconds] = useState(0);
+  const cooldown = useRef(0);
+  function pauseMail() {
+    cooldown.current = Date.now() + 60_000;
+    setSeconds(60);
+  }
+  const sendingMail = !verifying && mode !== "password";
+  const cooling = seconds > 0;
   useEffect(() => {
-    if (!seconds) return;
-    const timer = window.setTimeout(() => setSeconds((n) => Math.max(n - 1, 0)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [seconds]);
+    if (!cooling) return;
+    const tick = () => setSeconds(mailRetrySeconds(cooldown.current, Date.now()));
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [cooling]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(
     emailNotice ?? (invite ? "接受邀请：请登录或注册同一邮箱以加入工作室。" : null),
@@ -84,11 +99,24 @@ function LoginForm() {
 
   function checkInbox(address: string) {
     setPendingEmail(address);
-    setSeconds(60);
+    pauseMail();
     setPassword("");
     setOtp("");
     setMode("verify");
     setMessage("请查看邮箱，填写最新邮件中的验证码，或打开验证链接。若已完成验证，也可使用密码登录。");
+  }
+
+  async function sendLoginCode(address: string) {
+    const failure = await requestLoginCode(createBrowserSupabaseClient().auth, address, verificationUrl());
+    if (failure) {
+      if (failure.status === 429) pauseMail();
+      setError(authMessage(failure.message));
+      return;
+    }
+    pauseMail();
+    setLoginEmail(address);
+    setOtp("");
+    setMessage("如果此邮箱可以登录，你会收到一封邮件。输入最新验证码或打开登录链接即可。");
   }
 
   async function resendVerification() {
@@ -103,12 +131,16 @@ function LoginForm() {
     setError(null);
     setMessage(null);
     try {
+      if (loginCode) {
+        await sendLoginCode(address);
+        return;
+      }
       const { error: failure } = await createBrowserSupabaseClient().auth.resend({
         type: "signup", email: address, options: { emailRedirectTo: verificationUrl() },
       });
       if (failure && !["user_already_exists", "email_exists", "user_not_found"].includes(failure.code ?? "")) {
         setError(authMessage(failure.message, "暂时无法重新发送验证邮件，请稍后再试。"));
-        setSeconds(60);
+        pauseMail();
         return;
       }
       checkInbox(address);
@@ -120,9 +152,15 @@ function LoginForm() {
     }
   }
 
+  const leaving = useRef(false);
+  function finishLogin() {
+    window.location.replace(destination);
+    leaving.current = true;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (submission.current) return;
+    if (submission.current || (sendingMail && cooling)) return;
     setError(null);
     setMessage(null);
 
@@ -140,6 +178,10 @@ function LoginForm() {
     submission.current = true;
     setLoading(true);
     try {
+      if (mode === "magic" && !verifying) {
+        await sendLoginCode(trimmed);
+        return;
+      }
       const supabase = createBrowserSupabaseClient();
 
       if (verifying) {
@@ -155,7 +197,7 @@ function LoginForm() {
           setError(signupOtpError(verifyError?.code, verifyError?.status));
           return;
         }
-        window.location.replace(destination);
+        finishLogin();
         return;
       }
 
@@ -174,11 +216,12 @@ function LoginForm() {
           options: { emailRedirectTo: verificationUrl() },
         });
         if (signupError && !["user_already_exists", "email_exists"].includes(signupError.code ?? "")) {
+          if (signupError.status === 429) pauseMail();
           setError(authMessage(signupError.message));
           return;
         }
         if (signup?.session && signup.user?.email_confirmed_at) {
-          window.location.replace(destination);
+          finishLogin();
           return;
         }
         checkInbox(trimmed);
@@ -193,26 +236,12 @@ function LoginForm() {
           },
         );
         if (resetError && resetError.code !== "user_not_found") {
+          if (resetError.status === 429) pauseMail();
           setError(authMessage(resetError.message));
           return;
         }
+        pauseMail();
         setMessage("如果此邮箱可以重置密码，你会收到一封邮件。");
-        return;
-      }
-
-      if (mode === "magic") {
-        const { error: magicError } = await supabase.auth.signInWithOtp({
-          email: trimmed,
-          options: {
-            shouldCreateUser: false,
-            emailRedirectTo: verificationUrl(),
-          },
-        });
-        if (magicError && !["user_not_found", "otp_disabled", "signup_disabled"].includes(magicError.code ?? "")) {
-          setError(authMessage(magicError.message));
-          return;
-        }
-        setMessage("如果此邮箱可以登录，你会收到一封邮件。请在发起登录的浏览器中打开最新链接，也可以切换到密码登录。");
         return;
       }
 
@@ -221,7 +250,7 @@ function LoginForm() {
         return;
       }
 
-      const { error: signError } = await supabase.auth.signInWithPassword({
+      const { data: login, error: signError } = await supabase.auth.signInWithPassword({
         email: trimmed,
         password,
       });
@@ -235,12 +264,18 @@ function LoginForm() {
         setError(authMessage(signError.message));
         return;
       }
-      window.location.replace(destination);
+      if (!login.session || !login.user?.email_confirmed_at) {
+        setError("登录未完成，请验证邮箱后重试。");
+        return;
+      }
+      finishLogin();
     } catch (err) {
       setError(verifying ? "验证服务连接异常，请检查网络后重试。" : authMessage(err instanceof Error ? err.message : "登录失败", mode === "register" ? "注册暂不可用，请稍后再试。" : undefined));
     } finally {
-      submission.current = false;
-      setLoading(false);
+      if (!leaving.current) {
+        submission.current = false;
+        setLoading(false);
+      }
     }
   }
 
@@ -253,11 +288,13 @@ function LoginForm() {
           </Link>
         </p>
         <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-foreground">
-          {mode === "forgot" ? "重置密码" : verifying ? "验证邮箱" : mode === "register" ? "注册账号" : isTablet ? "iPad 工作台登录" : "工作室登录"}
+          {mode === "forgot" ? "重置密码" : loginCode ? "邮箱验证码登录" : verifying ? "验证邮箱" : mode === "register" ? "注册账号" : isTablet ? "iPad 工作台登录" : "工作室登录"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {configured
-            ? verifying
+            ? loginCode
+              ? "填写登录邮件中的验证码，也可在原浏览器打开邮件链接。"
+              : verifying
               ? "使用注册邮箱和邮件中的 6 位验证码完成验证。"
               : invite
               ? "请使用受邀邮箱。验证并登录后，点击「接受邀请」进入工作室，无需另行申请。"
@@ -324,7 +361,7 @@ function LoginForm() {
                   disabled={loading}
                   onClick={() => switchMode("magic")}
                 >
-                  邮箱链接
+                  邮箱验证码
                 </button>
               </div>
             ) : null}
@@ -420,7 +457,7 @@ function LoginForm() {
             )}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (sendingMail && cooling)}
               className={cn(
                 buttonVariants({ size: "lg" }),
                 "min-h-11 w-full rounded-md bg-primary text-base font-semibold text-text-on-primary hover:bg-primary-hover disabled:opacity-60",
@@ -428,17 +465,19 @@ function LoginForm() {
             >
               {loading
                 ? "处理中…"
+                : sendingMail && cooling
+                  ? `${seconds} 秒后可再次发送`
                 : verifying
                   ? "验证并登录"
                   : mode === "forgot"
                   ? "发送重置邮件"
                   : mode === "magic"
-                    ? "发送登录链接"
+                    ? "发送登录邮件"
                     : mode === "register" ? "发送验证邮件" : "登录"}
             </button>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              {mode === "forgot" || mode === "register" || verifying ? (
+              {loginCode ? null : mode === "forgot" || mode === "register" || verifying ? (
                 <button
                   type="button"
                   className="text-text-secondary hover:text-foreground"

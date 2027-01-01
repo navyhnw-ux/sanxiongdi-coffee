@@ -19,13 +19,12 @@ const PUBLIC_PATHS = [
   "/auth/callback",
   "/auth/confirm",
   "/auth/verify",
-  "/api/identity",
   "/api/billing/sandbox/webhook",
   "/auth/logout",
 ];
 
 function isPublicPath(pathname: string) {
-  return pathname === "/pricing" || PUBLIC_PATHS.some(
+  return pathname === "/pricing" || pathname === "/api/identity" || PUBLIC_PATHS.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 }
@@ -101,6 +100,13 @@ export async function middleware(request: NextRequest) {
       next.headers.set("Cache-Control", "private, no-store");
     }
     return next;
+  }
+
+  // Confirmation pages have no private data. The confirmation action checks
+  // the supplied proof, while /api/identity authenticates in its route handler.
+  // Avoid a second Auth round trip or refreshing the previous user's session.
+  if (pathname === "/auth/confirm" || pathname === "/auth/verify" || pathname === "/api/identity") {
+    return nextResponse();
   }
 
   let response = nextResponse();
