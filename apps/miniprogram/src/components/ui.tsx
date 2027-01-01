@@ -1,7 +1,7 @@
-import { Image, Text, View } from "@tarojs/components";
-import type { ReactNode } from "react";
+import { Button, Image, Text, View } from "@tarojs/components";
+import { useState, type ReactNode } from "react";
 import { offerLabel, officialPriceText, type ShelfRow } from "../domain/brand-shelf";
-import { productFrames, type ProductFrame } from "../domain/product-media";
+import { productFrames } from "../domain/product-media";
 import type { Availability } from "../services/api";
 
 export function PageHeading({ kicker, title, body }: { kicker: string; title: string; body?: string }) {
@@ -37,19 +37,27 @@ export function PhotoFrame({
   );
 }
 
+export function Packshot({ productKey }: { productKey: string }) {
+  const src = productFrames(productKey)[0]?.src;
+  return src ? <Image className="bag-photo" src={src} mode="aspectFill" />
+    : <View className="bag-photo bag-fallback"><Text>{productKey === "blind_box" ? "18 g × 4" : "咖啡"}</Text></View>;
+}
+
 export function VisualSet({ productKey = "" }: { productKey?: string }) {
-  const frames: ProductFrame[] = productFrames(productKey);
-  return (
-    <View className="visual-set">
-      {frames.map((frame) => (
-        <View className="visual" key={frame.slot}>
-          {frame.src ? <Image className="visual-detail-photo" mode="aspectFit" src={frame.src} /> : null}
-          <Text className="visual-caption">{frame.label}</Text>
-          <Text className="visual-note">示意，非实拍</Text>
-        </View>
-      ))}
+  const [index, setIndex] = useState(0);
+  const frames = productFrames(productKey).filter(frame => frame.src);
+  const frame = frames[index] ?? frames[0];
+  if (!frame?.src) return productKey === "blind_box"
+    ? <View className="mystery-art"><Text>随机风味盲盒</Text><Text className="mystery-weight">18 g × 4</Text><Text>共 72 g</Text></View>
+    : null;
+  return <View className="photo-book">
+    <Image className="bean-hero" mode="aspectFit" src={frame.src} />
+    <View className="book-index">
+      {frames.map((item, i) => <Button key={item.slot} className={"book-tab" + (item === frame ? " chosen" : "")}
+        onClick={() => setIndex(i)}>{item.label}</Button>)}
+      <Text className="book-count">{index + 1} / {frames.length} · 示意</Text>
     </View>
-  );
+  </View>;
 }
 
 export function ServerPrice({ text, large = false }: { text?: string; large?: boolean }) {
@@ -120,6 +128,36 @@ export function ShelfLine({ row, onClick }: { row: ShelfRow; onClick: () => void
         {row.purchaseBlock ? <Text className="muted">{row.purchaseBlock}</Text> : null}
       </View>
       <Text className="chev">›</Text>
+    </View>
+  );
+}
+
+/** Editorial tile: the same pricing, visibility and navigation rules as ShelfLine. */
+export function ShelfTile({ row, onClick, picked, onCompare, unverified }: {
+  row: ShelfRow; onClick: () => void; picked?: boolean; onCompare?: () => void; unverified?: boolean;
+}) {
+  const kind = row.kind === "blend" ? "拼配" : row.kind === "single" ? "单品" : row.kind === "blind_box" ? "盲盒" : "店铺";
+  const price = shelfPrice(row);
+  const cover = productFrames(row.id)[0]?.src;
+  const active = row.offer === "sellable" || row.offer === "server_extra";
+  const status = unverified ? "库存待确认" : row.purchaseBlock && active ? "暂不可购" : offerLabel(row.offer);
+  const priceCaption = row.hidePrice ? "" : row.serverPriceText ? "店铺报价" : row.officialPrices.length ? "参考价" : "";
+  return (
+    <View className="shelf-tile">
+      <View className="shelf-tile-main" onClick={onClick}>
+        <View className="tile-picture">
+          {cover ? <Image className="tile-photo" src={cover} mode="aspectFill" lazyLoad /> : <View className="tile-no-photo"><Text>{kind}</Text><Text className="tile-caption">暂无包装图</Text></View>}
+          {cover ? <Text className="tile-caption">包装示意</Text> : null}
+        </View>
+        <View className="tile-copy">
+          <Text className="tile-name">{row.name.replace(/^(应季|经典|经济|精品) · /, "")}</Text>
+          <Text className="tile-meta">{[row.roastLabel, ...row.flavors.slice(0, 2)].filter(Boolean).join(" / ") || "风味待确认"}</Text>
+          <Text className="tile-price">{price.amount}<Text className="tile-caption-price">{priceCaption ? "  " + priceCaption : ""}</Text></Text>
+          <Text className="tile-note">{kind} · {status}</Text>
+          {row.purchaseBlock && active && !unverified ? <Text className="tile-note">{row.purchaseBlock}</Text> : null}
+        </View>
+      </View>
+      {onCompare ? <Button className={picked ? "tile-compare tile-selected" : "tile-compare"} aria-label={row.name + (picked ? "取消对比" : "加入对比")} onClick={onCompare}>{picked ? "已选对比" : "加入对比"}</Button> : null}
     </View>
   );
 }
