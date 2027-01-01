@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ApiError, api } from "../../services/api";
 import { b2bNotice } from "../../domain/commerce-guards";
 import { clearSession, loadSession, saveSession, type MpAccount, type MpSession } from "../../services/session";
+import { currentStorefront } from "../../services/storefront";
 import { loginWithWxCode } from "../../services/wx-login";
 
 const links = [
@@ -80,18 +81,20 @@ export default function MinePage() {
   }
 
   async function logout() {
+    const store = currentStorefront();
+    const accountId = loadSession(store)?.account.id;
     if (action.current) return;
     action.current = true;
     setLoading(true);
     setError("");
     setNotice("");
     try {
-      await api("/api/mp/v1/auth/logout", { method: "POST" });
+      await api("/api/mp/v1/auth/logout", { method: "POST", storefront: store });
     } catch {
       setNotice("已退出此设备。暂时无法确认云端会话是否已撤销。");
     } finally {
-      clearSession();
-      setSession(null);
+      if (loadSession(store)?.account.id === accountId) clearSession(store);
+      setSession(loadSession());
       action.current = false;
       setLoading(false);
     }

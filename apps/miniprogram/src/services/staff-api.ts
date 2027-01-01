@@ -59,13 +59,45 @@ async function request<T>(path: string, method: "GET" | "POST", data?: Record<st
   return body.value;
 }
 
-export async function loginStaff(email: string, password: string) {
+async function startSession(path: "/auth" | "/auth/wechat", body: Record<string, unknown>) {
   clearStaffSession();
   const currentGeneration = generation;
-  const value = await request<StaffSession>("/auth", "POST", { action: "login", email, password });
+  const value = await request<StaffSession>(path, "POST", body);
   if (generation !== currentGeneration) throw new StaffApiError("SESSION_CHANGED", "登录已取消。", 401);
+  if (!value?.accessToken || !value.refreshToken || !value.email || !Number.isFinite(value.expiresAt))
+    throw new StaffApiError("INVALID_SESSION", "未收到有效会话，请重新登录。", 401);
   session = value;
   return value;
+}
+
+export function loginStaff(email: string, password: string) {
+  return startSession("/auth", { action: "login", email, password });
+}
+
+async function wxCode() {
+  const result = await Taro.login().catch(() => null);
+  if (!result?.code) throw new StaffApiError("WX_LOGIN_FAILED", "无法取得微信登录凭证，请重试或使用邮箱。", 400);
+  return result.code;
+}
+
+export async function sendWechatOtp() {
+  return request<{verificationRequired: true}>("/auth/wechat", "POST", { action: "send", code: await wxCode() });
+}
+
+export async function verifyWechatOtp(otp: string) {
+  return startSession("/auth/wechat", { action: "verify", code: await wxCode(), otp });
+}
+
+export async function staffWechat(action: "bind" | "unbind" | "status") {
+  const before = generation;
+  const code = action === "bind" ? await wxCode() : undefined;
+  if (before !== generation) throw new StaffApiError("SESSION_CHANGED", "登录会话已变化。", 401);
+  return authorized<{linked: boolean}>("/auth/wechat", "POST", { action, code });
+}
+
+export function staffSummary(studioId: string) {
+  return authorized<StaffResponse<GreenLot[]> & {bulkGrams?: number | null}>(
+    "?resource=green&summary=1&studioId=" + encodeURIComponent(studioId), "GET");
 }
 
 async function validSession(): Promise<StaffSession> {
@@ -95,7 +127,7 @@ async function authorized<T>(path: string, method: "GET" | "POST", data?: Record
     return value;
   } catch (error) {
     if (currentGeneration === generation && error instanceof StaffApiError &&
-      (error.status === 401 || error.code === "EMAIL_UNVERIFIED")) clearStaffSession();
+      ((error.status === 401 && error.code !== "WX_LOGIN_FAILED") || error.code === "EMAIL_UNVERIFIED")) clearStaffSession();
     throw error;
   }
 }
@@ -127,16 +159,11 @@ export type RoastTask = { id: string; code: string; status: string; events: stri
 export async function registerStaff(email: string, password: string) {
   return request<{verificationRequired: boolean}>("/auth", "POST", {action:"register", email, password});
 }
-export async function resendStaffVerification(email: string) {
-  return request<{verificationRequired: boolean}>("/auth", "POST", {action:"resend", email});
+export async function resendStaffVerification(email: string, kind: "signup" | "login" = "signup") {
+  return request<{verificationRequired: boolean}>("/auth", "POST", {action:kind === "login" ? "loginOtp" : "resend", email});
 }
-export async function verifyStaffEmail(email: string, otp: string) {
-  clearStaffSession();
-  const currentGeneration = generation;
-  const value = await request<StaffSession>("/auth","POST",{action:"verify",email,otp});
-  if (generation !== currentGeneration) throw new StaffApiError("SESSION_CHANGED","验证已取消。",401);
-  session = value;
-  return value;
+export function verifyStaffEmail(email: string, otp: string) {
+  return startSession("/auth", {action:"verify",email,otp});
 }
 export async function recoverStaffPassword(email: string) {
   return request<{recoveryRequested:boolean}>("/auth","POST",{action:"forgot",email});

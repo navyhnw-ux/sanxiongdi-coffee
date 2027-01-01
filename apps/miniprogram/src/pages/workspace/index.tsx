@@ -3,7 +3,7 @@ import Taro, { useDidHide, useDidShow, usePullDownRefresh } from "@tarojs/taro";
 import { useRef, useState, useEffect } from "react";
 import {
   clearStaffSession, getStaffSession, listStaffWorkspaces, loginStaff, logoutStaff, registerStaff, resendStaffVerification, verifyStaffEmail, recoverStaffPassword, listStaffApplications,
-  staffGet, staffPost, StaffApiError,
+  staffGet, staffPost, StaffApiError, staffSummary, staffWechat, sendWechatOtp, verifyWechatOtp,
   type Workspace, type StaffContext, type StaffResponse, type GreenLot,
   type RoastedStock, type RecipeSummary, type RecipeVersion, type RecipePlan, type Receipt, type ReceiptOptions, type RoastTask, type StudioApplication, type ProductionWorkspace,
 } from "../../services/staff-api";
@@ -29,7 +29,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export default function WorkspacePage() {
-  const [authMode, setAuthMode] = useState<"login" | "register" | "verify" | "forgot">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register" | "verify" | "forgot" | "wechat">("login");
+  const [otpKind, setOtpKind] = useState<"signup" | "login">("signup");
   const [otp, setOtp] = useState("");
   const [resendAfter, setResendAfter] = useState(0);
   const [clock, setClock] = useState(Date.now);
@@ -40,7 +41,7 @@ export default function WorkspacePage() {
     setResendAfter(now + 60000);
   }
   useEffect(() => {
-    if (authMode !== "verify" || !resendAfter) return;
+    if (!resendAfter || Date.now() >= resendAfter) return;
     setClock(Date.now());
     const timer = setInterval(() => {
       const now = Date.now();
@@ -48,7 +49,7 @@ export default function WorkspacePage() {
       if (now >= resendAfter) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
-  }, [authMode, resendAfter]);
+  }, [resendAfter]);
   const [invite, setInvite] = useState("");
   const [applications, setApplications] = useState<StudioApplication[]>([]);
   const [applicationName, setApplicationName] = useState("");
@@ -123,11 +124,16 @@ export default function WorkspacePage() {
     try {
       const accountSession = getStaffSession();
       if (!accountSession) { setAccount(""); setWorkspaces([]); setApplications([]); setInvite(""); pendingApplication.current = null; setPendingReceipt(null); setPendingProduction(null); resetWorkspace(); setLoading(false); return; }
-      const list = await listStaffWorkspaces();
-      const apps = await listStaffApplications().catch(() => null);
+      const [list, apps] = await Promise.all([
+        listStaffWorkspaces(), listStaffApplications().catch((err: unknown) => {
+          if (!getStaffSession()) throw err;
+          return null;
+        }),
+      ]);
       if (id !== serial.current) return;
       setAccount(getStaffSession()?.email ?? "");
-      setWorkspaces(list); if (apps) setApplications(apps);
+      setWorkspaces(list); setApplications(apps ?? []);
+      if (!apps) setError("申请记录暂不可用，请刷新后核对。");
       // Always require an explicit selection; no first-row/default inference.
     } catch (cause) { handleError(cause, id); }
     finally { if (id === serial.current) setLoading(false); }
@@ -138,29 +144,23 @@ export default function WorkspacePage() {
     setLoading(true); setError(""); setMessage(""); clearDetails(); setContext(null);
     selectedTab.current = next; setTab(next);
     try {
-      const live = await staffGet<StaffContext>("context", workspace.id);
-      if (id !== serial.current) return;
-      if (live.studioId !== workspace.id) throw new Error("工作室上下文不一致，请重新选择。");
-      setContext(live);
-      const target = (next === "recipes" || next === "roastTasks" || next === "production") && !live.canReadRecipes ? "green" : next;
+      // Stock responses already include the server-verified context.
+      let target = next;
+      if (next === "recipes" || next === "roastTasks" || next === "production") {
+        const live = await staffGet<StaffContext>("context", workspace.id);
+        if (id !== serial.current) return;
+        if (live.studioId !== workspace.id) throw new Error("工作室上下文不一致，请重新选择。");
+        if (!live.canReadRecipes) target = "green";
+      }
       selectedTab.current = target; setTab(target);
       let value: Data;
       let verified: StaffContext;
       if (target === "green") {
-        const response = await staffGet<StaffResponse<GreenLot[]>>(target, workspace.id);
+        const response = summary ? await staffSummary(workspace.id) :
+          await staffGet<StaffResponse<GreenLot[]>>(target, workspace.id);
         value = { tab: target, list: response.items }; verified = response.context;
-        if (summary && id === serial.current && verified.studioId === workspace.id) {
-          try {
-            const bulk = await staffGet<StaffResponse<RoastedStock>>("roasted", workspace.id);
-            if (id !== serial.current) return;
-            if (bulk.context.studioId !== workspace.id) throw new Error("工作室已切换，请重新选择。");
-            verified = bulk.context;
-            setBulkStock(bulk.items.roasted.reduce((total, lot) => total + lot.onHand, 0));
-          } catch (cause) {
-            if (!(cause instanceof StaffApiError) || (cause.status > 0 && cause.status < 500)) throw cause;
-            // A partial outage must not turn into a zero stock reading.
-          }
-        }
+        if (summary && id === serial.current && verified.studioId === workspace.id)
+          setBulkStock("bulkGrams" in response && typeof response.bulkGrams === "number" ? response.bulkGrams : null);
       } else if (target === "roasted") {
         const response = await staffGet<StaffResponse<RoastedStock>>(target, workspace.id);
         value = { tab: target, stock: response.items }; verified = response.context;
@@ -211,46 +211,78 @@ export default function WorkspacePage() {
 
   function switchAuth(mode: typeof authMode) {
     if (action.current) return;
-    setAuthMode(mode); setPassword(""); setOtp(""); setError(""); setMessage("");
+    setOtpKind("signup"); setAuthMode(mode); setPassword(""); setOtp(""); setError(""); setMessage("");
+  }
+
+  async function wechatAction(kind: "send" | "manage") {
+    if (action.current || (kind === "send" && Date.now() < resendAfter)) return;
+    action.current = true; setBusy(true); setError(""); setMessage("");
+    const id = ++serial.current;
+    try {
+      if (kind === "send") {
+        await sendWechatOtp();
+        if (id !== serial.current) return;
+        setAuthMode("wechat"); setPassword(""); setOtp(""); beginCooldown();
+        setMessage("已向微信绑定的 OS 邮箱发送验证码。");
+      } else {
+        const { linked } = await staffWechat("status");
+        if (id !== serial.current) return;
+        const result = await Taro.showModal({
+          title: linked ? "解除微信绑定" : "绑定当前微信",
+          content: linked ? `解除 ${account} 的微信登录绑定？不影响商城和已有订单。` :
+            `将当前微信绑定至 ${account}？以后可用微信和邮箱验证码登录员工工作台。商城身份保持独立。`,
+          confirmText: linked ? "解除绑定" : "确认绑定",
+        });
+        if (!result.confirm || id !== serial.current) return;
+        const saved = await staffWechat(linked ? "unbind" : "bind");
+        if (id === serial.current) setMessage(saved.linked ? "已绑定微信和当前邮箱。" : "已解除微信绑定。");
+      }
+    } catch (cause) { handleError(cause, id); }
+    finally { action.current = false; setBusy(false); }
   }
 
   async function signIn() {
-    if (action.current || !email.trim()) return;
+    if (action.current || (authMode !== "wechat" && !email.trim())) return;
     if ((authMode === "login" || authMode === "register") && !password) return;
+    if ((authMode === "register" || authMode === "forgot") && Date.now() < resendAfter) {
+      setError("请稍后再发送邮件。"); return;
+    }
     if (authMode === "register" && password.length < 12) { setError("密码至少 12 个字符。"); return; }
-    if (authMode === "verify" && !/^\d{6}$/.test(otp)) { setError("请输入 6 位验证码。"); return; }
+    if ((authMode === "verify" || authMode === "wechat") && !/^\d{6}$/.test(otp)) { setError("请输入 6 位验证码。"); return; }
     action.current = true; setBusy(true); setError(""); setMessage("");
     const id = ++serial.current;
     const address = email.trim().toLowerCase();
     try {
       if (authMode === "register") {
         await registerStaff(address,password);
-        if (id === serial.current) { setAuthMode("verify"); setOtp(""); beginCooldown(); setMessage("请查看最新邮件，在这里输入 6 位验证码。若已经点击确认链接，直接使用密码登录。"); }
+        if (id === serial.current) { setOtpKind("signup"); setAuthMode("verify"); setOtp(""); beginCooldown(); setMessage("请查看最新邮件，在这里输入 6 位验证码。若已经点击确认链接，直接使用密码登录。"); }
         return;
       }
       if (authMode === "forgot") {
         await recoverStaffPassword(address);
+        beginCooldown();
         if (id === serial.current) setMessage("若邮箱可重置密码，将收到邮件。请通过邮件在 Web OS 完成重置，然后回到小程序登录。");
         return;
       }
-      const value = authMode === "verify" ? await verifyStaffEmail(address,otp) : await loginStaff(address,password);
+      const value = authMode === "wechat" ? await verifyWechatOtp(otp) : authMode === "verify" ? await verifyStaffEmail(address,otp) : await loginStaff(address,password);
       if (id !== serial.current) { clearStaffSession(); return; }
-      setAccount(value.email); setPassword(""); setOtp(""); setAuthMode("login");
+      setAccount(value.email); setResendAfter(0); setPassword(""); setOtp(""); setAuthMode("login");
       resetWorkspace();
       await loadWorkspaces();
     } catch (cause) {
-      if (id === serial.current && cause instanceof StaffApiError && cause.code === "EMAIL_UNVERIFIED") setAuthMode("verify");
+      if (id === serial.current && cause instanceof StaffApiError && cause.code === "EMAIL_UNVERIFIED") { setOtpKind("signup"); setAuthMode("verify"); }
       handleError(cause, id);
     } finally { setPassword(""); setOtp(""); action.current = false; setBusy(false); }
   }
 
-  async function resend() {
+  async function resend(kind = otpKind) {
     if (action.current || !email.trim()) return;
     if (Date.now() < resendAfter) { setError("请在上次发送 60 秒后再重试。"); return; }
     action.current = true; setBusy(true); setError(""); setMessage("");
     try {
-      await resendStaffVerification(email.trim().toLowerCase());
-      beginCooldown(); setMessage("若需要邮件验证，请使用最新邮件中的验证码。");
+      await resendStaffVerification(email.trim().toLowerCase(), kind);
+      setAuthMode("verify"); setOtpKind(kind); setOtp(""); setPassword("");
+      beginCooldown(); setMessage(kind === "login" ? "若账号已注册，请查看最新登录验证码。新用户请先注册。" : "若需要邮件验证，请使用最新邮件中的验证码。");
     } catch(cause) { handleError(cause); }
     finally { action.current = false; setBusy(false); }
   }
@@ -467,20 +499,27 @@ export default function WorkspacePage() {
       </View>
       {errorBlock}{messageBlock}
       <View className="os-card">
-        <Text className="os-heading">{authMode === "login" ? "员工登录" : authMode === "register" ? "注册 OS 账号" : authMode === "verify" ? "验证邮箱" : "找回密码"}</Text>
-        <Text className="os-label">邮箱</Text>
-        <Input cursorSpacing={32} className="os-input" value={email} disabled={busy} placeholder="工作室账号邮箱" onInput={e => setEmail(e.detail.value)} />
+        <Text className="os-heading">{authMode === "login" ? "员工登录" : authMode === "register" ? "注册 OS 账号" : authMode === "verify" ? "验证邮箱" : authMode === "wechat" ? "微信登录" : "找回密码"}</Text>
+        {authMode !== "wechat" ? <View><Text className="os-label">邮箱</Text>
+        <Input cursorSpacing={32} className="os-input" value={email} disabled={busy} placeholder="工作室账号邮箱" onInput={e => setEmail(e.detail.value)} /></View> : null}
         {authMode==="login" || authMode==="register" ? <View>
           <Text className="os-label">密码</Text>
           <Input cursorSpacing={32} className="os-input" password value={password} disabled={busy} placeholder={authMode==="register"?"至少 12 个字符":"请输入密码"} onInput={e => setPassword(e.detail.value)} />
         </View> : null}
-        {authMode==="verify" ? <View>
+        {authMode==="verify" || authMode==="wechat" ? <View>
           <Text className="os-label">邮件验证码</Text>
           <Input cursorSpacing={32} className="os-input os-code" type="number" maxlength={6} value={otp} disabled={busy} placeholder="6 位数字" onInput={e=>setOtp(e.detail.value.replace(/[^0-9]/g,"").slice(0,6))}/>
-          <Text className="os-sub">使用最新邮件验证码，无需点击一次性确认链接。如果已通过链接验证，直接用密码登录。</Text>
+          <Text className="os-sub">{authMode==="wechat" ? "请在这里输入绑定邮箱收到的验证码，无需打开邮件链接。" : "请输入最新邮件中的验证码。已点链接完成验证的账号可直接返回密码登录。"}</Text>
         </View> : null}
-        <Button className="os-primary" disabled={busy || !email.trim() || ((authMode==="login"||authMode==="register")&&!password) || (authMode==="verify"&&!/^\d{6}$/.test(otp))} loading={busy} onClick={() => void signIn()}>{authMode==="login"?"登录":authMode==="register"?"发送注册验证码":authMode==="verify"?"验证并登录":"发送重置邮件"}</Button>
+        <Button className="os-primary" disabled={busy || ((authMode==="register"||authMode==="forgot")&&seconds>0) || (authMode!=="wechat"&&!email.trim()) || ((authMode==="login"||authMode==="register")&&!password) || ((authMode==="verify"||authMode==="wechat")&&!/^\d{6}$/.test(otp))} loading={busy} onClick={() => void signIn()}>{(authMode==="register"||authMode==="forgot")&&seconds>0 ? `${seconds} 秒后可重发` : authMode==="login"?"登录":authMode==="register"?"发送注册验证码":(authMode==="verify"||authMode==="wechat")?"验证并登录":"发送重置邮件"}</Button>
         {authMode==="verify" ? <Button className="os-secondary" disabled={busy || !email.trim() || seconds > 0} onClick={()=>void resend()}>{seconds ? `${seconds} 秒后可重发` : "重新发送验证码"}</Button> : null}
+        {authMode==="login" ? <Button className="os-secondary" disabled={busy || seconds>0 || !email.trim()} onClick={()=>void resend("login")}>
+          {seconds ? `${seconds} 秒后可重发` : "邮箱验证码登录"}
+        </Button> : null}
+        {TARO_APP_STAFF_WECHAT && (authMode==="login" || authMode==="wechat") ?
+          <Button className="os-secondary" disabled={busy || seconds>0} onClick={()=>void wechatAction("send")}>
+            {authMode==="login" ? "微信登录 · 验证绑定邮箱" : seconds ? `${seconds} 秒后可重发` : "重新发送验证码"}
+          </Button> : null}
         {authMode==="login" ? <View>
           <View className="os-row"><Button className="os-link" disabled={busy} onClick={()=>switchAuth("register")}>注册新账号</Button><Button className="os-link" disabled={busy} onClick={()=>switchAuth("forgot")}>忘记密码</Button></View>
         </View> : <Button className="os-secondary" disabled={busy} onClick={()=>switchAuth("login")}>返回密码登录</Button>}
@@ -521,6 +560,7 @@ export default function WorkspacePage() {
       </View>
       <Button className="os-secondary" disabled={busy || loading} onClick={() => void refresh()}>刷新工作室</Button>
       <Button className="os-secondary" onClick={() => void web()}>复制 Web OS 地址</Button>
+      {TARO_APP_STAFF_WECHAT ? <Button className="os-secondary" disabled={busy || loading} onClick={()=>void wechatAction("manage")}>管理微信与邮箱绑定</Button> : null}
       <Button className="os-link" disabled={busy} onClick={() => void signOut()}>退出员工账号</Button>
     </View>
   );

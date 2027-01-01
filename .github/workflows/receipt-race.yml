@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'scripts/check-first-receipt.mjs'
+      - 'scripts/check-staff-wechat.sql'
       - '.github/workflows/receipt-race.yml'
   workflow_dispatch:
 permissions:
@@ -27,6 +28,7 @@ jobs:
           initdb -A trust -D "$socket/data"
           pg_ctl -D "$socket/data" -l "$socket/log" -o "-h '' -k $socket -p 48484" start
           trap 'pg_ctl -D "$socket/data" stop' EXIT
+          psql -X -h "$socket" -p 48484 -d postgres -v ON_ERROR_STOP=1 -f scripts/check-staff-wechat.sql
           for run in 1 2 3; do
             node scripts/check-first-receipt.mjs "$socket" 48484
           done
