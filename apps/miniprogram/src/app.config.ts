@@ -16,6 +16,7 @@ export default defineAppConfig({
     "pages/service/index",
     "pages/roast-note/index",
     "pages/privacy/index",
+    "pages/workspace/index",
   ],
   window: {
     backgroundTextStyle: "light",
@@ -57,3 +58,4 @@ export default defineAppConfig({
     ],
   },
 });
+

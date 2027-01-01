@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findMenuSku } from "@/domain/mp/menu-catalog";
 import {
   assessBagWeight,
+  bagDifferenceLabel,
   blockNewSale,
   classifyCreateResponse,
   confirmCanContinue,
@@ -243,4 +244,13 @@ describe("现场称重结算", () => {
       }),
     ).toBe("done");
   });
+});
+
+it("单袋偏差显示不改变计价和结算容差", () => {
+  expect(bagDifferenceLabel(227, null)).toBe("待称量");
+  expect(bagDifferenceLabel(227, NaN)).toBe("待称量");
+  expect(bagDifferenceLabel(227, 227)).toBe("与标称一致");
+  expect(bagDifferenceLabel(227, 225.8)).toBe("比标称轻 1.2 g");
+  expect(bagDifferenceLabel(227, 228.3)).toBe("比标称重 1.3 g");
+  expect(bagDifferenceLabel(227, 227.01)).toContain("不足");
 });

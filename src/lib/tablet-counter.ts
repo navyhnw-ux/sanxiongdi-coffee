@@ -303,3 +303,11 @@ export function weightSourceLabel(source: WeightSource | null): string {
   if (source === "simulator") return "模拟读数";
   return "未称重";
 }
+
+export function bagDifferenceLabel(target: number, reading: number | null): string {
+  if (reading === null || !Number.isFinite(reading) || reading <= 0) return "待称量";
+  const tenths = Math.round(Math.abs(reading - target) * 10);
+  if (reading === target) return "与标称一致";
+  const grams = tenths === 0 ? "不足 0.1" : String(tenths / 10);
+  return `比标称${reading < target ? "轻" : "重"} ${grams} g`;
+}

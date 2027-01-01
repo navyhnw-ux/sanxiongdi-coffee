@@ -1,11 +1,12 @@
-import { studioApi } from "@/db/runtime";
-import { jsonError, jsonResult } from "@/lib/api";
-import { runPackagingProduction } from "@/services/production-service";
+import { studioApiRecipeRead, studioLedgerWrite } from "@/db/runtime";
+import { jsonError, jsonOk } from "@/lib/api";
+import { getProductionRunDetail, runPackagingProduction } from "@/services/production-service";
+
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
-  return studioApi(async (db, ownerId) => {
     const body = (await req.json()) as {
       packagingBomId?: string;
       roastedLotId?: string;
@@ -50,22 +51,29 @@ export async function POST(req: Request) {
     ) {
       return jsonError("INVALID_INPUT", "包装参数不完整");
     }
-    return jsonResult(
+    const response = await studioLedgerWrite("staff_production",
+      () => ({...body, operation:"package"}), (db,ownerId)=>
       runPackagingProduction(db, {
-        packagingBomId: body.packagingBomId,
+        packagingBomId: body.packagingBomId!,
         roastedLotId: body.roastedLotId,
         roastedLotInputs: body.roastedLotInputs,
-        title: body.title,
-        targetBags: body.targetBags,
-        goodBags: body.goodBags,
+        title: body.title!,
+        targetBags: body.targetBags!,
+        goodBags: body.goodBags!,
         lossGrams: body.lossGrams,
         lossReason: body.lossReason,
         roastedUnitCostPerGramMinor: body.roastedUnitCostPerGramMinor,
-        idempotencyKey: body.idempotencyKey,
+        idempotencyKey: body.idempotencyKey!,
         isDemo: body.isDemo,
       }, ownerId),
       201,
     );
-
-  });
+    if (!response.ok || !isSupabaseConfigured()) return response;
+    const result = await response.json() as { value?: { runId?: string } };
+    const runId = result.value?.runId;
+    if (!runId) return jsonError("RPC_FAILED", "包装结果未确认，请使用原请求重试。", 503);
+    return studioApiRecipeRead((db, ownerId) => {
+      const detail = getProductionRunDetail(db, runId, ownerId);
+      return detail ? jsonOk(detail,201) : jsonError("RPC_FAILED","包装已提交，请刷新生产记录。",503);
+    });
 }

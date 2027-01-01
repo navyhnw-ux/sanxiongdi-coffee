@@ -2,7 +2,7 @@ import { checkQuote } from "../../domain/checkout-quote";
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
-import { Empty, PageHeading, ServerPrice } from "../../components/ui";
+import { Empty, Packshot, ServerPrice } from "../../components/ui";
 import { ApiError, api, type PreviewValue } from "../../services/api";
 import { loadCart, setCartQty, type CartLine } from "../../services/cart";
 import { loadSession } from "../../services/session";
@@ -13,6 +13,7 @@ export default function CartPage() {
   const [error, setError] = useState("");
   const [loggedIn, setLoggedIn] = useState(false);
 
+  const [quoting, setQuoting] = useState(false);
   const revision = useRef(0);
   async function refresh() {
     const version = ++revision.current;
@@ -22,6 +23,7 @@ export default function CartPage() {
     setLoggedIn(Boolean(session));
     setPreview(null);
     setError("");
+    setQuoting(!!session && next.length > 0);
     if (!session || next.length === 0) return;
     try {
       const value = await api<PreviewValue>("/api/mp/v1/orders/preview", {
@@ -38,6 +40,8 @@ export default function CartPage() {
         setLoggedIn(false);
       }
       setError(cause instanceof Error ? cause.message : "试算失败");
+    } finally {
+      if (version === revision.current) setQuoting(false);
     }
   }
 
@@ -51,41 +55,53 @@ export default function CartPage() {
   }
 
   return (
-    <View className="page">
-      <PageHeading kicker="购物袋" title="核对这一袋" body="库存和应付金额以服务端报价为准。这台设备只暂存商品。" />
-      {lines.length === 0 ? <Empty title="袋子是空的" /> : null}
+    <View className="page retail-page bag-page">
+      <View className="retail-row"><Text className="retail-head">购物袋</Text>
+        <Button className="plain-action" onClick={() => Taro.switchTab({url:"/pages/catalog/index"})}>继续选豆 →</Button>
+      </View>
+      <Text className="retail-sub">{lines.length} 种规格　·　共 {lines.reduce((n,l) => n + l.quantity, 0)} 件</Text>
+      {lines.length === 0 ? <View>
+        <Empty title="购物袋还是空的" />
+        <Button className="btn" onClick={() => Taro.switchTab({ url: "/pages/catalog/index" })}>浏览本季豆单</Button>
+      </View> : null}
       {lines.map((line) => {
         const priced = preview?.lines.find((item) => item.skuId === line.skuId);
         const issue = preview?.issues.find((item) => item.skuId === line.skuId);
         return (
-          <View className="line" key={line.skuId}>
+          <View className="bag-line" key={line.skuId}>
+            <Packshot productKey={line.productId} />
             <View className="line-copy">
               <Text className="line-name">{line.productName}</Text>
-              <Text className="muted">{line.skuName}</Text>
-              {priced ? <ServerPrice text={priced.lineTotalText} /> : <Text className="muted">{loggedIn ? "金额待服务端报价" : "登录后报价"}</Text>}
+              <Text className="retail-sub">{line.skuName}</Text>
+              {priced ? <ServerPrice text={priced.lineTotalText} /> : <Text className="retail-sub">{loggedIn ? "金额待核对" : "登录后报价"}</Text>}
               {issue ? <Text className="warning">{issue.message}</Text> : null}
-            </View>
-            <View className="stepper">
-              <Button className="stepper-btn" onClick={() => change(line.skuId, line.quantity - 1)}>
-                −
-              </Button>
-              <Text className="qty">{line.quantity}</Text>
-              <Button className="stepper-btn" onClick={() => change(line.skuId, Math.min(99, line.quantity + 1))}>
-                +
-              </Button>
+              <View className="retail-row">
+                <View className="stepper">
+                  <Button className="stepper-btn" aria-label="减少一件" disabled={line.quantity <= 1} onClick={() => change(line.skuId, line.quantity - 1)}>−</Button>
+                  <Text className="qty">{line.quantity}</Text>
+                  <Button className="stepper-btn" aria-label="增加一件" disabled={line.quantity >= 99} onClick={() => change(line.skuId, line.quantity + 1)}>+</Button>
+                </View>
+                <Button className="plain-action" onClick={async () => {
+                  const ok = await Taro.showModal({title:"移出购物袋",content:line.productName + " · " + line.skuName,confirmText:"移出"});
+                  if (ok.confirm) change(line.skuId, 0);
+                }}>移出</Button>
+              </View>
             </View>
           </View>
         );
       })}
-      {error ? <Text className="error">{error}</Text> : null}
-      {!loggedIn && lines.length > 0 ? <Text className="hint">登录后确认金额</Text> : null}
-      {preview?.issues.map((issue) => (
-        <Text className="warning" key={issue.skuId}>{issue.message}</Text>
-      ))}
+      {error ? <View className="retail-row"><Text className="error">{error}</Text><Button className="plain-action" onClick={() => void refresh()}>重新报价</Button></View> : null}
+      {preview ? <View className="retail-block">
+        <View className="retail-row"><Text>商品小计</Text><Text>{preview.subtotalText}</Text></View>
+        <View className="retail-row"><Text>运费</Text><Text>{preview.shippingFeeText}</Text></View>
+        <Text className="retail-sub">{preview.shippingNote || "最终金额以结算页报价为准。"}</Text>
+        {preview.issues.filter(issue => !lines.some(line => line.skuId === issue.skuId)).map((issue, i) =>
+          <Text className="warning" key={i}>{issue.message}</Text>)}
+      </View> : null}
       {lines.length > 0 ? (
-        <View className="dock">
+        <View className="dock bag-dock">
           <View>
-            <Text className="muted">应付</Text>
+            <Text className="muted">{quoting ? "报价中…" : loggedIn ? "预计应付" : "登录后报价"}</Text>
             <ServerPrice text={preview?.totalText} />
           </View>
           <Button
@@ -100,10 +116,11 @@ export default function CartPage() {
               Taro.navigateTo({ url: "/pages/checkout/index" });
             }}
           >
-            {!loggedIn ? "登录后结算" : preview?.sellable ? "确认订单" : "暂时不能结算"}
+            {!loggedIn ? "登录后结算" : quoting ? "核对库存中" : preview?.sellable ? "确认订单" : "暂时不能结算"}
           </Button>
         </View>
       ) : null}
     </View>
   );
 }
+

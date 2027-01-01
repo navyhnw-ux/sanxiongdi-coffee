@@ -88,7 +88,7 @@ export default defineConfig<"webpack5">(async (merge) => {
         devServer: {
           host: "127.0.0.1",
           port: 10086,
-          proxy: { "/api/mp/v1": { target: apiBaseUrl } },
+          proxy: { "/api/mp/v1": { target: apiBaseUrl }, "/api/mp/staff/v1": { target: apiBaseUrl } },
         },
       }),
       publicPath: "/",
@@ -120,3 +120,4 @@ export default defineConfig<"webpack5">(async (merge) => {
   }
   return merge({}, baseConfig, prodConfig);
 });
+
