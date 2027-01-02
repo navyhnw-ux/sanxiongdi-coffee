@@ -12,6 +12,7 @@ import {
   COUNTER_PAYMENT_LABEL,
   reconcileUnconfirmedCreate,
   assessBagWeight,
+  netBagGrams,
   bagDifferenceLabel,
   blockNewSale,
   classifyCreateResponse,
@@ -53,6 +54,7 @@ export function TabletCounterDesk({
   const [skuId, setSkuId] = useState(initialSkuId && findMenuSku(initialSkuId) ? initialSkuId : catalog[0]?.mpSkuId ?? "");
   const [quantity, setQuantity] = useState(1);
   const [customerId, setCustomerId] = useState(customers.find((item) => !item.isDemo)?.id ?? "");
+  const [tare, setTare] = useState(0);
   const [reading, setReading] = useState("");
   const [source, setSource] = useState<WeightSource | null>(null);
   const [stable, setStable] = useState(false);
@@ -134,7 +136,7 @@ export function TabletCounterDesk({
     };
   }, [mappings, skuId]);
 
-  const readingGrams = reading.trim() === "" ? null : Number(reading);
+  const readingGrams = netBagGrams(reading, tare);
   const weight = row
     ? assessBagWeight({
         netWeightGrams: row.netWeightGrams,
@@ -160,6 +162,7 @@ export function TabletCounterDesk({
   function selectSku(next: string) {
     if (next === skuId) return;
     setSkuId(next);
+    setTare(0);
     setReading("");
     setStable(false);
     setSource(null);
@@ -179,6 +182,8 @@ export function TabletCounterDesk({
     const connection = new AbortController();
     scaleConnection.current = connection;
     setLink("connecting");
+    setReading("");
+    setTare(0);
     try {
       const port = await serial.requestPort();
       if (connection.signal.aborted) return;
@@ -189,7 +194,12 @@ export function TabletCounterDesk({
         setStable(reading.stable);
         setLink("connected");
         setDevice(reading.stable ? "读数稳定" : "读数未稳定");
-      }, connection.signal);
+      }, connection.signal, () => {
+        if (connection.signal.aborted) return;
+        setStable(false);
+        setReading("");
+        setDevice("读数无效或已归零，请重新称量。");
+      });
       if (connection.signal.aborted) return;
       setStable(false);
       setLink("disconnected");
@@ -277,7 +287,7 @@ export function TabletCounterDesk({
       stable: source === "serial" ? stable : true,
       roleCanWrite: canOperate,
     });
-    if (!plan.ok || !source) {
+    if (!plan.ok || !source || readingGrams == null) {
       setError(plan.ok ? "还没有重量。" : plan.reason);
       return;
     }
@@ -300,7 +310,7 @@ export function TabletCounterDesk({
             productName: plan.quote.productName,
             skuName: plan.quote.skuName,
             quantityBags: plan.quote.quantityBags,
-            readingGrams: Number(reading),
+            readingGrams,
             source,
             lotCode: plan.lot.lotCode,
             clientKey,
@@ -543,13 +553,14 @@ export function TabletCounterDesk({
         </div>
         <p>电子秤 {peripheralLabel(link)}。重量来源：{weightSourceLabel(source)}。{device}</p>
         <label className="flex flex-col gap-1 text-sm">
-          单袋重量（克）
+          {tare ? "单袋毛重（克）" : "单袋重量（克）"}
           <input
             className="border border-border bg-background px-3 tabular-nums"
             inputMode="decimal"
             value={reading}
             onChange={(event) => {
               scaleConnection.current?.abort();
+              if (source === "serial") setTare(0);
               setReading(event.target.value);
               setSource("manual");
               setStable(true);
@@ -559,6 +570,17 @@ export function TabletCounterDesk({
           />
         </label>
         <div className="flex flex-wrap gap-2">
+          <button type="button" className="min-h-11 border border-border px-3"
+            disabled={busy || (!tare && (!stable || !readingGrams))}
+            onClick={() => {
+              setTare(tare ? 0 : readingGrams ?? 0);
+              setReading("");
+              setStable(false);
+              setDevice("请重新称量，切勿在秤上重复去皮。");
+            }}>
+            {tare ? "清除皮重" : "按空容器去皮"}
+          </button>
+          <span className="self-center tabular-nums">皮重 {tare} g · 净重 {readingGrams ?? "—"} g</span>
           {row && <output className="self-center tabular-nums" aria-live="polite">
             {bagDifferenceLabel(row.netWeightGrams, readingGrams)}
           </output>}
@@ -638,6 +660,7 @@ export function TabletCounterDesk({
               setReading("");
               setSource(null);
               setStable(false);
+              setTare(0);
               setReceipt(null);
               setQuantity(1);
             }

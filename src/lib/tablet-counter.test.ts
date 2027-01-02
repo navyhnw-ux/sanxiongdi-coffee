@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findMenuSku } from "@/domain/mp/menu-catalog";
 import {
   assessBagWeight,
+  netBagGrams,
   bagDifferenceLabel,
   blockNewSale,
   classifyCreateResponse,
@@ -253,4 +254,14 @@ it("单袋偏差显示不改变计价和结算容差", () => {
   expect(bagDifferenceLabel(227, 225.8)).toBe("比标称轻 1.2 g");
   expect(bagDifferenceLabel(227, 228.3)).toBe("比标称重 1.3 g");
   expect(bagDifferenceLabel(227, 227.01)).toContain("不足");
+});
+
+it("称重只以去皮后的净重核对规格，拒绝异常毛重和错误皮重", () => {
+  expect(netBagGrams("239.1", 12.1)).toBe(227);
+  expect(netBagGrams("12.1", 12.1)).toBe(0);
+  expect(netBagGrams("10", 12)).toBeNull();
+  expect(netBagGrams("227", -1)).toBeNull();
+  for (const invalid of ["", "2.27e2", "0xe3", "50001", "227g", "227.0001"]) {
+    expect(netBagGrams(invalid, 0)).toBeNull();
+  }
 });
