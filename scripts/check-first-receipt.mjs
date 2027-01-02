@@ -114,7 +114,7 @@ async function run() {
  (select count(*)::int from inventory_documents) docs,
  (select count(*)::int from inventory_movements) movements,
  (select sum(quantity_grams)::int from inventory_movements) grams,
- (select count(*)::int from audit_logs) audits from inventory_balances`);
+ (select count(*)::int from audit_logs) audits from inventory_balances order by location_id`);
     const result = await balances();
     assert.deepEqual(result.rows, [
       {
@@ -126,10 +126,42 @@ async function run() {
         audits: 6,
       },
     ]);
+    // Same lot on two floors. A bad second line must never post the first.
+    await c.query("insert into locations values ('floor1',$1,$2),('outside',$3,$2)", [studio, owner, other]);
+    const split = (locationId, key = "receipt-split") => a.query(
+      "select public.r82_create_goods_receipt($1,$2) as result",
+      [studio, { idempotencyKey: key, action: "draft_and_post", lines: [
+        { greenBeanLotId: "lot", locationId: "loc", quantityGrams: 80, qualityStatus: "pending" },
+        { greenBeanLotId: "lot", locationId, quantityGrams: 20, qualityStatus: "pending" },
+      ] }],
+    );
+    await assert.rejects(split("outside"), /NOT_FOUND/);
+    assert.deepEqual((await balances()).rows, result.rows);
+    const receipt = await split("floor1");
+    const replay = await split("floor1");
+    assert.equal(replay.rows[0].result.documentId, receipt.rows[0].result.documentId);
+    await assert.rejects(split("loc"), /CONFLICT_IDEMPOTENCY_KEY/);
+    const floors = async () => (await c.query(`
+      select b.location_id, b.on_hand_grams, b.pending_qty, sum(m.quantity_grams)::int grams,
+             count(*)::int movements
+        from inventory_balances b join inventory_movements m
+          using(studio_id,owner_id,green_bean_lot_id,location_id)
+       group by b.location_id,b.on_hand_grams,b.pending_qty order by b.location_id
+    `)).rows;
+    const expected = [
+      { location_id: "floor1", on_hand_grams: 20, pending_qty: 20, grams: 20, movements: 1 },
+      { location_id: "loc", on_hand_grams: 480, pending_qty: 480, grams: 480, movements: 4 },
+    ];
+    assert.deepEqual(await floors(), expected);
+    const snapshot = (await balances()).rows;
+    assert.equal(snapshot.length, 2);
+    assert.equal(snapshot[0].docs, 4);
+    assert.equal(snapshot[0].audits, 8);
     await c.query(between(rpc, "create or replace function private.r82_lock_balance(", "create or replace function private.r82_apply_green_mutation("));
     assert.equal(await definition(), original);
-    assert.deepEqual((await balances()).rows, result.rows);
-    console.log("PASS including rollback", result.rows);
+    assert.deepEqual((await balances()).rows, snapshot);
+    assert.deepEqual(await floors(), expected);
+    console.log("PASS including rollback", expected);
   } finally {
     await Promise.all(clients.map((c) => c.end()));
     await admin.query("drop database " + db);
