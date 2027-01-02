@@ -43,6 +43,9 @@ function applyMpCors(response: NextResponse): NextResponse {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Stripe validates the signed raw request in its Node route. Never redirect it to login.
+  if (pathname === "/api/webhooks/stripe" && request.method === "POST") return NextResponse.next();
+
   // 小程序只走自有会话，不走工作室成员登录。
   if (isMiniProgramBffPath(pathname)) {
     if (request.method === "OPTIONS") {

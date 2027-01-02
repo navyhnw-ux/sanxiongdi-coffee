@@ -28,7 +28,10 @@ async function handleMembership(expectedStudio?: string) {
   if (error?.code === "42501") return jsonError("FORBIDDEN", "当前账号没有此工作室的操作权限。", 403);
   if (error?.code === "23514") return jsonError("TRIAL_UNAVAILABLE", "该工作室当前无法开启试用。", 409);
   if (error || data?.studioId !== active.studioId) return jsonError("MEMBERSHIP_UNAVAILABLE", "暂时无法读取会员信息，请重试。", 503);
-  const response = jsonOk(data);
+  // Skip the extra client-side status request when the channel is not configured.
+  const stripeManagement = active.role === "owner" && process.env.STRIPE_BILLING_ENABLED === "1" &&
+    Boolean((await import("@/services/billing/stripe-billing")).stripeConfig());
+  const response = jsonOk({ ...data, stripeManagement });
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

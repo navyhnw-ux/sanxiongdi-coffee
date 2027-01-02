@@ -34,7 +34,7 @@ it("returns a non-cacheable disabled status in production even if configured", a
   mocks.rpc.mockResolvedValue({ data: true });
   const result = await GET(new Request(endpoint));
   expect(result.headers.get("cache-control")).toBe("private, no-store");
-  expect(await result.json()).toEqual({ ok: true, value: { sandboxEnabled: false, hasMore: false, invoices: [] } });
+  expect(await result.json()).toEqual({ ok: true, value: { sandboxEnabled: false, hasMore: false, invoices: [], stripeEvents: null } });
   expect(mocks.list).not.toHaveBeenCalled();
 });
 
@@ -44,4 +44,12 @@ it("loads only one page from the server-configured test ledger", async () => {
   const result = await GET(new Request(endpoint + "?offset=50&path=/other"));
   expect(mocks.list).toHaveBeenCalledWith("/tmp/fixture-ledger", 50);
   expect((await result.json()).value.sandboxEnabled).toBe(true);
+});
+
+it("shows Stripe reconciliation events only after platform permission", async () => {
+  const event = { id: "evt_fixture", outcome: "review" };
+  mocks.rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: [event] });
+  mocks.list.mockReturnValue({ hasMore: false, invoices: [] });
+  expect((await (await GET(new Request(endpoint))).json()).value.stripeEvents).toEqual([event]);
+  expect(mocks.rpc).toHaveBeenNthCalledWith(2, "platform_stripe_events_v12");
 });
