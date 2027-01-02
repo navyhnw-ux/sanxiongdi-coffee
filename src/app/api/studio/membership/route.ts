@@ -17,6 +17,10 @@ async function handleMembership(expectedStudio?: string) {
   if (expectedStudio && expectedStudio !== active.studioId) {
     return jsonError("STUDIO_CHANGED", "当前工作室已切换，请刷新后重试。", 409);
   }
+  // The RPC checks ownership again after acquiring the studio lock.
+  if (expectedStudio && active.role !== "owner") {
+    return jsonError("FORBIDDEN", "仅工作室老板可以开启试用。", 403);
+  }
   const { data, error } = await supabase.rpc(
     expectedStudio ? "studio_trial_start_v1" : "studio_membership_v1",
     { p_studio_id: active.studioId },
