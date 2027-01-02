@@ -11,6 +11,5 @@ export async function POST(
   return studioApi(async (db, ownerId) => {
     const { id } = await ctx.params;
     return jsonResult(publishRecipeVersion(db, id, ownerId));
-
-  });
+  }, { requireRecipeEdit: true });
 }
