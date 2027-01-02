@@ -29,6 +29,7 @@ beforeEach(() => {
   config.mockReturnValue({ webhook: secret, account: "acct_Test", live: false });
   client.mockReturnValue({ webhooks: stripe.webhooks, accounts: { retrieve: account } });
   account.mockResolvedValue({ id: "acct_Test" });
+  relay.mockResolvedValue({ outcome: "pending" });
   observe.mockResolvedValue({ studio: "s", buyer: "b", evidence: { status: "pending" } });
 });
 it("rejects modified bodies, wrong modes and wrong connected accounts before provider access", async () => {
@@ -52,4 +53,9 @@ it("allows delivery retry on durable write failure without returning private err
   expect(await failed.text()).toBe("");
   expect((await POST(webhook())).status).toBe(204);
   expect(observe).toHaveBeenCalledTimes(2);
+});
+it("retries an unbound charge but acknowledges a persisted duplicate", async () => {
+  relay.mockResolvedValueOnce({ outcome: "unbound" }).mockResolvedValueOnce({ outcome: "duplicate" });
+  expect((await POST(webhook())).status).toBe(503);
+  expect((await POST(webhook())).status).toBe(204);
 });

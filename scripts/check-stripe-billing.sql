@@ -58,7 +58,13 @@ begin
   payload:=payload||jsonb_build_object('eventId','evt_Renewal','invoiceId','in_Next','observedAt',start_at+interval '2 seconds',
     'endsAt',paid_until+interval '1 month');
   if public.stripe_billing_v12('event',a,u,payload)->>'outcome' is distinct from 'paid' then raise exception 'Renewal failed'; end if;
+  report:=public.stripe_billing_v12('event',a,u,payload||jsonb_build_object('eventId','evt_LateRefund',
+    'invoiceId','in_Fixture','status','stale','observedAt',null,'eventType','charge.refunded','amountPaid',null,'currency',null,'endsAt',null));
+  if report->>'outcome' is distinct from 'stale' then raise exception 'Historical refund was not recorded for review'; end if;
   reset role;
+  if not exists(select from private.stripe_bindings where studio_id=a and invoice_id='in_Next' and status='paid') or
+    not exists(select from private.stripe_events where studio_id=a and id='evt_LateRefund' and invoice_id='in_Fixture' and outcome='stale')
+    then raise exception 'Late refund changed the new invoice or lost its original reference'; end if;
   if not exists(select from private.studio_access_grants where studio_id=a and plan='professional' and ends_at=paid_until+interval '1 month') then
     raise exception 'Incorrect renewal expiry';
   end if;
@@ -69,7 +75,7 @@ begin
   if (select status from private.studio_membership_effective(a)) is distinct from 'expired' then raise exception 'Refund did not expire entitlement'; end if;
   if exists(select from private.studio_access_grants where studio_id=other_studio) then raise exception 'Cross-studio grant'; end if;
   if exists(select from private.stripe_events where studio_id=a group by id having count(*)>1) then raise exception 'Double recorded'; end if;
-  if (select count(*) from private.stripe_events where studio_id=a)<>5 then raise exception 'Unexpected event count'; end if;
+  if (select count(*) from private.stripe_events where studio_id=a)<>6 then raise exception 'Unexpected event count'; end if;
   raise notice 'PASS Stripe permission, binding, dual-channel exclusion, pending, paid, replay, reordering, renewal and refund';
 end $$;
 rollback;

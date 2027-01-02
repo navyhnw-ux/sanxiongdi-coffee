@@ -24,11 +24,11 @@ Stripe SDK 23.4.0 用于服务端 Checkout、Billing Portal、价格与发票核
 - 支付宝沿用 charge.query 和 purchase.consult。仅在独立 Preview 受控核验。查询无权益时不自动预绑定或锁定 Stripe。已有预绑定的时长包才可按验证结果同步。未开放新购。服务端 NOWPAY_VERIFIER_KEY 与隔离工作函数 NOWPAY_VERIFIER_KEY_SHA256 应对应，发布既有函数前先核对配置。
 - 依赖 #42 原迁移 commercial_member_limits → commercial_operations → stripe_billing。按远端迁移名和内容核对，禁止重跑。第一项涉及既有套餐配置和成员上限，须先对比现有值。生产仍需备份、隔离恢复、全库差异检查与审批。本次未在生产应用迁移。
 - 首选 STRIPE_CHECKOUT_PAUSED=1 停止新建结账，保留已订阅客户的取消入口、回调和对账。Stripe 已发出的未过期 Session 需在商户后台逐笔核对和关闭。保留账本与权益表，核对所有待处理事件后再回退应用版本。不可回滚到丢失 Webhook 的部署而放任续费继续。
-- 对账以发票、扣款及退款明细为准。部分退款、争议、所有权改变及手工授权冲突需要运营核对，不能按事件条数合计收入。
+- 对账以发票、扣款及退款明细为准。部分退款、争议、所有权改变及手工授权冲突需要运营核对，不能按事件条数合计收入。跨账期退款与争议按原发票进入平台的旧状态记录，不覆盖最新已付账期。
 
 ## 验证记录
 
-本次在 Supabase Staging 核对三项迁移已存在，普通 authenticated 无权调用写入 RPC。运行 scripts/check-stripe-billing.sql，在同一事务创建隔离账号与工作室、核对双向渠道排斥、重放、过期观察、续期、退款和租户隔离，再回滚。复查测试客户绑定及五个事件均无残留。数据为合成事件，数据库为托管 PostgreSQL。自动化另覆盖签名篡改、工作室切换、跨来源请求、未确认自动续费、价格和产品不匹配、Portal 模式、停购后取消、写入失败重试。商户 Test Mode、真实支付及生产数据库均未执行。
+本次在 Supabase Staging 核对三项迁移已存在，普通 authenticated 无权调用写入 RPC。运行 scripts/check-stripe-billing.sql，在同一事务创建隔离账号与工作室、核对双向渠道排斥、重放、过期观察、续期、退款和租户隔离，再回滚。复查测试客户绑定及六个事件均无残留。数据为合成事件，数据库为托管 PostgreSQL。自动化另覆盖签名篡改、工作室切换、跨来源请求、未确认自动续费、价格和产品不匹配、Portal 模式、停购后取消、写入失败重试。商户 Test Mode、真实支付及生产数据库均未执行。
 
 - [Stripe Checkout](https://docs.stripe.com/payments/checkout/build-subscriptions)
 - [Webhook 签名](https://docs.stripe.com/webhooks/signature)

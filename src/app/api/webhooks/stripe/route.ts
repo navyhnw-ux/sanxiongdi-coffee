@@ -26,9 +26,15 @@ export async function POST(request: Request) {
     const account = await stripe.accounts.retrieve(null);
     if (account.id !== config.account) return new Response(null, { status: 503 });
     const subscription = await eventSubscription(stripe, event);
-    if (!subscription) return new Response(null, { status: 204 });
-    const snapshot = await observeSubscription(stripe, config, subscription, event);
-    if (snapshot) await stripeRelay(config, "event", snapshot.studio, snapshot.buyer, snapshot.evidence);
+    if (!subscription?.subscriptionId) return new Response(null, { status: 204 });
+    const snapshot = await observeSubscription(stripe, config, subscription.subscriptionId, event, subscription.invoiceId);
+    if (snapshot) {
+      const result = await stripeRelay<{ outcome: string }>(config, "event", snapshot.studio, snapshot.buyer, snapshot.evidence);
+      // An unbound observation was not persisted. Ask Stripe to retry instead of silently losing it.
+      if (!["paid","reversed","pending","failed","ended","review","stale","duplicate"].includes(result?.outcome)) {
+        return new Response(null, { status: 503 });
+      }
+    }
     return new Response(null, { status: 204 });
   } catch {
     // Stripe retries a non-2xx. Never emit credentials or raw payment payloads.

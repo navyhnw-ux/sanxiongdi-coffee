@@ -5,9 +5,14 @@ const subscriptionEvents = new Set(["customer.subscription.created", "customer.s
 const invoiceEvents = new Set(["invoice.paid", "invoice.payment_failed"]);
 
 export async function eventSubscription(stripe: Stripe, event: Stripe.Event) {
-  if (subscriptionEvents.has(event.type)) return (event.data.object as Stripe.Subscription).id;
-  if (invoiceEvents.has(event.type)) return idOf((event.data.object as Stripe.Invoice).parent?.subscription_details?.subscription);
-  if (event.type === "checkout.session.completed") return idOf(event.data.object.subscription);
+  if (subscriptionEvents.has(event.type)) return { subscriptionId: (event.data.object as Stripe.Subscription).id };
+  if (invoiceEvents.has(event.type)) {
+    const invoice = event.data.object as Stripe.Invoice;
+    return { subscriptionId: idOf(invoice.parent?.subscription_details?.subscription), invoiceId: invoice.id };
+  }
+  if (event.type === "checkout.session.completed") {
+    return { subscriptionId: idOf(event.data.object.subscription), invoiceId: idOf(event.data.object.invoice) };
+  }
   if (event.type !== "charge.refunded" && event.type !== "charge.dispute.created") return;
   const intent = idOf(event.data.object.payment_intent);
   if (!intent) return;
@@ -17,10 +22,10 @@ export async function eventSubscription(stripe: Stripe, event: Stripe.Event) {
   const invoiceId = idOf(payments.data[0].invoice);
   if (!invoiceId) return;
   const invoice = await stripe.invoices.retrieve(invoiceId);
-  return idOf(invoice.parent?.subscription_details?.subscription);
+  return { subscriptionId: idOf(invoice.parent?.subscription_details?.subscription), invoiceId };
 }
 
-export async function observeSubscription(stripe: Stripe, config: StripeConfig, subscriptionId: string, event: Stripe.Event) {
+export async function observeSubscription(stripe: Stripe, config: StripeConfig, subscriptionId: string, event: Stripe.Event, sourceInvoice?: string) {
   // Re-read provider state for every delivery, including deleted/old events.
   // The observation time is captured before the first read. The database orders overlapping reads.
   const observedAt = new Date().toISOString();
@@ -37,6 +42,11 @@ export async function observeSubscription(stripe: Stripe, config: StripeConfig, 
     subscriptionId, customerId, priceId: item?.price.id, plan: offer?.plan, invoiceId,
     renews: !subscription.cancel_at_period_end && subscription.cancel_at === null,
     status: "review", endsAt: null as string | null, amountPaid: null as number | null, currency: null as string | null };
+  if (sourceInvoice && sourceInvoice !== invoiceId) {
+    // The existing RPC records observations with no current timestamp as stale.
+    // Keep the original invoice for reconciliation without replacing a newer paid period.
+    return { studio, buyer, evidence: { ...evidence, invoiceId: sourceInvoice, observedAt: null, status: "stale" } };
+  }
   if (!offer || !item || item.quantity !== 1 || !matchesPrice(item.price, offer, config.live) ||
       subscription.livemode !== config.live || subscription.collection_method !== "charge_automatically") {
     return { studio, buyer, evidence };
@@ -69,7 +79,7 @@ export async function observeSubscription(stripe: Stripe, config: StripeConfig, 
   const payment = paid.data[0].payment;
   const intent = payment.payment_intent;
   const charge = intent && typeof intent === "object" ? intent.latest_charge : payment.charge;
-  if (!charge || typeof charge !== "object" || charge.currency !== "cny" || idOf(charge.customer) !== customerId ||
+  if (!charge || typeof charge !== "object" || charge.livemode !== config.live || charge.currency !== "cny" || idOf(charge.customer) !== customerId ||
       charge.payment_method_details?.type !== "card" || !charge.paid || !charge.captured ||
       charge.amount_captured !== offer.amount) return { studio, buyer, evidence };
   if (charge.amount_refunded > 0 || charge.disputed) return { studio, buyer, evidence: { ...evidence, status: "reversed" } };

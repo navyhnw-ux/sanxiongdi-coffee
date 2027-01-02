@@ -20,7 +20,7 @@ function provider() {
     amount_paid: 9900, parent: { subscription_details: { subscription: "sub_Fixture" } },
     lines: { data: [{ amount: 9900, quantity: 1, period: { end: periodEnd },
       pricing: { price_details: { price: price.id } }, parent: { subscription_item_details: { proration: false } } }] } };
-  const charge = { paid: true, captured: true, currency: "cny", customer: "cus_Fixture", amount_captured: 9900,
+  const charge = { livemode: false, paid: true, captured: true, currency: "cny", customer: "cus_Fixture", amount_captured: 9900,
     payment_method_details: { type: "card" }, amount_refunded: 0, disputed: false };
   const payment = { amount_paid: 9900, invoice: invoice.id, payment: { payment_intent: { latest_charge: charge } } };
   const stripe = {
@@ -74,7 +74,17 @@ describe("Stripe paid entitlement observations", () => {
     subscription.status = "canceled";
     expect((await observeSubscription(client, config, "sub_Fixture", event))?.evidence).toMatchObject({ status: "ended", renews: false });
     const refund = { type: "charge.refunded", data: { object: { payment_intent: "pi_Fixture" } } } as Stripe.Event;
-    expect(await eventSubscription(client, refund)).toBe("sub_Fixture");
+    expect(await eventSubscription(client, refund)).toEqual({ subscriptionId: "sub_Fixture", invoiceId: "in_Fixture" });
+  });
+
+  it.each(["charge.refunded", "charge.dispute.created"])("retains the original invoice for a late %s", async type => {
+    const { client, subscription, stripe } = provider();
+    const incoming = { type, id: "evt_Historical", data: { object: { payment_intent: "pi_Fixture" } } } as Stripe.Event;
+    const target = await eventSubscription(client, incoming);
+    subscription.latest_invoice = "in_Renewal";
+    const record = await observeSubscription(client, config, target!.subscriptionId!, incoming, target!.invoiceId);
+    expect(record?.evidence).toMatchObject({ invoiceId: "in_Fixture", status: "stale", observedAt: null, endsAt: null, amountPaid: null });
+    expect(stripe.invoices.retrieve).not.toHaveBeenCalledWith("in_Renewal");
   });
 
   it("verifies an SDK-signed unmodified raw payload and rejects changes", () => {
