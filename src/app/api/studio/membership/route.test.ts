@@ -20,7 +20,7 @@ const host = "https://preview.example.test";
 beforeEach(() => {
   vi.resetAllMocks();
   backend.getUser.mockResolvedValue({ data: { user: { id: "user", email_confirmed_at: "confirmed" } } });
-  backend.resolve.mockResolvedValue({ ok: true, studioId });
+  backend.resolve.mockResolvedValue({ ok: true, studioId, role: "owner" });
 });
 
 function trial(target: string, origin = host) {
@@ -58,4 +58,21 @@ it("discards even successful responses for a different studio", async () => {
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain(otherStudio);
   }
+});
+
+it.each(["manager", "roaster", "viewer", undefined])("blocks trial start before RPC for role %s", async role => {
+  backend.resolve.mockResolvedValue({ ok: true, studioId, role });
+  expect((await trial(studioId)).status).toBe(403);
+  expect(backend.rpc).not.toHaveBeenCalled();
+});
+
+it("rechecks ownership on trial replay but keeps membership reads available", async () => {
+  backend.rpc.mockResolvedValue({ data: { studioId, status: "trial" } });
+  expect((await trial(studioId)).status).toBe(200);
+  backend.resolve.mockResolvedValue({ ok: true, studioId, role: "manager" });
+  expect((await trial(studioId)).status).toBe(403);
+  const snapshot = await GET();
+  expect(snapshot.status).toBe(200);
+  expect(snapshot.headers.get("cache-control")).toContain("no-store");
+  expect(backend.rpc.mock.calls.map(([name]) => name)).toEqual(["studio_trial_start_v1", "studio_membership_v1"]);
 });

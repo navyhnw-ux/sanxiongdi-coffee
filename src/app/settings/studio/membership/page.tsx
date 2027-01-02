@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { StripeSubscription } from "@/components/billing/stripe-subscription";
 import Link from "next/link";
 import { useStudioMembership } from "@/components/layout/studio-membership-context";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { ROLE_LABEL } from "@/lib/studio-roles";
 
 const PLAN_LABEL: Record<StudioMembership["plan"], string> = {
   free: "免费版",
+  lite: "Lite 个人版",
   professional: "专业版",
   business: "商业版",
 };
@@ -143,6 +145,7 @@ export default function StudioMembershipPage() {
             <p className="text-sm text-text-secondary">员工操作仍按各自的工作室角色授权。</p>
           </section>
 
+          {membership.role === "owner" && membership.stripeManagement && <StripeSubscription key={membership.studioId} studio={membership.studioId} />}
           <section className="space-y-3 border-t border-border pt-4" aria-labelledby="membership-upgrade">
             <h2 id="membership-upgrade" className="font-semibold">试用与升级</h2>
             {membership.role === "owner" ? (
@@ -154,7 +157,7 @@ export default function StudioMembershipPage() {
             ) : (
               <p className="text-sm text-text-secondary">试用和套餐变更由工作室老板办理。</p>
             )}
-            <section className="rounded-lg border border-border bg-bg-elevated p-4 space-y-2"><h3 className="font-medium">四档会员套餐</h3><p className="text-sm text-text-secondary">Free / Lite / Pro / Business。可查看计划权益及选择套餐，在线支付尚在独立验收，当前工作室已生效的权限不会改变。</p><Link href="/pricing" className="inline-flex rounded-md border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted">查看套餐与购买入口</Link></section>
+            <section className="rounded-lg border border-border bg-bg-elevated p-4 space-y-2"><h3 className="font-medium">四档会员套餐</h3><p className="text-sm text-text-secondary">Free / Lite / Pro / Business。按月或按年选择套餐。银行卡订阅可在这里取消自动续费，支付宝时长包到期后不自动扣款。</p><Link href="/pricing" className="inline-flex rounded-md border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted">查看套餐与购买入口</Link></section>
             <Button variant="outline" disabled={pending} onClick={() => {
               setError("");
               setMessage("");

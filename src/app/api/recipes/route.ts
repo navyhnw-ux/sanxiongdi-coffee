@@ -54,6 +54,5 @@ export async function POST(req: Request) {
       isDemo: body.isDemo,
     }, ownerId);
     return jsonResult(result, 201);
-
-  });
+  }, { requireRecipeEdit: true });
 }

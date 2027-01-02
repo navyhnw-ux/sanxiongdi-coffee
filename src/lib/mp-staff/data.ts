@@ -85,6 +85,11 @@ export async function readGreen(client: SupabaseClient, studioId: string) {
   }).sort((a, b) => (b.receivedDate ?? "").localeCompare(a.receivedDate ?? "") || a.code.localeCompare(b.code));
 }
 
+export async function readBulkGrams(client: SupabaseClient, studioId: string) {
+  const lots = await rows<Pick<RoastLot, "on_hand_grams">>(client, studioId, "roasted_lots", "id,on_hand_grams");
+  return lots.reduce((total, lot) => total + lot.on_hand_grams, 0);
+}
+
 export async function readRoasted(client: SupabaseClient, studioId: string) {
   const [lots, batches, finished, skus] = await Promise.all([
     rows<RoastLot>(client, studioId, "roasted_lots", "id,roast_batch_id,lot_code,quality_status,on_hand_grams,created_at"),

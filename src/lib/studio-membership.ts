@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StudioRole } from "./studio-roles";
 
-export type StudioPlan = "free" | "professional" | "business";
+export type StudioPlan = "free" | "lite" | "professional" | "business";
 export type StudioCapability = "coreWrite" | "counter" | "storefront" | "historyRead" | "basicExport";
 
 export type StudioMembership = {
@@ -11,6 +11,7 @@ export type StudioMembership = {
   plan: StudioPlan;
   status: "free" | "trial" | "active" | "internal" | "expired";
   endsAt: string | null;
+  stripeManagement?: boolean;
   trialAvailable: boolean;
   trialDays: number;
   capabilities: Record<StudioCapability, boolean>;

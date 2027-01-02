@@ -28,6 +28,7 @@ import {
 import {
   createPreRoastBlendPlan,
   runPackagingProduction,
+  resolveRoastedLotUnitCostPerGramMinor,
   runPostRoastBlend,
 } from "./production-service";
 
@@ -264,4 +265,26 @@ describe("recipe + packaging integration", () => {
       plan.value.inputs.reduce((s, i) => s + (i.quantityGrams ?? 0), 0),
     ).toBe(5000);
   });
+});
+
+it("同一批次跨仓领料按仓位计算成本，缺行、重复行或币种不明时停止推算", () => {
+  const { db, roastedLotId } = seedRoastedLot();
+  const lot = db.prepare("SELECT * FROM roasted_lots WHERE id=?").get(roastedLotId) as Record<string, unknown>;
+  const cost = () => resolveRoastedLotUnitCostPerGramMinor(db, lot, String(lot.owner_id));
+  const doc = (db.prepare("SELECT issue_document_id AS id FROM roast_batch_inputs WHERE roast_batch_id=?")
+    .get(String(lot.roast_batch_id)) as { id: string }).id;
+  db.prepare("UPDATE inventory_document_lines SET unit_cost_per_gram_minor=3 WHERE document_id=?").run(doc);
+  expect(cost()).toBe(4); // 5000 × 3 / 4200
+  db.prepare("INSERT INTO locations(id,owner_id,code,name,created_at) VALUES ('upstairs',?,'2F','二楼',?)")
+    .run(String(lot.owner_id), new Date().toISOString());
+  db.prepare(`INSERT INTO inventory_document_lines
+    SELECT 'extra',document_id,2,green_bean_lot_id,'upstairs',1000,quality_status,9,'CNY'
+    FROM inventory_document_lines WHERE document_id=?`).run(doc);
+  expect(cost()).toBe(4);
+  db.prepare("UPDATE inventory_document_lines SET currency_code='USD' WHERE document_id=? AND line_no=1").run(doc);
+  expect(cost()).toBeNull();
+  db.prepare("UPDATE inventory_document_lines SET currency_code='CNY',location_id='upstairs' WHERE document_id=?").run(doc);
+  expect(cost()).toBeNull();
+  db.prepare("UPDATE roast_batch_inputs SET location_id='upstairs' WHERE issue_document_id=?").run(doc);
+  expect(cost()).toBeNull();
 });

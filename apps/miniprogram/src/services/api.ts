@@ -1,6 +1,6 @@
 import Taro from "@tarojs/taro";
 import { explainFailure } from "../domain/failure";
-import { clearSession, loadSession, saveSession, type MpSession } from "./session";
+import { clearSession, isConsumerSession, loadSession, saveSession, type MpSession } from "./session";
 import { currentStorefront, storefrontPath } from "./storefront";
 
 export type Availability = "in_stock" | "out_of_stock";
@@ -128,42 +128,66 @@ function apiBase(): string {
   return TARO_APP_API_BASE.replace(/\/$/, "");
 }
 
-const pendingRefreshes = new Map<string, Promise<boolean>>();
+const pendingRefreshes = new Map<string, Promise<void>>();
 
-async function rotateSession(current: MpSession, storefront: string | null): Promise<boolean> {
-  try {
-    const response = await Taro.request({
-      url: `${apiBase()}${storefrontPath("/api/mp/v1/auth/refresh", storefront)}`,
-      method: "POST",
-      data: { refreshToken: current.refreshToken },
-      header: { "content-type": "application/json" },
-    });
-    const body = response.data as { ok?: boolean; value?: MpSession } | null;
-    if (loadSession(storefront)?.session !== current.session) return false;
-    if (response.statusCode === 401) {
-      clearSession(storefront);
-      return false;
-    }
-    if (response.statusCode >= 400 || !body?.ok || !body.value ||
-        body.value.account?.id !== current.account.id) return false;
-    saveSession(body.value, storefront);
-    return true;
-  } catch {
-    return false;
+function requestFailure(cause: unknown): ApiError {
+  const text = cause instanceof Error
+    ? cause.message
+    : cause && typeof cause === "object" && "errMsg" in cause && typeof cause.errMsg === "string"
+      ? cause.errMsg
+      : "";
+  const code = /timeout/i.test(text) ? "TIMEOUT" : "NETWORK";
+  return new ApiError(code, explainFailure(code).message);
+}
+
+function assertContext(storefront: string | null, session?: MpSession | null): void {
+  if (storefront !== currentStorefront()) {
+    throw new ApiError("STOREFRONT_CHANGED", "当前店铺已切换，请返回豆单后重试。");
+  }
+  if (session && loadSession(storefront)?.account.id !== session.account.id) {
+    throw new ApiError("SESSION_EXPIRED", "登录账号已变更，请重新确认。");
   }
 }
 
-function refreshSession(sent: MpSession, storefront: string | null): Promise<boolean> {
-  const current = loadSession(storefront);
-  if (!current || current.account.id !== sent.account.id || !current.refreshToken) {
-    return Promise.resolve(false);
+async function rotateSession(current: MpSession, storefront: string | null): Promise<void> {
+  const response = await Taro.request({
+    url: `${apiBase()}${storefrontPath("/api/mp/v1/auth/refresh", storefront)}`,
+    method: "POST",
+    data: { refreshToken: current.refreshToken },
+    header: { "content-type": "application/json" },
+    timeout: 8000,
+  }).catch((cause: unknown) => { throw requestFailure(cause); });
+  const body = response.data as { ok?: boolean; value?: MpSession } | null;
+  // The original shop owns this rotation, even if its page is now hidden.
+  if (loadSession(storefront)?.session !== current.session) return;
+  if (response.statusCode === 401) {
+    clearSession(storefront);
+    throw new ApiError("SESSION_EXPIRED", explainFailure("SESSION_EXPIRED").message);
   }
-  if (current.session !== sent.session) return Promise.resolve(true);
-  const pending = pendingRefreshes.get(current.session);
-  if (pending) return pending;
-  const rotation = rotateSession(current, storefront).finally(() => pendingRefreshes.delete(current.session));
-  pendingRefreshes.set(current.session, rotation);
-  return rotation;
+  if (response.statusCode !== 200 || !body?.ok || !isConsumerSession(body.value) ||
+      body.value.account.id !== current.account.id || body.value.account.preview !== current.account.preview) {
+    throw new ApiError("SERVICE_UNAVAILABLE", "登录状态暂时无法恢复，请稍后重试。");
+  }
+  saveSession(body.value, storefront);
+}
+
+async function refreshSession(sent: MpSession, storefront: string | null): Promise<MpSession> {
+  assertContext(storefront, sent);
+  const key = `${storefront ?? ""}:${sent.session}`;
+  if (loadSession(storefront)?.session === sent.session) {
+    let pending = pendingRefreshes.get(key);
+    if (!pending) {
+      pending = rotateSession(sent, storefront).finally(() => pendingRefreshes.delete(key));
+      pendingRefreshes.set(key, pending);
+    }
+    await pending;
+  }
+  assertContext(storefront, sent);
+  const next = loadSession(storefront);
+  if (!next || next.session === sent.session) {
+    throw new ApiError("SESSION_EXPIRED", explainFailure("SESSION_EXPIRED").message);
+  }
+  return next;
 }
 
 export async function api<T>(
@@ -180,7 +204,13 @@ export async function api<T>(
   const activeStorefront = currentStorefront();
   const storefront = options.storefront === undefined ? activeStorefront : options.storefront;
   const headers: Record<string, string> = { "content-type": "application/json" };
-  const session = options.auth === false ? null : loadSession(storefront);
+  let session = options.auth === false ? null : loadSession(storefront);
+  let rotated = false;
+  if (session && !options.retried && Date.parse(session.expiresAt) <= Date.now()) {
+    session = await refreshSession(session, storefront);
+    assertContext(activeStorefront, session);
+    rotated = true;
+  }
   if (session) headers.authorization = `Bearer ${session.session}`;
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   let response: Taro.request.SuccessCallbackResult<unknown>;
@@ -193,33 +223,24 @@ export async function api<T>(
       timeout: 8000,
     });
   } catch (cause) {
-    const text = cause instanceof Error
-      ? cause.message
-      : cause && typeof cause === "object" && "errMsg" in cause && typeof cause.errMsg === "string"
-        ? cause.errMsg
-        : "";
-    const code = /timeout/i.test(text) ? "TIMEOUT" : "NETWORK";
-    throw new ApiError(code, explainFailure(code).message);
+    throw requestFailure(cause);
   }
-  if (activeStorefront !== currentStorefront()) {
-    throw new ApiError("STOREFRONT_CHANGED", "当前店铺已切换，请返回豆单后重试。");
-  }
+  assertContext(activeStorefront, session);
   const body = response.data as { ok?: boolean; value?: T; error?: ErrorBody } | null;
   if (response.statusCode === 503) {
     const code = body?.error?.code ?? "SERVICE_UNAVAILABLE";
     throw new ApiError(code, explainFailure(code, body?.error?.message).message, body?.error?.details);
   }
-  if (
-    !options.retried &&
-    session &&
-    (body?.error?.code === "SESSION_EXPIRED" || response.statusCode === 401)
-  ) {
-    const refreshed = await refreshSession(session, storefront);
-    if (refreshed && activeStorefront === currentStorefront() && loadSession(storefront)?.account.id === session.account.id) {
+  if (session && (body?.error?.code === "SESSION_EXPIRED" || response.statusCode === 401)) {
+    if (!options.retried && !rotated) {
+      await refreshSession(session, storefront);
+      assertContext(activeStorefront, session);
       return api<T>(path, { ...options, retried: true });
     }
+    if (loadSession(storefront)?.session === session.session) clearSession(storefront);
+    throw new ApiError("SESSION_EXPIRED", explainFailure("SESSION_EXPIRED").message);
   }
-  if (!body?.ok || body.value === undefined) {
+  if (response.statusCode < 200 || response.statusCode >= 300 || !body?.ok || body.value === undefined) {
     const code = body?.error?.code ?? "REQUEST_FAILED";
     throw new ApiError(code, explainFailure(code, body?.error?.message).message, body?.error?.details);
   }

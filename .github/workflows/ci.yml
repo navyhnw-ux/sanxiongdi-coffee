@@ -54,6 +54,9 @@ jobs:
       - name: Mini-program release guard tests
         run: npm run test:release --prefix apps/miniprogram
 
+      - name: Validate WeChat artifact guard fixtures
+        run: node --test scripts/verify-wechat-artifact.mjs
+
       - name: Build mini-program H5 preview
         run: npm run build:h5 --prefix apps/miniprogram
         env:
