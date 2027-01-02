@@ -2,20 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => ({
   authenticateStaff: vi.fn(), staffStudio: vi.fn(), staffWorkspaces: vi.fn(),
-  readGreen: vi.fn(), readRoasted: vi.fn(), readRecipes: vi.fn(), readVersion: vi.fn(),
+  readBulkGrams: vi.fn(), readGreen: vi.fn(), readRoasted: vi.fn(), readRecipes: vi.fn(), readVersion: vi.fn(),
   planVersion: vi.fn(), readReceipts: vi.fn(), rpc: vi.fn(), capability: vi.fn(),
-  from: vi.fn(), dbRpc: vi.fn(), dataOwner: vi.fn(), signIn: vi.fn(), signUp: vi.fn(), verifyOtp: vi.fn(), resend: vi.fn(), signOut: vi.fn(), resetPassword: vi.fn(),
+  from: vi.fn(), dbRpc: vi.fn(), dataOwner: vi.fn(), signInWithOtp: vi.fn(), signIn: vi.fn(), signUp: vi.fn(), verifyOtp: vi.fn(), resend: vi.fn(), signOut: vi.fn(), resetPassword: vi.fn(),
   receiptOptions: vi.fn(), roastTasks: vi.fn(), production: vi.fn(),
 }));
 vi.mock("@/lib/mp-staff/auth", async importOriginal => {
   const actual = await importOriginal<typeof import("@/lib/mp-staff/auth")>();
   return { ...actual, authenticateStaff: fake.authenticateStaff, staffStudio: fake.staffStudio,
     staffWorkspaces: fake.staffWorkspaces, staffDataOwner: fake.dataOwner,
-    staffClient: () => ({ auth: { signInWithPassword: fake.signIn, signUp: fake.signUp, verifyOtp: fake.verifyOtp, resend: fake.resend, signOut: fake.signOut, resetPasswordForEmail: fake.resetPassword } }) };
+    staffClient: () => ({ auth: { signInWithOtp: fake.signInWithOtp, signInWithPassword: fake.signIn, signUp: fake.signUp, verifyOtp: fake.verifyOtp, resend: fake.resend, signOut: fake.signOut, resetPasswordForEmail: fake.resetPassword } }) };
 });
 vi.mock("@/lib/mp-staff/data", async importOriginal => {
   const actual = await importOriginal<typeof import("@/lib/mp-staff/data")>();
-  return { ...actual, readGreen: fake.readGreen, readRoasted: fake.readRoasted,
+  return { ...actual, readBulkGrams: fake.readBulkGrams, readGreen: fake.readGreen, readRoasted: fake.readRoasted,
     readRecipes: fake.readRecipes, readVersion: fake.readVersion, planVersion: fake.planVersion,
     readReceipts: fake.readReceipts, readReceiptOptions: fake.receiptOptions, readRoastTasks: fake.roastTasks, readProductionWorkspace: fake.production };
 });
@@ -237,4 +237,25 @@ describe("staff production operations", () => {
     fake.rpc.mockResolvedValue({ok:true,value:{ok:false}});
     expect((await POST(post(payload))).status).toBe(503);
   });
+});
+
+it("collects stock overview under one live staff and membership check", async () => {
+  fake.readGreen.mockResolvedValue([]);
+  fake.readBulkGrams.mockResolvedValue(1200);
+  const res = await GET(req("green&summary=1"));
+  expect((await res.json()).value.bulkGrams).toBe(1200);
+  expect(fake.authenticateStaff).toHaveBeenCalledTimes(1);
+  expect(fake.staffStudio).toHaveBeenCalledTimes(1);
+  expect(fake.readBulkGrams).toHaveBeenCalledWith(client, studioId);
+  expect(fake.readRoasted).not.toHaveBeenCalled();
+  fake.readBulkGrams.mockRejectedValue(new StaffError("QUERY_FAILED", "retry", 503));
+  expect((await (await GET(req("green&summary=1"))).json()).value.bulkGrams).toBeNull();
+});
+it("does not create accounts when sending an employee sign-in OTP", async () => {
+  fake.signInWithOtp.mockResolvedValue({error:null});
+  const res = await authPost(post({action:"loginOtp",email:" EMP@example.org "}));
+  expect((await res.json()).value).toEqual({verificationRequired:true});
+  expect(fake.signInWithOtp).toHaveBeenCalledWith({email:"emp@example.org",
+    options:{shouldCreateUser:false,emailRedirectTo:"https://staging.example/auth/verify?next=%2F"}});
+  expect(fake.signUp).not.toHaveBeenCalled();
 });

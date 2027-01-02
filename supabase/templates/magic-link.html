@@ -4,9 +4,10 @@
 <body style="background:#f6f5ef;color:#24221f;font-family:Arial,'PingFang SC',sans-serif;padding:24px">
   <main style="max-width:480px;margin:auto;background:#fbfaf5;border:1px solid #deddd2;padding:24px">
     <h1 style="font-size:22px">登录三兄弟咖啡 OS</h1>
-    <p>打开验证页面并点击确认邮箱后，将登录此邮箱对应的账号。</p>
+    <p>请在发起登录的设备上输入以下 6 位验证码。网页版也可以通过下方链接确认登录。</p>
+    <p id="login-otp" style="font-size:32px;font-weight:bold;letter-spacing:5px;text-align:center">{{ .Token }}</p>
     <p style="margin:28px 0"><a style="background:#314235;color:#fff;padding:14px 30px;text-decoration:none" href="{{ .SiteURL }}/auth/verify?token_hash={{ .TokenHash }}&amp;redirect_to={{ .RedirectTo }}">打开验证页面</a></p>
-    <p>链接仅可使用一次，请勿转发。如非本人操作，请忽略此邮件。</p>
+    <p>验证码与链接任选一种，仅可使用一次。请勿转发或透露验证码。如非本人操作，请忽略此邮件。</p>
   </main>
 </body>
 </html>

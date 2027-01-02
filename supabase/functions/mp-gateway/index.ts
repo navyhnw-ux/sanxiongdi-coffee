@@ -89,13 +89,13 @@ function publicAccount(id: string, nickname: string | null, preview: boolean) {
 }
 
 async function exchangeIdentity(
-  env: Env, fetchImpl: typeof fetch, code: string, nickname: unknown, storeId: string | undefined,
+  env: Env, fetchImpl: typeof fetch, code: string, nickname: unknown, storeId: string | undefined | null,
   claim: () => Promise<Response | null>,
 ): Promise<{ args: Record<string, unknown> } | { response: Response }> {
   const appId = env("WECHAT_APPID")?.trim();
   const appSecret = env("WECHAT_APPSECRET")?.trim();
-  if (!appId || !appSecret || !storeId || !storefrontId.test(storeId)) {
-    return { response: error(503, "WX_LOGIN_NOT_CONFIGURED", "Staging 微信登录尚未配置") };
+  if (!appId || !appSecret || (storeId !== null && (!storeId || !storefrontId.test(storeId)))) {
+    return { response: error(503, "WX_LOGIN_NOT_CONFIGURED", "微信登录尚未配置") };
   }
   const limited = await claim();
   if (limited) return { response: limited };
@@ -158,6 +158,13 @@ function dataApi(env: Env, fetchImpl: typeof fetch) {
       }
       return await response.json() as T;
     },
+    async authPost(path: "otp" | "verify", body: Record<string, unknown>) {
+      return request("/auth/v1/" + path, {
+        method: "POST",
+        headers: { apikey: configuredKey(env, "SUPABASE_PUBLISHABLE_KEYS", "sb_publishable_"), "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    },
     async verifyMerchant(token: string): Promise<string | null> {
       const publishable = configuredKey(env, "SUPABASE_PUBLISHABLE_KEYS", "sb_publishable_");
       const response = await request("/auth/v1/user", {
@@ -181,10 +188,79 @@ async function claimPublicRequest(api: ReturnType<typeof dataApi>, action: "trac
   return limited;
 }
 
+// Staff identity is never derived from a retail session or a caller-supplied email.
+// Only the edge process can resolve the private mapping. Every login still needs
+// a fresh WeChat code and the bound mailbox's ordinary Supabase OTP.
+async function staffWechat(request: Request, env: Env, fetchImpl: typeof fetch) {
+  const app = env("WECHAT_APPID")?.trim();
+  if (env("MP_STAFF_WECHAT_ENABLED") !== "1" || !app || !/^wx[0-9a-f]{16}$/.test(app) || !env("WECHAT_APPSECRET")?.trim())
+    return error(503, "WX_NOT_READY", "员工微信登录尚未开通，请使用邮箱登录。");
+  const input = await readBody(request);
+  const action = input?.action;
+  const login = action === "send" || action === "verify";
+  if (!login && action !== "bind" && action !== "unbind" && action !== "status")
+    return error(400, "INVALID_INPUT", "不支持的微信认证操作。");
+  if (action === "verify" && (typeof input?.otp !== "string" || !/^\d{6}$/.test(input.otp)))
+    return error(400, "INVALID_INPUT", "请输入 6 位邮件验证码。");
+  const api = dataApi(env, fetchImpl);
+  let actor: string | null = null;
+  let session: string | null = null;
+  if (!login) {
+    const token = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
+    if (!token || token.length > 8192 || !jwtToken.test(token)) return unauthorized();
+    actor = await api.verifyMerchant(token);
+    if (!actor) return unauthorized();
+    // Only inspect claims of the exact access token already validated by Auth.
+    const part = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const claims = JSON.parse(atob(part));
+    if (claims.sub !== actor || !userId.test(claims.session_id)) return unauthorized();
+    session = claims.session_id;
+  }
+  let subject: string | null = null;
+  if (login || action === "bind") {
+    if (typeof input?.code !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(input.code))
+      return error(400, "WX_LOGIN_FAILED", "请重新获取微信授权。");
+    const exchange = await exchangeIdentity(env, fetchImpl, input.code, null, null,
+      () => claimPublicRequest(api, "wechat_code_exchange"));
+    if ("response" in exchange) return exchange.response;
+    subject = await hashToken(app + ":" + exchange.args.p_openid);
+  }
+  const lookup = () => api.rpc<{ linked?: boolean; id?: string; email?: string; error?: string }>("mp_staff_wechat_link", {
+    p_action: login ? "resolve" : action, p_actor: actor, p_session: session, p_app_id: app, p_subject: subject,
+  });
+  const link = await lookup();
+  if (link.error === "INVALID_SESSION") return unauthorized();
+  if (link.error === "REAUTH_REQUIRED") return error(403, link.error, "请重新用邮箱登录后，在 10 分钟内管理绑定。");
+  if (link.error === "LINK_CONFLICT") return error(409, link.error, "已有其他绑定，请先登录原账号解除绑定。");
+  if (typeof link.linked !== "boolean") throw new Error("Binding unavailable");
+  if (!login) return ok({ linked: link.linked });
+  if (!link.linked || !link.id || !link.email)
+    return error(409, "WX_NOT_BOUND", "请先用邮箱登录或注册，在工作室选择页绑定微信。");
+  const verify = action === "verify";
+  const reply = await api.authPost(verify ? "verify" : "otp", verify
+    ? { type: "email", email: link.email, token: input?.otp }
+    : { email: link.email, create_user: false });
+  if (reply.status === 429) return error(429, "RATE_LIMITED", "操作频繁，请稍后重试。");
+  if (!reply.ok) return verify && [400,403,422].includes(reply.status)
+    ? error(400, "OTP_INVALID", "验证码无效或已过期，请使用最新邮件。")
+    : error(503, "AUTH_UNAVAILABLE", "邮箱认证暂不可用，请稍后重试。");
+  if (!verify) return ok({ verificationRequired: true });
+  const issued = await reply.json();
+  if (!issued.user?.email_confirmed_at || issued.user.id !== link.id || issued.user.email !== link.email ||
+      !issued.access_token || !issued.refresh_token || !Number.isFinite(issued.expires_in) ||
+      (await lookup()).id !== link.id) return unauthorized();
+  return ok({ accessToken: issued.access_token, refreshToken: issued.refresh_token,
+    expiresAt: Math.floor(Date.now()/1000) + issued.expires_in, email: link.email });
+}
+
 export function createGateway(env: Env, fetchImpl: typeof fetch = fetch, now: () => number = Date.now) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/(?:functions\/v1\/)?mp-gateway(?=\/|$)/, "");
+    if (path === "/staff/wechat" && request.method === "POST") {
+      try { return await staffWechat(request, env, fetchImpl); }
+      catch { return error(503, "AUTH_UNAVAILABLE", "微信认证暂不可用，请用邮箱登录。"); }
+    }
     const merchantAccess = /^\/merchant\/storefronts\/([A-Za-z0-9_-]{1,96})\/access$/.exec(path);
     const catalogMatch = /^\/catalog\/products(?:\/([A-Za-z0-9_-]{1,96}))?$/.exec(path);
     const catalogRead = request.method === "GET" && catalogMatch;

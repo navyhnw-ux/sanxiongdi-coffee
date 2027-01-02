@@ -1,5 +1,5 @@
 import { authenticateStaff, StaffError, staffFailure, staffOk, staffStudio, staffWorkspaces, staffDataOwner } from "@/lib/mp-staff/auth";
-import { readGreen, readRoasted, readRecipes, readVersion, planVersion, readReceipts, readReceiptOptions, readRoastTasks, readProductionWorkspace } from "@/lib/mp-staff/data";
+import { readBulkGrams, readGreen, readRoasted, readRecipes, readVersion, planVersion, readReceipts, readReceiptOptions, readRoastTasks, readProductionWorkspace } from "@/lib/mp-staff/data";
 import { hashInviteToken } from "@/lib/invite-token";
 import { readRetainedAcceptRole } from "@/lib/h1-member-compat";
 import { loginInviteDestination } from "@/lib/login-flow";
@@ -33,6 +33,16 @@ export async function GET(request: Request) {
     const studio = await staffStudio(client, user.id, q.get("studioId"));
     const context = { studioId: studio.id, role: studio.role, name: studio.name, canReadRecipes: studio.canReadRecipes, canWrite: studio.canWrite };
     if (resource === "context") return staffOk(context);
+    if (resource === "green" && q.get("summary") === "1") {
+      const [items, bulkGrams] = await Promise.all([
+        readGreen(client, studio.id),
+        readBulkGrams(client, studio.id).catch((cause: unknown) => {
+          if (cause instanceof StaffError && cause.status === 503) return null;
+          throw cause;
+        }),
+      ]);
+      return staffOk({ context, items, bulkGrams });
+    }
     if (resource === "green") return staffOk({ context, items: await readGreen(client, studio.id) });
     if (resource === "roasted") return staffOk({ context, items: await readRoasted(client, studio.id) });
     if (resource === "receipts") return staffOk({ context, items: await readReceipts(client, studio.id) });

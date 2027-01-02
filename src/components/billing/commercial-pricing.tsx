@@ -48,14 +48,14 @@ export function CommercialPricing() {
         </div>
       </div>
       <div role="status" className="rounded-lg border border-border bg-bg-subtle px-4 py-3 text-sm text-text-secondary">
-        V1 商业化规划 · 在线支付与对应权益正在验收，暂不产生收费。现有用户权限保持不变，实际可用功能以工作台为准。
+        Stripe 银行卡订阅自动续费，可在会员页取消。支付宝时长包不自动续费。可用渠道以购买页核验结果为准。
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {COMMERCIAL_PLAN_CODES.map(plan => {
           const info = COMMERCIAL_PLANS[plan];
           const price = advertisedPriceMinor(plan, period);
           const featured = plan === "professional";
-          return <article key={plan} className={"flex min-w-0 flex-col rounded-xl border bg-bg-elevated p-5 " + (featured ? "border-primary ring-1 ring-primary" : "border-border")}>
+          return <article key={plan} className="flex min-w-0 flex-col rounded-xl border border-border bg-bg-elevated p-5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold">{info.label}</h2>
               {featured && <span className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground">推荐</span>}
@@ -63,10 +63,10 @@ export function CommercialPricing() {
             <p className="mt-2 min-h-10 text-sm text-text-secondary">{descriptions[plan]}</p>
             <div className="mt-2 flex items-baseline gap-1"><span className="font-num text-3xl font-semibold tracking-tight">{price === 0 ? "免费" : "¥"+yuan(price)}</span>
               {price > 0 && <span className="text-sm text-text-secondary">/{period === "yearly" ? "年" : "月"}</span>}</div>
-            <p className="mt-1 min-h-6 text-xs text-text-secondary">{price === 0 ? "永久免费探索" : period === "yearly" ? "折合约 ¥"+yuan(Math.round(price / 12))+"/月" : "固定时长，不自动续费"}</p>
+            <p className="mt-1 min-h-6 text-xs text-text-secondary">{price === 0 ? "永久免费探索" : period === "yearly" ? "折合约 ¥"+yuan(Math.round(price / 12))+"/月" : "每月计费"}</p>
             <p className="mt-4 border-y border-border py-3 text-sm">{info.members} 名成员 · {info.workspaces} 个工作室</p>
             <ul className="my-4 flex-1 space-y-3 text-sm">{highlights[plan].map(item => <li key={item} className="flex gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary"/><span>{item}</span></li>)}</ul>
-            {plan === "business" && period === "yearly" && <p className="mb-2 text-xs text-text-secondary">年包待收款平台上架核验</p>}
+            {plan === "business" && period === "yearly" && <p className="mb-2 text-xs text-text-secondary">支付宝年包待核验</p>}
             <Link className={buttonVariants({variant: featured ? "default" : "outline", size: "lg", className: "w-full"})}
               href={plan === "free" ? "/login?mode=register" : "/settings/studio/membership/purchase?plan="+plan+"&period="+period}>
               {plan === "free" ? "免费注册" : "选择套餐"}

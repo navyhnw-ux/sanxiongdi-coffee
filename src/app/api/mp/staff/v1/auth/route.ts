@@ -1,5 +1,6 @@
 import { authFailure, authenticateStaff, staffClient, StaffError, staffFailure, staffOk, staffSession } from "@/lib/mp-staff/auth";
 
+import { requestLoginCode } from "@/lib/email-login";
 import { parseEmailOtp, signupOtpError } from "@/lib/login-flow";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     if (!body) throw new StaffError("INVALID_INPUT", "请求无效。", 400);
-    if (["register", "resend", "verify", "forgot"].includes(String(body.action))) {
+    if (["register", "resend", "verify", "forgot", "loginOtp"].includes(String(body.action))) {
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (email.length > 254 || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email)) {
         throw new StaffError("INVALID_INPUT", "请输入有效邮箱。", 400);
@@ -20,6 +21,11 @@ export async function POST(request: Request) {
       const origin = process.env.VERCEL_ENV === "production" ? "https://app.tbcoffeeos.com" : new URL(request.url).origin;
       const verifyUrl = new URL("/auth/verify?next=%2F", origin).href;
       // The project's Site URL and existing confirmation template remain authoritative.
+      if (body.action === "loginOtp") {
+        const error = await requestLoginCode(client.auth, email, verifyUrl);
+        if (error) throw authFailure(error);
+        return staffOk({ verificationRequired: true });
+      }
       if (body.action === "register") {
         const password = typeof body.password === "string" ? body.password : "";
         if (password.length < 12 || password.length > 1024) throw new StaffError("INVALID_INPUT", "密码至少 12 个字符。", 400);
