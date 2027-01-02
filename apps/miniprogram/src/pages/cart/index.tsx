@@ -1,3 +1,5 @@
+import { checkoutScope } from "../../services/checkout-scope";
+import { readCheckout } from "../../domain/checkout-attempt";
 import { checkQuote } from "../../domain/checkout-quote";
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
@@ -14,6 +16,7 @@ export default function CartPage() {
   const [loggedIn, setLoggedIn] = useState(false);
 
   const [quoting, setQuoting] = useState(false);
+  const [recovery, setRecovery] = useState<"none" | "pending" | "unreadable">("none");
   const revision = useRef(0);
   async function refresh() {
     const version = ++revision.current;
@@ -23,6 +26,21 @@ export default function CartPage() {
     setLoggedIn(Boolean(session));
     setPreview(null);
     setError("");
+    const scope = checkoutScope();
+    setRecovery("none");
+    if (scope) {
+      try {
+        if (readCheckout(Taro, scope)) {
+          setRecovery("pending");
+          setQuoting(false);
+          return;
+        }
+      } catch {
+        setRecovery("unreadable");
+        setQuoting(false);
+        return;
+      }
+    }
     setQuoting(!!session && next.length > 0);
     if (!session || next.length === 0) return;
     try {
@@ -30,7 +48,7 @@ export default function CartPage() {
           method: "POST",
           data: { items: next.map((item) => ({ skuId: item.skuId, quantity: item.quantity })) },
         });
-      if (version !== revision.current || loadSession()?.account.id !== session.account.id) return;
+      if (version !== revision.current || checkoutScope() !== scope) return;
       const quote = checkQuote(value, next);
       setPreview(quote);
       if (!quote.sellable && !quote.issues.length) setError("商品暂时无法结算，请核对售价和库存。");
@@ -60,7 +78,17 @@ export default function CartPage() {
         <Button className="plain-action" onClick={() => Taro.switchTab({url:"/pages/catalog/index"})}>继续选豆 →</Button>
       </View>
       <Text className="retail-sub">{lines.length} 种规格　·　共 {lines.reduce((n,l) => n + l.quantity, 0)} 件</Text>
-      {lines.length === 0 ? <View>
+      {recovery !== "none" ? (
+        <View className="receipt">
+          <Text className="line-name">{recovery === "pending" ? "上次提交的结果待确认" : "暂时无法读取上次提交记录"}</Text>
+          <Text className="muted">先查看订单列表，避免重复下单。购物袋里的改动不会影响原单。</Text>
+          <Button className="btn" onClick={() => void Taro.switchTab({url:"/pages/orders/index"})}>查看我的订单</Button>
+          {recovery === "pending" ? (
+            <Button className="plain-action" onClick={() => void Taro.navigateTo({url:"/pages/checkout/index"})}>核对上次提交 →</Button>
+          ) : <Button className="plain-action" onClick={() => void refresh()}>重新读取</Button>}
+        </View>
+      ) : null}
+      {recovery === "none" && lines.length === 0 ? <View>
         <Empty title="购物袋还是空的" />
         <Button className="btn" onClick={() => Taro.switchTab({ url: "/pages/catalog/index" })}>浏览本季豆单</Button>
       </View> : null}
@@ -98,7 +126,7 @@ export default function CartPage() {
         {preview.issues.filter(issue => !lines.some(line => line.skuId === issue.skuId)).map((issue, i) =>
           <Text className="warning" key={i}>{issue.message}</Text>)}
       </View> : null}
-      {lines.length > 0 ? (
+      {recovery === "none" && lines.length > 0 ? (
         <View className="dock bag-dock">
           <View>
             <Text className="muted">{quoting ? "报价中…" : loggedIn ? "预计应付" : "登录后报价"}</Text>

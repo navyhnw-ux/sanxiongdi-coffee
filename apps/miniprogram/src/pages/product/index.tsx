@@ -1,5 +1,5 @@
 import { Button, Text, View } from "@tarojs/components";
-import Taro, { useRouter } from "@tarojs/taro";
+import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 import { useEffect, useRef, useState } from "react";
 import { Field, ServerPrice, Stock, VisualSet } from "../../components/ui";
 import {
@@ -28,6 +28,14 @@ export default function ProductPage() {
 
   const revision = useRef(0);
   const [bagCount, setBagCount] = useState(() => loadCart().reduce((n, line) => n + line.quantity, 0));
+  const lastAdd = useRef<{ skuId: string; quantity: number; after: number } | null>(null);
+  useDidShow(() => {
+    const cart = loadCart();
+    setBagCount(cart.reduce((n, line) => n + line.quantity, 0));
+    if (!cart.some(line => line.skuId === lastAdd.current?.skuId && line.quantity === lastAdd.current.after)) {
+      lastAdd.current = null;
+    }
+  });
   function load() {
     const request = ++revision.current;
     setLoading(true);
@@ -117,6 +125,7 @@ export default function ProductPage() {
       quantity: qty,
       availability: sku.availability,
     });
+    lastAdd.current = { skuId: sku.skuId, quantity: qty, after: before + qty };
     setBagCount(loadCart().reduce((n, line) => n + line.quantity, 0));
     return true;
   }
@@ -180,7 +189,11 @@ export default function ProductPage() {
               if (remember()) void Taro.showToast({ title: "已放入购物袋", icon: "none" });
             }}>加入购物袋</Button>
             <Button className="btn" onClick={() => {
-              if (!remember()) return;
+              // After an explicit add, checkout should not add the same selection again.
+              const added = lastAdd.current;
+              const included = added && added.skuId === sku?.skuId && added.quantity === qty &&
+                loadCart().some(line => line.skuId === added.skuId && line.quantity === added.after);
+              if (!included && !remember()) return;
               if (!decision.ok && decision.code === "login") {
                 void Taro.switchTab({ url: "/pages/mine/index" });
                 return;

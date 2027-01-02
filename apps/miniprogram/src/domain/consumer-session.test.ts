@@ -117,3 +117,25 @@ it("退出或切换账号后丢弃旧响应，旧刷新不能覆盖新身份", a
   await assert.rejects(api("/me"), { code: "SESSION_EXPIRED" });
   assert.deepEqual(loadSession(), replacement);
 });
+
+it("待确认订单能从空袋找回，切换店铺或账号均不显示", async () => {
+  const { checkoutScope } = await import("../services/checkout-scope.ts");
+  const { protectCheckout, readCheckout } = await import("./checkout-attempt.ts");
+  saveSession(session("alice"));
+  const scope = checkoutScope()!;
+  assert.equal(scope, "mp-checkout-v1:https://qa.invalid:alice:north");
+  const attempt = {
+    key: "same-order", storageKey: scope,
+    data: { addressId: "A", expectedTotalMinor: 9900, buyerNote: "", items: [{ skuId: "sku", quantity: 1 }] }
+  };
+  protectCheckout(taro, scope, attempt);
+  saveSession(session("bob"));
+  assert.equal(readCheckout(taro, checkoutScope()!), null);
+  enter("south");
+  assert.equal(checkoutScope(), null);
+  saveSession(session("alice"));
+  assert.equal(readCheckout(taro, checkoutScope()!), null);
+  enter("north");
+  saveSession(session("alice", "rotated"));
+  assert.deepEqual(readCheckout(taro, checkoutScope()!), attempt);
+});
