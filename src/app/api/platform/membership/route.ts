@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       if (!inRange(body.inviteHours, 1, 168)) return jsonError("INVALID_INPUT", "邀请有效期须为 1 至 168 小时。", 400);
       return platformMembership(action, { inviteHours: body.inviteHours });
     case "setPlan": {
-      if (typeof plan !== "string" || !["free", "professional", "business"].includes(plan) ||
+      if (typeof plan !== "string" || !["free", "lite", "professional", "business"].includes(plan) ||
           [coreWrite, counter, storefront].some((value) => typeof value !== "boolean")) {
         return jsonError("INVALID_INPUT", "套餐配置无效。", 400);
       }
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         return jsonError("INVALID_INPUT", "工作室或授权类型无效。", 400);
       }
       if (action === "revoke") return platformMembership(action, { studioId, source });
-      if (plan !== "professional" && plan !== "business") return jsonError("INVALID_INPUT", "请选择有效套餐。", 400);
+      if (plan !== "lite" && plan !== "professional" && plan !== "business") return jsonError("INVALID_INPUT", "请选择有效套餐。", 400);
       if (source === "internal" && endsAt == null) return platformMembership(action, { studioId, source, plan, endsAt: null });
       const expiry = typeof endsAt === "string" ? Date.parse(endsAt) : NaN;
       if (!Number.isFinite(expiry) || expiry <= Date.now()) return jsonError("INVALID_INPUT", "到期时间须晚于当前时间。", 400);
